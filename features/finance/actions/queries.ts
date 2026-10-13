@@ -3,6 +3,7 @@
 import { requireClerkContext } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requirePermission } from "@/lib/auth/permissions-server";
+import { applyTransactionsToBalances } from "@/lib/finance/balances";
 
 export type TransactionListItem = {
   id: string;
@@ -538,17 +539,10 @@ export async function getDashboardSnapshot() {
     amountMinor: String(amountMinor),
     progress: totalExpense ? Math.round((amountMinor / totalExpense) * 100) : 0,
   }));
-  const balances = new Map(wallets.items.map((wallet) => [wallet.id, BigInt(wallet.openingBalanceMinor)]));
-  for (const transaction of transactions.items) {
-    const amount = BigInt(transaction.amountMinor);
-    if (transaction.type === "income" && transaction.toWalletId) balances.set(transaction.toWalletId, (balances.get(transaction.toWalletId) ?? BigInt(0)) + amount);
-    if (transaction.type === "expense" && transaction.fromWalletId) balances.set(transaction.fromWalletId, (balances.get(transaction.fromWalletId) ?? BigInt(0)) - amount);
-    if (transaction.type === "transfer") {
-      const transferAmount = amount < BigInt(0) ? -amount : amount;
-      if (transaction.fromWalletId) balances.set(transaction.fromWalletId, (balances.get(transaction.fromWalletId) ?? BigInt(0)) - transferAmount);
-      if (transaction.toWalletId) balances.set(transaction.toWalletId, (balances.get(transaction.toWalletId) ?? BigInt(0)) + transferAmount);
-    }
-  }
+  const balances = applyTransactionsToBalances(
+    new Map(wallets.items.map((wallet) => [wallet.id, BigInt(wallet.openingBalanceMinor)])),
+    transactions.items,
+  );
   return { ok: true as const, wallets: wallets.items.map((wallet) => ({ ...wallet, balanceMinor: (balances.get(wallet.id) ?? BigInt(0)).toString() })), transactions: transactions.items, goals: goals.items, categories };
 }
 

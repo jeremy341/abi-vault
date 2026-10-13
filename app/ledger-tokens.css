@@ -1,0 +1,50 @@
+/* Tokens for the ledger primitives in components/ledger and the phone Zeiträume view.
+   Neutral ink ladder, one alert red; kept apart from globals.css so the rest of the UI is untouched. */
+:root {
+  --ink-1: oklch(0.16 0 0);
+  --ink-2: oklch(0.36 0 0);
+  --ink-3: oklch(0.5 0 0);
+  --paper: oklch(0.985 0 0);
+  --raised: oklch(1 0 0);
+  --rule-strong: rgb(0 0 0 / 0.2);
+  --rule: rgb(0 0 0 / 0.12);
+  --rule-soft: rgb(0 0 0 / 0.07);
+  --wash: rgb(0 0 0 / 0.04);
+  --wash-strong: rgb(0 0 0 / 0.07);
+  --alert: oklch(0.5 0.2 27);
+  --alert-wash: rgb(180 30 20 / 0.07);
+
+  --font-slip: var(--font-geist-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.75rem;
+  --text-display: 2.75rem;
+  --track-tight: -0.02em;
+  --track-display: -0.03em;
+
+  --radius-control: 0.5rem;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+}
+
+.dark {
+  --ink-1: oklch(0.96 0 0);
+  --ink-2: oklch(0.82 0 0);
+  --ink-3: oklch(0.68 0 0);
+  --paper: oklch(0.17 0 0);
+  --raised: oklch(0.22 0 0);
+  --rule-strong: rgb(255 255 255 / 0.26);
+  --rule: rgb(255 255 255 / 0.16);
+  --rule-soft: rgb(255 255 255 / 0.09);
+  --wash: rgb(255 255 255 / 0.05);
+  --wash-strong: rgb(255 255 255 / 0.09);
+  --alert: oklch(0.72 0.17 25);
+  --alert-wash: rgb(255 90 70 / 0.12);
+}

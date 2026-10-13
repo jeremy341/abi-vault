@@ -1,0 +1,189 @@
+/* Motion restored from the October 12 redesign. Presentation tokens stay in globals.css. */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-press: 120ms;
+  --dur-fast: 180ms;
+  --dur-base: 240ms;
+  --dur-slow: 420ms;
+}
+
+.ui-dropdown-trigger {
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+.ui-dropdown-trigger svg { transition: transform var(--dur-fast) var(--ease-out); }
+.ui-dropdown-menu {
+  transform-origin: top;
+  animation: ui-menu-in var(--dur-fast) var(--ease-out);
+}
+.ui-dropdown-menu-top { transform-origin: bottom; animation-name: ui-menu-in-up; }
+.ui-dropdown-option { transition: background-color var(--dur-press) var(--ease-out); }
+.ui-pagination-buttons button {
+  transition: background-color var(--dur-press) var(--ease-out), color var(--dur-press) var(--ease-out), transform var(--dur-press) var(--ease-out);
+}
+.ui-pagination-buttons button:active:not(:disabled) { transform: scale(0.97); }
+.action-link { transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-press) var(--ease-out); }
+.action-link:active { transform: scale(0.97); }
+.brand-link { transition: opacity var(--dur-fast) var(--ease-out); }
+@media (hover: hover) {
+  .action-link:hover { transform: none; opacity: 0.82; }
+  .action-link:hover:active { transform: scale(0.97); }
+}
+.ui-skeleton::after { animation: ui-skeleton-wave 1.5s var(--ease-in-out) infinite; }
+.field-shake { animation: field-shake 420ms var(--ease-in-out); }
+
+@keyframes ui-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ui-menu-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ui-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-skeleton::after, .field-shake { animation: none; }
+  .ui-dropdown-menu, .ui-dropdown-menu-top { animation: ui-fade-in var(--dur-fast) linear; }
+  .ui-dropdown-trigger svg, .action-link, .ui-pagination-buttons button { transition: none; }
+  .action-link:active, .action-link:hover:active, .ui-pagination-buttons button:active:not(:disabled) { transform: none; }
+}
+
+/* Dialogs: one appear and leave motion for every Dialog. Uses the scale and translate
+   properties so page CSS that positions a dialog with transform keeps working. */
+.ui-dialog-overlay[data-phase="enter"] {
+  animation: ui-dialog-fade-in 200ms var(--ease-out);
+}
+
+.ui-dialog-overlay[data-phase="exit"] {
+  animation: ui-dialog-fade-out 200ms var(--ease-out) forwards;
+}
+
+.ui-dialog-panel[data-variant="modal"][data-phase="enter"] {
+  animation: ui-dialog-pop-in 240ms var(--ease-out);
+}
+
+.ui-dialog-panel[data-variant="modal"][data-phase="exit"] {
+  animation: ui-dialog-pop-out 200ms var(--ease-in-out) forwards;
+}
+
+.ui-dialog-panel[data-variant="sheet"][data-phase="enter"] {
+  animation: ui-dialog-sheet-in 420ms var(--ease-sheet);
+}
+
+.ui-dialog-panel[data-variant="sheet"][data-phase="exit"] {
+  animation: ui-dialog-sheet-out 240ms var(--ease-in-out) forwards;
+}
+
+@keyframes ui-dialog-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-dialog-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-dialog-pop-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+    translate: 0 8px;
+  }
+}
+
+@keyframes ui-dialog-pop-out {
+  to {
+    opacity: 0;
+    scale: 0.97;
+    translate: 0 4px;
+  }
+}
+
+@keyframes ui-dialog-sheet-in {
+  from {
+    translate: 0 100%;
+  }
+}
+
+@keyframes ui-dialog-sheet-out {
+  from {
+    translate: 0 var(--sheet-drag, 0px);
+  }
+  to {
+    translate: 0 100%;
+  }
+}
+
+/* Phone: every dialog becomes a bottom sheet, whatever centred layout the page gave it. */
+.ui-dialog-overlay[data-variant="sheet"] {
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+}
+
+.ui-dialog-panel[data-variant="sheet"] {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  max-height: 92dvh;
+  margin: 0;
+  border-radius: 1rem 1rem 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-shadow: var(--ui-modal-shadow);
+}
+
+.ui-dialog-grab {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  display: grid;
+  height: 2.25rem;
+  place-items: center;
+  cursor: grab;
+  touch-action: none;
+}
+
+.ui-dialog-grab span {
+  width: 2.5rem;
+  height: 0.25rem;
+  border-radius: 999px;
+  background: var(--ui-border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-dialog-overlay[data-phase],
+  .ui-dialog-panel[data-phase] {
+    animation: none !important;
+  }
+}
+

@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
 import { LoadingCollection, LoadingStatus, LoadingText } from "@/components/ui/loading-state";
 import styles from "./goals.module.css";
 import phoneStyles from "./goals-phone.module.css";
@@ -570,14 +570,12 @@ export default function GoalsPage() {
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
+              <DialogCloseButton
                 className={styles.closeButton}
-                onClick={closeModal}
                 aria-label="Dialog schließen"
               >
                 <X aria-hidden="true" />
-              </button>
+              </DialogCloseButton>
             </header>
 
             <div className={styles.modalBody}>
@@ -691,14 +689,12 @@ export default function GoalsPage() {
               )}
 
               <div className={styles.modalFooterRight}>
-                <button
-                  type="button"
+                <DialogCloseButton
                   className={styles.secondaryButton}
-                  onClick={closeModal}
                   disabled={saving}
                 >
                   Abbrechen
-                </button>
+                </DialogCloseButton>
                 <button type="submit" className={styles.primaryButton} disabled={saving} aria-busy={saving}>
                   {saving ? "Wird gespeichert …" : editingGoalIndex !== null
                     ? "Änderungen speichern"

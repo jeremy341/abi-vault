@@ -321,10 +321,12 @@ export default function SettingsPage() {
     getCommitteeSettingsForCurrentOrganization()
       .then((result) => {
         if (!active) return;
-        if (!result.ok || !result.data) {
+        if (!result.ok) {
           setLoadError("Die Einstellungen konnten nicht geladen werden.");
           return;
         }
+        // A workspace without a settings row yet keeps the defaults; that is not an error.
+        if (!result.data) return;
         setSchool(result.data.school_name);
         setWorkspaceName(`Abi ${result.data.graduation_year}`);
         const stored = result.data.notifications;

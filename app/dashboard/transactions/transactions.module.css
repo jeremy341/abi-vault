@@ -1465,7 +1465,7 @@
     margin-inline: 1.25rem;
   }
   .rows {
-    grid-template-rows: repeat(6, minmax(0, 1fr));
+    grid-template-rows: repeat(var(--ui-landscape-table-rows, 6), minmax(0, 1fr));
     grid-auto-rows: unset;
   }
   .row {

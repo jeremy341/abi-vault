@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useAuth } from "@clerk/nextjs";
 import {
   ArrowDown,
@@ -19,7 +19,7 @@ import {
   X,
 } from "lucide-react";
 import styles from "./transactions.module.css";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
 import {
   FieldDropdown,
   type FieldDropdownOption,
@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/loading-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useResponsivePageSize } from "@/hooks/use-responsive-page-size";
+import { useFittedRowCount } from "@/hooks/use-fitted-row-count";
 import { usePresentationMode } from "@/hooks/use-presentation-mode";
 import phoneStyles from "./transactions-phone.module.css";
 import { getDashboardSnapshot } from "@/features/finance/actions/queries";
@@ -89,6 +90,9 @@ type ServerTransaction = {
   canEdit: boolean;
   canDelete: boolean;
 };
+
+/* The least height a table row needs, so a fixed-height table never cuts its last row. */
+const TABLE_ROW_MIN_REM = 4;
 
 function mapTransaction(item: ServerTransaction): Transaction {
   return {
@@ -550,11 +554,13 @@ export default function TransactionsPage() {
   const [archiveReason, setArchiveReason] = useState("");
   const [actionError, setActionError] = useState("");
   const [page, setPage] = useState(1);
-  const pageSize = useResponsivePageSize({
+  const responsivePageSize = useResponsivePageSize({
     defaultSize: 10,
     landscapeSize: 6,
     wideSize: 10,
   });
+  const rowsRef = useRef<HTMLDivElement>(null);
+  const { rows: pageSize, fitted: rowsFitted } = useFittedRowCount(rowsRef, responsivePageSize, mode, TABLE_ROW_MIN_REM);
   const [newTitle, setNewTitle] = useState("");
   const [newAmount, setNewAmount] = useState("");
   const [newCategory, setNewCategory] = useState<Category>("Sonstiges");
@@ -1077,7 +1083,11 @@ export default function TransactionsPage() {
                 <span>Status</span>
                 <span aria-hidden="true" />
               </div>
-              <div className={styles.rows}>
+              <div
+                className={styles.rows}
+                ref={rowsRef}
+                style={rowsFitted ? ({ "--ui-fixed-table-rows": pageSize, "--ui-landscape-table-rows": pageSize } as CSSProperties) : undefined}
+              >
                 {loading ? (
                   <LoadingCollection loading knownItemCount={items.length} emptyHeight="100%" label="Transaktionen werden geladen…">
                     <div />
@@ -1195,14 +1205,12 @@ export default function TransactionsPage() {
               <h2>Zeitraum auswählen</h2>
               <p>Lege den Zeitraum für die Transaktionsliste fest.</p>
             </div>
-            <button
-              type="button"
+            <DialogCloseButton
               className={styles.iconButton}
-              onClick={() => setDateOpen(false)}
               aria-label="Dialog schließen"
             >
               <X />
-            </button>
+            </DialogCloseButton>
           </div>
           <div className={styles.modalBody}>
             <div className={styles.dateFields}>
@@ -1237,13 +1245,11 @@ export default function TransactionsPage() {
               Zurücksetzen
             </button>
             <div>
-              <button
-                type="button"
+              <DialogCloseButton
                 className={styles.secondaryButton}
-                onClick={() => setDateOpen(false)}
               >
                 Abbrechen
-              </button>
+              </DialogCloseButton>
               <button
                 type="button"
                 className={styles.primaryButton}
@@ -1270,14 +1276,12 @@ export default function TransactionsPage() {
                 anzeigen möchtest.
               </p>
             </div>
-            <button
-              type="button"
+            <DialogCloseButton
               className={styles.iconButton}
-              onClick={() => setFilterOpen(false)}
               aria-label="Filter schließen"
             >
               <X />
-            </button>
+            </DialogCloseButton>
           </div>
           <div className={`${styles.modalBody} ${styles.filterModalBody}`}>
             <div className={styles.filterColumns}>
@@ -1393,13 +1397,11 @@ export default function TransactionsPage() {
               Zurücksetzen
             </button>
             <div>
-              <button
-                type="button"
+              <DialogCloseButton
                 className={styles.secondaryButton}
-                onClick={() => setFilterOpen(false)}
               >
                 Abbrechen
-              </button>
+              </DialogCloseButton>
               <button
                 type="button"
                 className={styles.primaryButton}
@@ -1423,15 +1425,13 @@ export default function TransactionsPage() {
               <h2>{editing ? "Transaktion bearbeiten" : "Transaktion hinzufügen"}</h2>
               <p>{editing ? "Die Änderung wird als Korrektur im Kassenbuch festgehalten." : "Erfasse eine neue Einnahme oder Ausgabe."}</p>
             </div>
-            <button
-              type="button"
+            <DialogCloseButton
               className={styles.iconButton}
-              onClick={closeTransactionModal}
               disabled={saving}
               aria-label="Dialog schließen"
             >
               <X />
-            </button>
+            </DialogCloseButton>
           </div>
           <div className={styles.modalBody}>
             <label className={styles.formField}>
@@ -1496,14 +1496,12 @@ export default function TransactionsPage() {
           <div className={styles.modalFooter}>
             <span />
             <div>
-              <button
-                type="button"
+              <DialogCloseButton
                 className={styles.secondaryButton}
-                onClick={closeTransactionModal}
                 disabled={saving}
               >
                 Abbrechen
-              </button>
+              </DialogCloseButton>
               <button
                 type="button"
                 className={styles.primaryButton}
@@ -1529,14 +1527,12 @@ export default function TransactionsPage() {
               <h2>{selected.title}</h2>
               <p>Transaktionsdetails</p>
             </div>
-            <button
-              type="button"
+            <DialogCloseButton
               className={styles.iconButton}
-              onClick={() => setSelected(null)}
               aria-label="Details schließen"
             >
               <X />
-            </button>
+            </DialogCloseButton>
           </div>
           <div className={styles.detailGrid}>
             <span>Kategorie</span>
@@ -1581,7 +1577,7 @@ export default function TransactionsPage() {
               <h2>Transaktion archivieren?</h2>
               <p>Die Buchung bleibt im Prüfprotokoll erhalten und wird aus den aktiven Summen entfernt.</p>
             </div>
-            <button type="button" className={styles.iconButton} onClick={() => setArchiveTarget(null)} disabled={saving} aria-label="Dialog schließen"><X /></button>
+            <DialogCloseButton className={styles.iconButton} disabled={saving} aria-label="Dialog schließen"><X /></DialogCloseButton>
           </div>
           <div className={styles.modalBody}>
             <label className={styles.formField}>
@@ -1593,7 +1589,7 @@ export default function TransactionsPage() {
           <div className={styles.modalFooter}>
             <span />
             <div>
-              <button type="button" className={styles.secondaryButton} onClick={() => setArchiveTarget(null)} disabled={saving}>Abbrechen</button>
+              <DialogCloseButton className={styles.secondaryButton} disabled={saving}>Abbrechen</DialogCloseButton>
               <button type="button" className={styles.primaryButton} onClick={confirmArchiveTransaction} disabled={saving || !archiveReason.trim()} aria-busy={saving}>{saving ? "Wird archiviert …" : "Archivieren"}</button>
             </div>
           </div>

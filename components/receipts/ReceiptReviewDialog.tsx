@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, CircleAlert, Download, Eye, X } from "lucide-react";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
 import styles from "./ReceiptReviewDialog.module.css";
 
 export type ReceiptReviewDecision = "approved" | "rejected" | "pending";
@@ -70,9 +70,9 @@ export function ReceiptReviewDialog({
           <h2>Beleg prüfen</h2>
           <p>{receipt.file}</p>
         </div>
-        <button type="button" className={styles.closeButton} onClick={onClose} disabled={saving} aria-label="Dialog schließen">
+        <DialogCloseButton className={styles.closeButton} disabled={saving} aria-label="Dialog schließen">
           <X aria-hidden="true" />
-        </button>
+        </DialogCloseButton>
       </header>
 
       <div className={styles.previewFrame}>

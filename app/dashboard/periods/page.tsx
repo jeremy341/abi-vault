@@ -2,14 +2,17 @@
 
 import { CalendarClock, Check, Info, Lock, Unlock, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
 import { LoadingStatus } from "@/components/ui/loading-state";
 import {
   listAccountingPeriodsForCurrentOrganization,
   type AccountingPeriodListItem,
 } from "@/features/finance/actions/queries";
 import { lockAccountingPeriod, unlockAccountingPeriod } from "@/features/finance/actions/wallets";
+import { InlineError, LedgerList, LedgerRow, LedgerRowsSkeleton, StatusMark } from "@/components/ledger";
+import { usePresentationMode } from "@/hooks/use-presentation-mode";
 import styles from "./periods.module.css";
+import phoneStyles from "./periods-phone.module.css";
 
 const monthFormatter = new Intl.DateTimeFormat("de-DE", {
   month: "long",
@@ -20,7 +23,15 @@ function periodLabel(period: AccountingPeriodListItem) {
   return monthFormatter.format(new Date(period.year, period.month - 1, 1));
 }
 
+function statusLabel(period: AccountingPeriodListItem) {
+  if (period.status === "open") return "Offen";
+  return period.lockedByName ? `Gesperrt von ${period.lockedByName}` : "Gesperrt";
+}
+
 export default function PeriodsPage() {
+  const mode = usePresentationMode();
+  const phone = mode === "phone";
+  const ui = phone ? phoneStyles : styles;
   const [periods, setPeriods] = useState<AccountingPeriodListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -84,6 +95,156 @@ export default function PeriodsPage() {
       setMessage(`${periodLabel(target)} wurde ${target.status === "open" ? "gesperrt" : "entsperrt"}.`);
     }
     setSaving(false);
+  }
+
+  const yearGroups = new Map<number, AccountingPeriodListItem[]>();
+  for (const period of periods) {
+    yearGroups.set(period.year, [...(yearGroups.get(period.year) ?? []), period]);
+  }
+
+  const actionDialog = target ? (
+<Dialog
+          label={target.status === "open" ? "Buchungszeitraum sperren" : "Buchungszeitraum entsperren"}
+          onClose={() => {
+            if (!saving) setTarget(null);
+          }}
+          overlayClassName={ui.overlay}
+          dialogClassName={ui.dialog}
+        >
+          <header className={ui.dialogHeader}>
+            <div>
+              <h2>
+                {target.status === "open"
+                  ? "Buchungszeitraum sperren?"
+                  : "Buchungszeitraum entsperren?"}
+              </h2>
+              <p>{periodLabel(target)}</p>
+            </div>
+            <DialogCloseButton
+              className={ui.closeButton}
+              disabled={saving}
+              aria-label="Dialog schließen"
+            >
+              <X />
+            </DialogCloseButton>
+          </header>
+          <div className={ui.dialogBody}>
+            <span className={ui.dialogIcon}>
+              {target.status === "open" ? <Lock /> : <Unlock />}
+            </span>
+            <p>
+              {target.status === "open"
+                ? "Gebuchte Transaktionen können nach dem Sperren nicht mehr geändert werden."
+                : "Der Zeitraum wird wieder für berechtigte Änderungen geöffnet."}
+            </p>
+            <label>
+              <span>Grund</span>
+              <textarea
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                placeholder="z. B. Monatsabschluss geprüft …"
+                rows={3}
+              />
+            </label>
+            {message ? (
+              <p className={ui.dialogError} role="alert">
+                {message}
+              </p>
+            ) : null}
+          </div>
+          <footer className={ui.dialogFooter}>
+            <DialogCloseButton
+              className={ui.cancelButton}
+              disabled={saving}
+            >
+              Abbrechen
+            </DialogCloseButton>
+            <button
+              type="button"
+              className={ui.confirmButton}
+              onClick={confirmPeriodAction}
+              disabled={saving || !reason.trim()}
+              aria-busy={saving}
+            >
+              {saving
+                ? "Wird gespeichert …"
+                : target.status === "open"
+                  ? "Zeitraum sperren"
+                  : "Zeitraum entsperren"}
+            </button>
+          </footer>
+        </Dialog>
+  ) : null;
+
+  if (phone) {
+    return (
+      <section className={phoneStyles.page} aria-busy={loading}>
+        <LoadingStatus loading={loading} label="Buchungszeiträume werden geladen…" />
+        {error ? <InlineError message={error} /> : null}
+        <p className={phoneStyles.lead}>
+          <Lock aria-hidden="true" /> Nur Administratoren können Zeiträume sperren.
+        </p>
+        <dl className={phoneStyles.summary}>
+          <div className={phoneStyles.active}>
+            <dt>Aktiver Zeitraum</dt>
+            <dd>{activePeriod ? periodLabel(activePeriod) : "Keiner"}</dd>
+          </div>
+          <div className={phoneStyles.counts}>
+            <div>
+              <dt>Offen</dt>
+              <dd>{openCount}</dd>
+            </div>
+            <div>
+              <dt>Gesperrt</dt>
+              <dd>{lockedCount}</dd>
+            </div>
+          </div>
+        </dl>
+        {loading && !periods.length ? (
+          <LedgerRowsSkeleton rows={6} lead={false} label="Buchungszeiträume werden geladen" />
+        ) : null}
+        {!loading && !periods.length ? (
+          <p className={phoneStyles.empty}>Keine Buchungszeiträume gefunden.</p>
+        ) : null}
+        {Array.from(yearGroups.entries()).map(([year, items]) => (
+          <section key={year} className={phoneStyles.year} aria-labelledby={`periods-${year}`}>
+            <header className={phoneStyles.yearHead}>
+              <h2 id={`periods-${year}`}>{year}</h2>
+              <span>{items.length} Monate</span>
+            </header>
+            <LedgerList>
+              {items.map((period) => (
+                <LedgerRow
+                  key={period.id}
+                  title={periodLabel(period)}
+                  meta={
+                    <StatusMark
+                      kind={period.status === "open" ? "open" : "done"}
+                      label={statusLabel(period)}
+                    />
+                  }
+                  value={
+                    <span className={phoneStyles.action}>
+                      {period.status === "open" ? <Lock aria-hidden="true" /> : <Unlock aria-hidden="true" />}
+                      {period.status === "open" ? "Sperren" : "Entsperren"}
+                    </span>
+                  }
+                  onClick={() => openPeriodAction(period)}
+                />
+              ))}
+            </LedgerList>
+          </section>
+        ))}
+        <p className={phoneStyles.note}>
+          <Info aria-hidden="true" />
+          <span>Gesperrte Zeiträume schützen abgeschlossene Buchungen vor unbeabsichtigten Änderungen.</span>
+        </p>
+        <p className={phoneStyles.message} role="status" aria-live="polite">
+          {message}
+        </p>
+        {actionDialog}
+      </section>
+    );
   }
 
   return (
@@ -187,83 +348,7 @@ export default function PeriodsPage() {
       <p className={styles.message} role="status" aria-live="polite">
         {message}
       </p>
-      {target ? (
-        <Dialog
-          label={target.status === "open" ? "Buchungszeitraum sperren" : "Buchungszeitraum entsperren"}
-          onClose={() => {
-            if (!saving) setTarget(null);
-          }}
-          overlayClassName={styles.overlay}
-          dialogClassName={styles.dialog}
-        >
-          <header className={styles.dialogHeader}>
-            <div>
-              <h2>
-                {target.status === "open"
-                  ? "Buchungszeitraum sperren?"
-                  : "Buchungszeitraum entsperren?"}
-              </h2>
-              <p>{periodLabel(target)}</p>
-            </div>
-            <button
-              type="button"
-              className={styles.closeButton}
-              onClick={() => setTarget(null)}
-              disabled={saving}
-              aria-label="Dialog schließen"
-            >
-              <X />
-            </button>
-          </header>
-          <div className={styles.dialogBody}>
-            <span className={styles.dialogIcon}>
-              {target.status === "open" ? <Lock /> : <Unlock />}
-            </span>
-            <p>
-              {target.status === "open"
-                ? "Gebuchte Transaktionen können nach dem Sperren nicht mehr geändert werden."
-                : "Der Zeitraum wird wieder für berechtigte Änderungen geöffnet."}
-            </p>
-            <label>
-              <span>Grund</span>
-              <textarea
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                placeholder="z. B. Monatsabschluss geprüft …"
-                rows={3}
-              />
-            </label>
-            {message ? (
-              <p className={styles.dialogError} role="alert">
-                {message}
-              </p>
-            ) : null}
-          </div>
-          <footer className={styles.dialogFooter}>
-            <button
-              type="button"
-              className={styles.cancelButton}
-              onClick={() => setTarget(null)}
-              disabled={saving}
-            >
-              Abbrechen
-            </button>
-            <button
-              type="button"
-              className={styles.confirmButton}
-              onClick={confirmPeriodAction}
-              disabled={saving || !reason.trim()}
-              aria-busy={saving}
-            >
-              {saving
-                ? "Wird gespeichert …"
-                : target.status === "open"
-                  ? "Zeitraum sperren"
-                  : "Zeitraum entsperren"}
-            </button>
-          </footer>
-        </Dialog>
-      ) : null}
+      {actionDialog}
     </section>
   );
 }

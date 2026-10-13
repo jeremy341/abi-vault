@@ -7,7 +7,7 @@ import AddCardModal from "@/components/dashboard/AddCardModal";
 import EditCardModal from "@/components/dashboard/EditCardModal";
 import type { AccountCardDetails } from "@/components/dashboard/AccountCard";
 import AdaptiveFundsView from "@/components/presentation/AdaptiveFundsView";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
 import { LoadingStatus } from "@/components/ui/loading-state";
 import { usePresentationMode } from "@/hooks/use-presentation-mode";
 import adaptiveStyles from "./funds-adaptive.module.css";
@@ -540,29 +540,25 @@ export default function FundsPage() {
                 <p>Die Kasse wird aus den aktiven Ansichten entfernt. Historische Buchungen bleiben erhalten.</p>
               </div>
             </div>
-            <button
-              type="button"
+            <DialogCloseButton
               className={styles.closeButton}
-              onClick={closeDeleteDialog}
               disabled={deleteSaving}
               aria-label="Schließen"
             >
               <X aria-hidden="true" />
-            </button>
+            </DialogCloseButton>
           </header>
           <div className={styles.confirmationBody}>
             <strong>{activeCard?.details.accountName}</strong>
             <span>Ledger-basiert · Kartendarstellung</span>
           </div>
           <footer className={styles.modalFooter}>
-            <button
-              type="button"
+            <DialogCloseButton
               className={styles.secondaryButton}
-              onClick={closeDeleteDialog}
               disabled={deleteSaving}
             >
               Abbrechen
-            </button>
+            </DialogCloseButton>
             <button
               type="button"
               className={styles.destructiveButton}
@@ -594,15 +590,13 @@ export default function FundsPage() {
                   <p>Bargeld zählen und mit dem Buchbestand abgleichen.</p>
                 </div>
               </div>
-              <button
-                type="button"
+              <DialogCloseButton
                 className={styles.closeButton}
-                onClick={closeCountDialog}
                 disabled={countSaving}
                 aria-label="Schließen"
               >
                 <X aria-hidden="true" />
-              </button>
+              </DialogCloseButton>
             </header>
 
             <div className={styles.modalBody}>
@@ -755,14 +749,12 @@ export default function FundsPage() {
             </div>
 
             <footer className={styles.modalFooter}>
-              <button
-                type="button"
+              <DialogCloseButton
                 className={styles.secondaryButton}
-                onClick={closeCountDialog}
                 disabled={countSaving}
               >
                 Abbrechen
-              </button>
+              </DialogCloseButton>
               <button type="submit" className={styles.primaryButton} disabled={countSaving} aria-busy={countSaving}>
                 {countSaving ? "Wird gespeichert …" : "Kassensturz speichern"}
               </button>

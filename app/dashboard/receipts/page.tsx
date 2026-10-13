@@ -1,6 +1,6 @@
 "use client";
 
-import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import { ChangeEvent, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import { useAuth } from "@clerk/nextjs";
 import {
@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import styles from "./receipts.module.css";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
 import {
   FieldDropdown,
   type FieldDropdownOption,
@@ -29,6 +29,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useResponsivePageSize } from "@/hooks/use-responsive-page-size";
+import { useFittedRowCount } from "@/hooks/use-fitted-row-count";
 import { usePresentationMode } from "@/hooks/use-presentation-mode";
 import phoneStyles from "./receipts-phone.module.css";
 import {
@@ -665,6 +666,9 @@ function PhoneReceiptsView({
   );
 }
 
+/* The least height a table row needs, so a fixed-height table never cuts its last row. */
+const TABLE_ROW_MIN_REM = 4;
+
 export default function ReceiptsPage() {
   const mode = usePresentationMode();
   const { userId, orgId } = useAuth();
@@ -777,11 +781,13 @@ export default function ReceiptsPage() {
       }),
     [items, period, query, status],
   );
-  const pageSize = useResponsivePageSize({
+  const responsivePageSize = useResponsivePageSize({
     defaultSize: 9,
     landscapeSize: 6,
     wideSize: 10,
   });
+  const rowsRef = useRef<HTMLDivElement>(null);
+  const { rows: pageSize, fitted: rowsFitted } = useFittedRowCount(rowsRef, responsivePageSize, mode, TABLE_ROW_MIN_REM);
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const visible = filtered.slice(
@@ -1082,7 +1088,11 @@ export default function ReceiptsPage() {
                 <span>Status</span>
                 <span />
               </div>
-              <div className={styles.rows}>
+              <div
+                className={styles.rows}
+                ref={rowsRef}
+                style={rowsFitted ? ({ "--ui-fixed-table-rows": pageSize, "--ui-receipt-table-rows": pageSize, "--ui-landscape-table-rows": pageSize } as CSSProperties) : undefined}
+              >
                 {loading ? (
                   <LoadingCollection loading knownItemCount={items.length} emptyHeight="100%" label="Belege werden geladen…"><div /></LoadingCollection>
                 ) : !visible.length ? (
@@ -1178,14 +1188,12 @@ export default function ReceiptsPage() {
               <h2>{editingReceipt ? "Beleg bearbeiten" : "Beleg hinzufügen"}</h2>
               <p>{editingReceipt ? "Ändere Dateiname oder Zuordnung. Der Prüfstatus bleibt unverändert." : "Lade einen neuen Beleg hoch und ordne ihn direkt zu."}</p>
             </div>
-            <button
-              type="button"
+            <DialogCloseButton
               className={styles.closeButton}
               aria-label="Dialog schließen"
-              onClick={closeModal}
             >
               <X />
-            </button>
+            </DialogCloseButton>
           </header>
           <div className={styles.modalBody}>
             {!editingReceipt ? (
@@ -1240,14 +1248,12 @@ export default function ReceiptsPage() {
           </div>
           {uploadError ? <p className="mb-3 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">{uploadError}</p> : null}
           <footer className={styles.modalFooter}>
-            <button
-              type="button"
+            <DialogCloseButton
               className={styles.secondaryButton}
-              onClick={closeModal}
               disabled={saving}
             >
               Abbrechen
-            </button>
+            </DialogCloseButton>
             <button
               type="button"
               className={styles.primaryButton}
@@ -1304,15 +1310,13 @@ export default function ReceiptsPage() {
                 />
               </div>
             ) : null}
-            <button
-              type="button"
+            <DialogCloseButton
               className={styles.closeButton}
-              onClick={() => setArchiveTarget(null)}
               disabled={saving}
               aria-label="Dialog schließen"
             >
               <X />
-            </button>
+            </DialogCloseButton>
           </header>
           <div className={styles.modalBody}>
             <label className={styles.formField}>
@@ -1333,14 +1337,12 @@ export default function ReceiptsPage() {
             ) : null}
           </div>
           <footer className={styles.modalFooter}>
-            <button
-              type="button"
+            <DialogCloseButton
               className={styles.secondaryButton}
-              onClick={() => setArchiveTarget(null)}
               disabled={saving}
             >
               Abbrechen
-            </button>
+            </DialogCloseButton>
             <button
               type="button"
               className={styles.primaryButton}

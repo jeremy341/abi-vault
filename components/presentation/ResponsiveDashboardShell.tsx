@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
 import {
   BarChart3,
   Bell,
@@ -23,6 +23,7 @@ import AbiLogo from "@/components/AbiLogo";
 import ThemeToggle from "@/components/ThemeToggle";
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -254,10 +255,7 @@ function PhoneTopbar({ pathname }: { pathname: string }) {
   const page = pageInformation[pathname] ?? pageInformation["/dashboard"];
   return (
     <header className={styles.phoneTopbar}>
-      <div className={styles.phoneTitle}>
-        <h1>{page.title}</h1>
-        <p>{page.description}</p>
-      </div>
+      <p className={styles.phoneTitleCompact} aria-hidden="true">{page.title}</p>
       <div className={styles.phoneActions}>
         <Sheet>
           <SheetTrigger
@@ -283,9 +281,17 @@ function PhoneNavigation({ pathname, isAdmin }: { pathname: string; isAdmin: boo
   const primary = navigationItems.slice(0, 3).concat(navigationItems[4]);
   const secondary = [navigationItems[3], ...navigationItems.slice(5)];
   const secondaryActive = secondary.some((item) => item.href === pathname);
+  const primaryIndex = primary.findIndex((item) => isCurrentRoute(pathname, item.href));
+  const activeIndex = primaryIndex >= 0 ? primaryIndex : secondaryActive ? primary.length : -1;
 
   return (
-    <nav className={`${styles.phoneNav} ${isAdmin ? "" : styles.nonAdminNavigation}`} aria-label="Hauptnavigation">
+    <nav
+      className={`${styles.phoneNav} ${isAdmin ? "" : styles.nonAdminNavigation}`}
+      aria-label="Hauptnavigation"
+      data-active={activeIndex < 0 ? "none" : undefined}
+      style={{ "--active-index": Math.max(activeIndex, 0) } as CSSProperties}
+    >
+      <span className={styles.phoneNavIndicator} aria-hidden="true" />
       {primary.map((item) => {
         const Icon = item.icon;
         const active = isCurrentRoute(pathname, item.href);
@@ -321,14 +327,19 @@ function PhoneNavigation({ pathname, isAdmin }: { pathname: string; isAdmin: boo
               const Icon = item.icon;
               const active = isCurrentRoute(pathname, item.href);
               return (
-                <Link
+                <SheetClose
                   key={item.href}
-                  href={item.href}
-                  className={`${styles.phoneSheetLink} ${active ? styles.phoneSheetLinkActive : ""}`}
+                  nativeButton={false}
+                  render={
+                    <Link
+                      href={item.href}
+                      className={`${styles.phoneSheetLink} ${active ? styles.phoneSheetLinkActive : ""}`}
+                    />
+                  }
                 >
                   <Icon aria-hidden="true" />
                   <span>{item.label}</span>
-                </Link>
+                </SheetClose>
               );
             })}
           </div>
@@ -589,6 +600,10 @@ export default function ResponsiveDashboardShell({
       </a>
       <PhoneTopbar pathname={pathname} />
       <main id="dashboard-content" className={styles.phoneContent}>
+        <div className={`${styles.phoneTitle} ${styles.phoneLargeTitle}`}>
+          <h1>{(pageInformation[pathname] ?? pageInformation["/dashboard"]).title}</h1>
+          <p>{(pageInformation[pathname] ?? pageInformation["/dashboard"]).description}</p>
+        </div>
         {children}
       </main>
       <PhoneNavigation pathname={pathname} isAdmin={isAdmin} />

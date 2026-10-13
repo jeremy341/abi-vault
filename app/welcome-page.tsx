@@ -1,10 +1,21 @@
 import Link from "next/link";
+import { auth } from "@clerk/nextjs/server";
 import AbiLogo from "@/components/AbiLogo";
 import { isLocalMode } from "@/lib/auth/local";
+import { welcomeLinksFor, type WelcomeLink } from "@/lib/auth/welcome-links";
 import styles from "./welcome-page.module.css";
 
-export default function StartPage() {
-  const localMode = isLocalMode();
+const linkContent: Record<WelcomeLink, { href: string; label: string }> = {
+  signIn: { href: "/sign-in", label: "Anmelden" },
+  signUp: { href: "/sign-up", label: "Registrieren" },
+  dashboard: { href: "/dashboard", label: "Übersicht" },
+};
+
+export default async function StartPage() {
+  // Local mode has no sign-in, so every visitor is the local administrator.
+  const signedIn = isLocalMode() ? true : (await auth()).isAuthenticated;
+  const links = welcomeLinksFor(signedIn);
+
   return (
     <main className={`${styles.page} soft-grid flex min-h-[100dvh] flex-col overflow-hidden`}>
       {/* Header: the logo links back to the welcome screen. */}
@@ -24,9 +35,11 @@ export default function StartPage() {
           </p>
 
           <div className={styles.actions}>
-            <Link href="/sign-in" className="action-link">Anmelden</Link>
-            <Link href="/sign-up" className="action-link">Registrieren</Link>
-            {localMode ? <Link href="/dashboard" className="action-link">Übersicht</Link> : null}
+            {links.map((link) => (
+              <Link key={link} href={linkContent[link].href} className="action-link">
+                {linkContent[link].label}
+              </Link>
+            ))}
           </div>
         </div>
       </section>

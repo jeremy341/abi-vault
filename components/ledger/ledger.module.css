@@ -1,0 +1,494 @@
+/* Ledger primitives: one shared vocabulary of rules, rows, figures and slips. */
+
+/* Figure: tabular money. Cents sit quietly at large sizes. */
+.figure {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.figure[data-size="sm"] {
+  font-size: var(--text-sm);
+}
+
+.figure[data-size="base"] {
+  font-size: var(--text-base);
+  font-weight: 500;
+}
+
+.figure[data-size="lg"] {
+  font-size: var(--text-xl);
+  font-weight: 500;
+  letter-spacing: var(--track-tight);
+  line-height: 1.1;
+}
+
+.figure[data-size="display"] {
+  font-size: var(--text-display);
+  font-weight: 500;
+  letter-spacing: var(--track-display);
+  line-height: 1;
+}
+
+.figure[data-size="lg"] .fraction,
+.figure[data-size="display"] .fraction {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+
+.symbol {
+  margin-left: 0.2em;
+}
+
+.figure[data-size="display"] .symbol {
+  margin-left: 0.12em;
+  font-size: 0.5em;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+.figure[data-size="lg"] .symbol {
+  margin-left: 0.15em;
+  font-size: 0.6em;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Rule: hairline, ink, or the accountant's double rule under a total. */
+.rule {
+  height: 0;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.rule[data-weight="soft"] {
+  border-top-color: var(--rule-soft);
+}
+
+.rule[data-weight="ink"] {
+  border-top-color: var(--ink-1);
+}
+
+/* Two crisp 1px lines, 3px apart, at any zoom. */
+.rule[data-weight="double"] {
+  height: 5px;
+  border-top: 1px solid var(--ink-1);
+  border-bottom: 1px solid var(--ink-1);
+}
+
+/* Row */
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  min-height: 3.5rem;
+  width: 100%;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "lead body status value";
+  align-items: center;
+  padding: var(--space-3) 0;
+  border: 0;
+  border-top: 1px solid var(--rule-soft);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+
+.list > li:first-child > .row,
+.list > .row:first-child {
+  border-top: 0;
+}
+
+.rowInteractive {
+  cursor: pointer;
+  transition: background-color var(--dur-press) var(--ease-out);
+}
+
+.rowInteractive:active {
+  background: var(--wash-strong);
+}
+
+@media (hover: hover) {
+  .rowInteractive:hover {
+    background: var(--wash);
+  }
+}
+
+.lead {
+  grid-area: lead;
+  min-width: var(--ledger-lead-width, 3rem);
+  padding-right: var(--space-3);
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.body {
+  display: grid;
+  grid-area: body;
+  min-width: 0;
+  gap: 0.125rem;
+}
+
+.title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+.status {
+  grid-area: status;
+  padding-left: var(--space-3);
+}
+
+.value {
+  grid-area: value;
+  min-width: 5.5rem;
+  padding-left: var(--space-3);
+  text-align: right;
+}
+
+/* Phone: the status moves under the title and long titles wrap instead of being cut. */
+@media (max-width: 767px) {
+  .row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "lead body value"
+      "lead status value";
+    row-gap: 0.125rem;
+  }
+
+  .status {
+    padding-left: 0;
+  }
+
+  .title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+
+  .value {
+    min-width: 0;
+  }
+}
+
+/* Day group: sticky label with a quiet subtotal. */
+.groupHead {
+  position: sticky;
+  top: var(--ledger-sticky-top, 0);
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) 0 var(--space-2);
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.groupHead .figure {
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+/* Status mark: drawn glyph plus label, never colour alone. */
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.mark svg {
+  width: 0.95em;
+  height: 0.95em;
+  flex: none;
+}
+
+.mark[data-tone="alert"] {
+  color: var(--alert);
+}
+
+/* Statement: the cash-book calculation. Lines with dotted leaders, double-ruled result. */
+.statement {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.statementLine {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.statementLabel {
+  color: var(--ink-2);
+}
+
+.leader {
+  min-width: 1rem;
+  flex: 1;
+  border-bottom: 1px dotted var(--rule-strong);
+  transform: translateY(-0.2em);
+}
+
+.statementResult {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--ink-1);
+  background: linear-gradient(var(--ink-1), var(--ink-1)) 0 3px / 100% 1px no-repeat;
+}
+
+.statementResultLabel {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+/* Slip: the receipt strip. Torn edge, mono type, dotted leaders, prints in line by line. */
+.slipWrap {
+  width: 100%;
+  max-width: 22rem;
+  filter: drop-shadow(0 0 0.5px var(--rule-strong))
+    drop-shadow(0 6px 10px rgb(0 0 0 / 0.07));
+}
+
+.slip {
+  padding: var(--space-5) var(--space-4) calc(var(--space-5) + 8px);
+  background: var(--raised);
+  color: var(--ink-1);
+  font-family: var(--font-slip);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 16px 100%;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 16px 100%;
+}
+
+.slipTitle {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.slipLine {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.slipLine > .leader {
+  transform: translateY(-0.3em);
+}
+
+.slipTear {
+  margin: var(--space-2) 0;
+  border-top: 1px dashed var(--rule-strong);
+}
+
+.slipTotal {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--ink-1);
+  background: linear-gradient(var(--ink-1), var(--ink-1)) 0 3px / 100% 1px no-repeat;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .slipWrap[data-print="true"] {
+    animation: slip-feed var(--dur-slow) var(--ease-out) both;
+  }
+
+  .slipWrap[data-print="true"] .printLine {
+    animation: slip-line var(--dur-base) var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * 40ms + 140ms);
+  }
+}
+
+@keyframes slip-feed {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes slip-line {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0);
+  }
+}
+
+/* Skeletons: same geometry as the rows they stand in for, so nothing jumps on load. */
+.skeletonRow {
+  display: flex;
+  min-height: 3.5rem;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.skeletonRow:first-child {
+  border-top: 0;
+}
+
+.skeletonBody {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 0.4rem;
+}
+
+.bar {
+  height: 0.75rem;
+}
+
+.barTall {
+  height: 1rem;
+}
+
+/* Progress rule: a 3px ink rule that fills from the left. Percent is always printed beside it. */
+.progress {
+  position: relative;
+  height: 3px;
+  overflow: hidden;
+  background: var(--rule);
+}
+
+.progressFill {
+  position: absolute;
+  inset: 0;
+  background: var(--ink-1);
+  transform-origin: left center;
+  animation: progress-fill var(--dur-slow) var(--ease-out) both;
+}
+
+@keyframes progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progressFill {
+    animation: none;
+  }
+}
+
+/* Inline error with a way back. Red is reserved for this and destructive actions. */
+.inlineError {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--alert);
+  border-radius: var(--radius-control);
+  background: var(--alert-wash);
+  color: var(--ink-1);
+  font-size: var(--text-sm);
+}
+
+.inlineError button {
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--alert);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+  cursor: pointer;
+}
+
+/* Refresh line: cached data stays on screen while fresh data loads. */
+.refreshLine {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.refreshLine::after {
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: var(--ink-1);
+  content: "";
+  animation: refresh-run 1.2s var(--ease-in-out) infinite;
+}
+
+@keyframes refresh-run {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .refreshLine::after {
+    width: 100%;
+    opacity: 0.35;
+    animation: none;
+  }
+}

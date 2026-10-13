@@ -2,6 +2,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import "./motion.css";
+import "./ledger-tokens.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import ClerkThemeProvider from "@/components/clerk-theme-provider";
 

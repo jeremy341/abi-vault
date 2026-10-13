@@ -943,3 +943,134 @@
     display: none;
   }
 }
+
+
+/* Motion restored from the redesign, connected to the original shell. */
+.desktopActionMenu, .desktopNotificationPanel, .tabletActionMenu, .tabletNotificationPanel {
+  transform-origin: top right;
+  animation: menu-in var(--dur-fast) var(--ease-out);
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes menu-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.desktopCohort, .desktopIconButton, .tabletCohort, .iconButton {
+  transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-press) var(--ease-out);
+}
+.desktopCohort:active, .desktopIconButton:active, .tabletCohort:active, .iconButton:active { transform: scale(0.97); }
+.desktopNavLink { transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.desktopNavLink:hover { transform: none; }
+.desktopNavLink::before {
+  background: var(--ui-ink);
+  transform: scaleY(0);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.desktopNavLinkActive::before { transform: scaleY(1); }
+.tabletNavLink { transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-press) var(--ease-out); }
+.tabletNavLink::before {
+  position: absolute;
+  top: 0.75rem;
+  bottom: 0.75rem;
+  left: 0;
+  width: 2px;
+  background: currentColor;
+  content: "";
+  transform: scaleY(0);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.tabletNavLinkActive::before { transform: scaleY(1); }
+.phoneShell { timeline-scope: --phone-scroll; }
+.phoneContent { scroll-timeline: --phone-scroll block; }
+.phoneContent > .phoneLargeTitle { flex: none; padding: 1rem 1rem 0.75rem; }
+.phoneTitleCompact { margin: 0; color: var(--ui-ink); font-size: 1.05rem; font-weight: 600; }
+@supports (animation-timeline: scroll()) {
+  .phoneTopbar {
+    border-bottom-color: transparent;
+    animation: phone-bar-rule linear both;
+    animation-timeline: --phone-scroll;
+    animation-range: 0 3rem;
+  }
+
+  .phoneTitleCompact {
+    opacity: 0;
+    animation: phone-title-in linear both;
+    animation-timeline: --phone-scroll;
+    animation-range: 1.5rem 3.5rem;
+  }
+}
+
+@supports not (animation-timeline: scroll()) {
+  .phoneLargeTitle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
+
+@keyframes phone-bar-rule {
+  to {
+    border-bottom-color: var(--ui-border-subtle);
+  }
+}
+
+@keyframes phone-title-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.phoneNavIndicator {
+  position: absolute;
+  top: -1px;
+  left: 0;
+  display: flex;
+  width: 20%;
+  height: 2px;
+  justify-content: center;
+  pointer-events: none;
+  transform: translateX(calc(var(--active-index, 0) * 100%));
+  transition:
+    transform var(--dur-base) var(--ease-sheet),
+    opacity var(--dur-fast) var(--ease-out);
+}
+
+.phoneNavIndicator::after {
+  width: 2.5rem;
+  height: 2px;
+  background: var(--ui-ink);
+  content: "";
+}
+
+.phoneNav[data-active="none"] .phoneNavIndicator {
+  opacity: 0;
+}
+.phoneNavLink, .phoneMoreButton { transition: color var(--dur-fast) var(--ease-out), transform var(--dur-press) var(--ease-out); }
+.phoneNavLink:active, .phoneMoreButton:active { transform: scale(0.94); }
+@media (prefers-reduced-motion: reduce) {
+  .desktopNavLink::before, .tabletNavLink::before, .phoneNavIndicator { transition: opacity var(--dur-fast) linear; }
+  .desktopActionMenu, .desktopNotificationPanel, .tabletActionMenu, .tabletNotificationPanel { animation: menu-fade var(--dur-fast) linear; }
+  .desktopCohort, .desktopIconButton, .tabletCohort, .iconButton, .tabletNavLink, .phoneNavLink, .phoneMoreButton { transition: color var(--dur-fast) linear; }
+  .desktopCohort:active, .desktopIconButton:active, .tabletCohort:active, .iconButton:active, .tabletNavLink:active, .phoneNavLink:active, .phoneMoreButton:active { transform: none; }
+}

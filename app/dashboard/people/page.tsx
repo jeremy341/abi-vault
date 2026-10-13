@@ -14,7 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
 import { LoadingCollection, LoadingStatus, LoadingText } from "@/components/ui/loading-state";
 import styles from "./people.module.css";
 import phoneStyles from "./people-phone.module.css";
@@ -638,14 +638,12 @@ export default function PeoplePage() {
               <h2>Create invite link</h2>
               <p>Share a role-specific link. The recipient signs up with Clerk without sharing their email with you.</p>
               </div>
-              <button
-                type="button"
+              <DialogCloseButton
                 className={styles.closeButton}
-                onClick={closeModal}
                 aria-label="Dialog schließen"
               >
                 ×
-              </button>
+              </DialogCloseButton>
             </header>
             <div className={styles.modalBody}>
               <label className={styles.formField}>
@@ -668,13 +666,11 @@ export default function PeoplePage() {
               {message ? <p className={styles.formMessage} role="status">{message}</p> : null}
             </div>
             <footer className={styles.modalFooter}>
-              <button
-                type="button"
+              <DialogCloseButton
                 className={styles.secondaryButton}
-                onClick={closeModal}
               >
                 Abbrechen
-              </button>
+              </DialogCloseButton>
               {roleLinks[linkRole] ? (
                 <>
                   <button

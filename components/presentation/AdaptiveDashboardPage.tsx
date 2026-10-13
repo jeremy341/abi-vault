@@ -16,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import AccountCard from "@/components/dashboard/AccountCard";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
 import {
   dashboardCategories,
 } from "@/components/dashboard/DashboardPanels";
@@ -349,13 +349,11 @@ function DesktopDashboard({ snapshot, loading, error, retry }: { snapshot: Dashb
               <h2>{cashWallet?.name ?? "Kasse"}</h2>
               <p>Kartenvorschau</p>
             </div>
-            <button
-              type="button"
+            <DialogCloseButton
               aria-label="Dialog schließen"
-              onClick={() => setCardPreviewOpen(false)}
             >
               <X aria-hidden="true" />
-            </button>
+            </DialogCloseButton>
           </header>
           <div className={desktopStyles.accountDialogCard}>
             <AccountCard

@@ -21,14 +21,14 @@
 
 .summary > span {
   color: var(--ui-muted-ink);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .summary > strong {
   grid-column: 1;
   font-size: clamp(2.2rem, 11vw, 3rem);
-  font-weight: 650;
-  letter-spacing: -0.06em;
+  font-weight: 600;
+  letter-spacing: 0;
   line-height: 1;
 }
 
@@ -38,7 +38,7 @@
   grid-column: 2;
   align-content: center;
   gap: 0.25rem;
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   text-align: right;
 }
 
@@ -74,7 +74,7 @@
   align-items: center;
   gap: 0.6rem;
   border: 1px solid var(--ui-border);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
   padding: 0 0.8rem;
 }
 
@@ -93,7 +93,7 @@
   background: transparent;
   color: var(--ui-ink);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .search:focus-within {
@@ -110,7 +110,7 @@
   align-items: center;
   justify-content: center;
   border: 1px solid var(--ui-border);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
   background: var(--ui-surface);
   color: var(--ui-ink);
 }
@@ -127,7 +127,7 @@
   border-radius: 999px;
   background: var(--ui-ink);
   color: var(--ui-surface);
-  font-size: 0.62rem;
+  font-size: 0.6875rem;
 }
 
 .listHeader {
@@ -140,14 +140,14 @@
 
 .listHeader h2 {
   margin: 0;
-  font-size: 1.05rem;
-  font-weight: 650;
-  letter-spacing: -0.03em;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .listHeader span {
   color: var(--ui-muted-ink);
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
 }
 
 .rows {
@@ -206,7 +206,7 @@
 
 .rowMain strong {
   overflow: hidden;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -215,7 +215,7 @@
   align-items: center;
   gap: 0.25rem;
   color: var(--ui-muted-ink);
-  font-size: 0.64rem;
+  font-size: 0.6875rem;
 }
 .createdBy svg {
   width: 0.75rem;
@@ -228,7 +228,7 @@
   align-items: center;
   gap: 0.4rem;
   color: var(--ui-muted-ink);
-  font-size: 0.67rem;
+  font-size: 0.6875rem;
 }
 
 .rowMeta span {
@@ -237,11 +237,11 @@
   white-space: nowrap;
 }
 .receiptStatus {
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   padding: 0.18rem 0.42rem;
   background: #fff5e5;
   color: #b45309;
-  font-weight: 650;
+  font-weight: 600;
 }
 .receiptStatusApproved {
   background: #eaf8ee;
@@ -259,13 +259,13 @@
 }
 
 .rowSide b {
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
 .rowSide small {
   color: var(--ui-muted-ink);
-  font-size: 0.64rem;
+  font-size: 0.6875rem;
 }
 
 .footer {
@@ -278,7 +278,7 @@
 
 .footer > span {
   color: var(--ui-muted-ink);
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
 }
 
 .addButton {
@@ -289,12 +289,12 @@
   justify-content: center;
   gap: 0.5rem;
   border: 0;
-  border-radius: 0.8rem;
+  border-radius: var(--radius-card);
   background: var(--ui-ink);
   color: var(--ui-surface);
   font: inherit;
-  font-size: 0.82rem;
-  font-weight: 650;
+  font-size: 0.8125rem;
+  font-weight: 600;
   margin-top: 0.5rem;
 }
 
@@ -303,7 +303,7 @@
   min-height: 12rem;
   place-items: center;
   color: var(--ui-muted-ink);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   text-align: center;
 }
 
@@ -317,7 +317,7 @@
   max-height: 92dvh !important;
   overflow: auto !important;
   overflow-x: hidden !important;
-  border-radius: 1.25rem 1.25rem 0 0 !important;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0 !important;
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
   overscroll-behavior: contain;
 }

@@ -36,7 +36,7 @@
   max-height: calc(100dvh - 2rem);
   overflow: auto;
   border: 1px solid var(--ui-border);
-  border-radius: 0.85rem;
+  border-radius: var(--radius-sheet);
   background: var(--ui-surface);
   color: var(--ui-ink);
   box-shadow: var(--ui-modal-shadow);
@@ -85,16 +85,16 @@
 
 .modalTitle h2 {
   margin: 0;
-  font-size: 1.1rem;
-  font-weight: 650;
-  letter-spacing: -0.025em;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .modalTitle p {
   max-width: 28rem;
   margin: 0.2rem 0 0;
   color: var(--ui-muted-ink);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   line-height: 1.45;
 }
 
@@ -106,7 +106,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--ui-ink);
 }
@@ -139,7 +139,7 @@
 }
 
 .confirmationBody strong {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 .confirmationBody span {
@@ -166,8 +166,8 @@
   background: transparent;
   color: var(--ui-muted-ink);
   font: inherit;
-  font-size: 0.76rem;
-  font-weight: 620;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .modeTabs button:hover {
@@ -194,8 +194,8 @@
   min-width: 0;
   gap: 0.4rem;
   color: var(--ui-ink);
-  font-size: 0.76rem;
-  font-weight: 620;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .formField input,
@@ -210,7 +210,7 @@
   color: var(--ui-ink);
   outline: 0;
   font: inherit;
-  font-weight: 430;
+  font-weight: 400;
 }
 
 .formField input,
@@ -256,8 +256,8 @@
   border-left: 1px solid var(--ui-border-subtle);
   padding-inline: 0.75rem;
   color: var(--ui-muted-ink);
-  font-size: 0.76rem;
-  font-weight: 520;
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 
 .denominationGrid {
@@ -265,7 +265,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.65rem;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 0.7rem;
+  border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--ui-ink) 1.5%, transparent);
   padding: 0.8rem;
 }
@@ -275,8 +275,8 @@
   min-width: 0;
   gap: 0.32rem;
   color: var(--ui-muted-ink);
-  font-size: 0.68rem;
-  font-weight: 570;
+  font-size: 0.6875rem;
+  font-weight: 600;
 }
 
 .denominationItem input {
@@ -305,14 +305,14 @@
 .countPreview span {
   overflow: hidden;
   color: var(--ui-muted-ink);
-  font-size: 0.66rem;
+  font-size: 0.6875rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .countPreview strong {
   overflow: hidden;
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -321,7 +321,7 @@
 .formError {
   margin: 0;
   color: var(--ui-negative);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   line-height: 1.4;
 }
 
@@ -341,11 +341,11 @@
   min-height: 2.75rem;
   align-items: center;
   justify-content: center;
-  border-radius: 0.55rem;
+  border-radius: var(--radius-control);
   padding-inline: 0.9rem;
   font: inherit;
-  font-size: 0.76rem;
-  font-weight: 650;
+  font-size: 0.75rem;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -416,7 +416,7 @@
   .confirmationModal {
     width: 100%;
     max-height: calc(100dvh - 0.5rem);
-    border-radius: 0.9rem 0.9rem 0 0;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   }
 
   .modalHeader,

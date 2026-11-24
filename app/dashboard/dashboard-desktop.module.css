@@ -34,15 +34,15 @@
 }
 .metrics span,
 .eyebrow {
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
 }
 .metrics strong {
   font-size: clamp(1.05rem, 1.4vw, 1.4rem);
-  font-weight: 650;
-  letter-spacing: -0.035em;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 .metrics small {
-  font-size: 0.62rem;
+  font-size: 0.6875rem;
 }
 
 .workspace {
@@ -74,7 +74,7 @@
   min-height: 0;
   overflow: hidden;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 0.8rem;
+  border-radius: var(--radius-card);
   background: var(--ui-surface);
 }
 
@@ -87,7 +87,7 @@
   width: min(100% - 2rem, 21rem);
   justify-self: center;
   border: 0;
-  border-radius: 1.25rem;
+  border-radius: var(--radius-card);
   background: transparent;
   padding: 0;
   text-align: left;
@@ -144,20 +144,20 @@
   display: block;
   margin-top: 0.2rem;
   font-size: clamp(1.6rem, 2.4vw, 2.4rem);
-  font-weight: 650;
-  letter-spacing: -0.055em;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 .accountSummary p {
   margin: 0.25rem 0 0;
   color: var(--ui-muted-ink);
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
 }
 .accountActivity {
   display: inline-flex;
   margin-top: 0.05rem;
   transform: translateY(-5px);
   color: var(--ui-muted-ink);
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   text-decoration: underline;
   text-decoration-color: var(--ui-border);
   text-underline-offset: 0.18rem;
@@ -176,10 +176,10 @@
   align-items: center;
   gap: 0.4rem;
   border: 1px solid var(--ui-border);
-  border-radius: 0.55rem;
+  border-radius: var(--radius-control);
   padding: 0 0.7rem;
-  font-size: 0.68rem;
-  font-weight: 620;
+  font-size: 0.6875rem;
+  font-weight: 600;
 }
 .accountActions a:first-child {
   border-color: var(--ui-ink);
@@ -207,24 +207,24 @@
 }
 .panelHeader h2 {
   margin: 0;
-  font-size: 0.88rem;
-  font-weight: 650;
-  letter-spacing: -0.025em;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 .panelHeader p {
   margin: 0.15rem 0 0;
-  font-size: 0.62rem;
+  font-size: 0.6875rem;
 }
 .panelHeader a {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.65rem;
-  font-weight: 620;
+  font-size: 0.6875rem;
+  font-weight: 600;
 }
 .panelValue {
-  font-size: 0.74rem;
-  font-weight: 650;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .transactionHeader,
@@ -239,7 +239,7 @@
   min-height: 2rem;
   border-bottom: 1px solid var(--ui-border-subtle);
   color: var(--ui-muted-ink);
-  font-size: 0.6rem;
+  font-size: 0.6875rem;
 }
 .transactionRows {
   display: grid;
@@ -255,7 +255,7 @@
   min-height: calc(100% / 7);
   border-bottom: 1px solid var(--ui-border-subtle);
   color: var(--ui-muted-ink);
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
 }
 .transactionRow:last-child {
   border-bottom: 0;
@@ -302,7 +302,7 @@
 .accountDialog {
   width: min(29rem, calc(100vw - 2rem));
   border: 1px solid var(--ui-border);
-  border-radius: 0.85rem;
+  border-radius: var(--radius-sheet);
   background: var(--ui-surface);
   padding: 1rem;
   box-shadow: 0 24px 70px rgb(0 0 0 / 0.22);
@@ -318,13 +318,13 @@
 .accountDialogHeader h2 {
   margin: 0;
   font-size: 1rem;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .accountDialogHeader p {
   margin: 0.15rem 0 0;
   color: var(--ui-muted-ink);
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
 }
 
 .accountDialogHeader button {
@@ -334,7 +334,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 0.55rem;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--ui-muted-ink);
 }
@@ -366,14 +366,14 @@
   grid-template-columns: minmax(6rem, 0.8fr) minmax(5rem, 1.2fr) 2.2rem;
   align-items: center;
   gap: 0.65rem;
-  font-size: 0.66rem;
+  font-size: 0.6875rem;
 }
 .goalRow > span {
   display: grid;
   gap: 0.08rem;
 }
 .goalRow small {
-  font-size: 0.58rem;
+  font-size: 0.6875rem;
 }
 .goalRow > div,
 .spendingRow > div {
@@ -393,7 +393,7 @@
 .spendingRow b {
   justify-self: end;
   color: var(--ui-muted-ink);
-  font-size: 0.62rem;
+  font-size: 0.6875rem;
 }
 
 .spendingRow {
@@ -402,7 +402,7 @@
   grid-template-columns: 6rem minmax(0, 1fr) 2.2rem;
   align-items: center;
   gap: 0.65rem;
-  font-size: 0.66rem;
+  font-size: 0.6875rem;
 }
 .reviewCount {
   display: grid;
@@ -411,8 +411,8 @@
   place-items: center;
   border: 1px solid var(--ui-border);
   border-radius: 50%;
-  font-size: 0.65rem;
-  font-weight: 650;
+  font-size: 0.6875rem;
+  font-weight: 600;
 }
 .reviewRows {
   padding-block: 0.15rem 0.4rem;
@@ -424,7 +424,7 @@
   align-items: center;
   gap: 0.6rem;
   border-bottom: 1px solid var(--ui-border-subtle);
-  font-size: 0.66rem;
+  font-size: 0.6875rem;
 }
 .reviewRows a:last-child {
   border-bottom: 0;
@@ -440,7 +440,7 @@
 }
 .reviewRows small {
   color: var(--ui-muted-ink);
-  font-size: 0.58rem;
+  font-size: 0.6875rem;
 }
 
 @media (max-width: 1500px) {
@@ -491,7 +491,7 @@
     display: none;
   }
   .transactionRow {
-    font-size: 0.64rem;
+    font-size: 0.6875rem;
   }
 }
 
@@ -513,6 +513,6 @@
   .goalRow,
   .spendingRow,
   .reviewRows a {
-    font-size: 0.76rem;
+    font-size: 0.75rem;
   }
 }

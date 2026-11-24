@@ -37,10 +37,10 @@
   height: 2.75rem;
   align-items: center;
   justify-content: center;
-  border-radius: 0.7rem;
+  border-radius: var(--radius-control);
   background: var(--ui-ink);
   color: var(--ui-surface);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 .workspaceCard div {
@@ -52,7 +52,7 @@
 }
 .workspaceCard span:last-child {
   color: var(--ui-muted-ink);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .settingsNav nav {
   display: grid;
@@ -67,7 +67,7 @@
   align-items: center;
   gap: 0.65rem;
   border: 0;
-  border-radius: 0.7rem;
+  border-radius: var(--radius-control);
   background: transparent;
   padding: 0.65rem 0.75rem;
   color: var(--ui-ink);
@@ -102,13 +102,13 @@
 }
 .navItem strong,
 .activeNavItem strong {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 .navItem small,
 .activeNavItem small {
   overflow: hidden;
   color: var(--ui-muted-ink);
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -118,7 +118,7 @@
   gap: 0.65rem;
   margin-top: auto;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 0.7rem;
+  border-radius: var(--radius-control);
   background: rgb(0 0 0 / 0.018);
   padding: 0.8rem;
 }
@@ -137,7 +137,7 @@
 }
 .navInfo small {
   color: var(--ui-muted-ink);
-  font-size: 0.67rem;
+  font-size: 0.6875rem;
   line-height: 1rem;
 }
 .settingsPanel {
@@ -160,12 +160,12 @@
   margin: 0;
   font-size: var(--ui-section-title-size);
   font-weight: 600;
-  letter-spacing: -0.025em;
+  letter-spacing: 0;
 }
 .panelHeader p {
   margin: 0.25rem 0 0;
   color: var(--ui-muted-ink);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 .panelHeader > svg {
   width: 1.35rem;
@@ -182,7 +182,7 @@
 }
 .settingSection {
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 0.8rem;
+  border-radius: var(--radius-card);
   padding: 1.1rem;
 }
 .sectionTitle {
@@ -199,7 +199,7 @@
 }
 .sectionTitle h3 {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 .sectionTitle p {
@@ -257,7 +257,7 @@
   gap: 0.75rem;
   margin-top: 1rem;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 0.7rem;
+  border-radius: var(--radius-control);
   padding: 0.65rem 0.8rem;
 }
 .avatar {
@@ -275,22 +275,22 @@
   gap: 0.15rem;
 }
 .memberRow div strong {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 .memberRow div span {
   color: var(--ui-muted-ink);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
 }
 .roleBadge {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
   margin-left: auto;
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   background: var(--ui-positive-soft);
   padding: 0.3rem 0.6rem;
   color: var(--ui-positive);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
 }
 .roleBadge svg {
   width: 0.8rem;
@@ -308,7 +308,7 @@
   justify-content: space-between;
   gap: 1rem;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 0.7rem;
+  border-radius: var(--radius-control);
   padding: 0.65rem 0.8rem;
 }
 .switchRow div {
@@ -316,11 +316,11 @@
   gap: 0.2rem;
 }
 .switchRow strong {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 .switchRow span {
   color: var(--ui-muted-ink);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
 }
 .switchOn,
 .switchOff {
@@ -372,20 +372,20 @@
   align-content: start;
   gap: 0.5rem;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 0.7rem;
+  border-radius: var(--radius-control);
   padding: 0.85rem;
 }
 .permissionGrid strong {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 .permissionGrid span {
   color: var(--ui-muted-ink);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
   line-height: 1rem;
 }
 .permissionGrid b {
   margin-top: auto;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .dataActions {
   display: grid;
@@ -399,7 +399,7 @@
   align-items: center;
   gap: 0.75rem;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 0.7rem;
+  border-radius: var(--radius-control);
   background: var(--ui-surface);
   padding: 0.75rem;
   color: var(--ui-ink);
@@ -423,11 +423,11 @@
   gap: 0.2rem;
 }
 .dataActions strong {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 .dataActions small {
   color: var(--ui-muted-ink);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
 }
 .panelFooter {
   display: flex;

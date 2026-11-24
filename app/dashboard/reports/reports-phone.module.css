@@ -30,7 +30,7 @@
   background: transparent;
   color: var(--ui-muted-ink);
   font: inherit;
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   font-weight: 600;
 }
 
@@ -54,14 +54,14 @@
 .hero > p,
 .heroSide > span {
   color: var(--ui-muted-ink);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
 }
 
 .hero strong {
   grid-column: 1;
   font-size: clamp(2.2rem, 11vw, 3rem);
-  font-weight: 650;
-  letter-spacing: -0.06em;
+  font-weight: 600;
+  letter-spacing: 0;
   line-height: 1;
 }
 
@@ -82,7 +82,7 @@
 }
 
 .heroSide b {
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 
 .positive {
@@ -118,14 +118,14 @@
 
 .sectionHeader h2 {
   margin: 0;
-  font-size: 1.05rem;
-  font-weight: 650;
-  letter-spacing: -0.03em;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .sectionHeader span {
   color: var(--ui-muted-ink);
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
 }
 
 .chart {
@@ -179,16 +179,16 @@
 }
 
 .row strong {
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 
 .row small {
   color: var(--ui-muted-ink);
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
 }
 
 .row b {
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -226,13 +226,13 @@
 }
 
 .reviewRow strong {
-  font-size: 0.76rem;
+  font-size: 0.75rem;
 }
 
 .reviewRow small,
 .reviewRow b {
   color: var(--ui-muted-ink);
-  font-size: 0.64rem;
+  font-size: 0.6875rem;
 }
 
 .exportGrid {
@@ -248,7 +248,7 @@
   align-items: center;
   gap: 0.65rem;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 0.8rem;
+  border-radius: var(--radius-card);
   background: var(--ui-surface);
   padding: 0.75rem;
   color: var(--ui-ink);
@@ -266,17 +266,17 @@
 }
 
 .exportButton strong {
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 
 .exportButton small {
   color: var(--ui-muted-ink);
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
 }
 
 .message {
   min-height: 1.25rem;
   margin: 0.75rem 0 0;
   color: var(--ui-positive);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
 }

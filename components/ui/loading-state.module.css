@@ -2,7 +2,7 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border-radius: 0.45rem;
+  border-radius: var(--radius-control);
   background: var(--ui-border-subtle);
 }
 
@@ -15,7 +15,7 @@
 .loadingText {
   position: relative;
   isolation: isolate;
-  border-radius: 0.45rem;
+  border-radius: var(--radius-control);
   clip-path: inset(0 round 0.45rem);
   color: transparent !important;
   user-select: none;

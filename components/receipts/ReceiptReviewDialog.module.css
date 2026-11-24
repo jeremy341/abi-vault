@@ -14,7 +14,7 @@
   max-height: min(92dvh, 48rem);
   overflow: auto;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 1.25rem;
+  border-radius: var(--radius-sheet);
   background: var(--ui-surface);
   box-shadow: var(--ui-review-dialog-shadow);
   color: var(--ui-ink);
@@ -38,8 +38,8 @@
   display: block;
   margin-bottom: 0.35rem;
   color: var(--ui-muted-ink);
-  font-size: 0.68rem;
-  font-weight: 650;
+  font-size: 0.6875rem;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -47,7 +47,7 @@
 .header h2 {
   margin: 0;
   font-size: 1.25rem;
-  letter-spacing: -0.025em;
+  letter-spacing: 0;
 }
 
 .header p {
@@ -55,7 +55,7 @@
   margin: 0.35rem 0 0;
   overflow: hidden;
   color: var(--ui-muted-ink);
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -68,7 +68,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 0.65rem;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--ui-muted-ink);
   cursor: pointer;
@@ -86,7 +86,7 @@
   overflow: hidden;
   place-items: center;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 0.9rem;
+  border-radius: var(--radius-card);
   background: var(--ui-surface-muted);
 }
 
@@ -107,7 +107,7 @@
   gap: 0.65rem;
   padding: 2rem;
   color: var(--ui-muted-ink);
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   text-align: center;
 }
 
@@ -123,16 +123,16 @@
 .meta div {
   min-width: 0;
   padding: 0.7rem 0.75rem;
-  border-radius: 0.7rem;
+  border-radius: var(--radius-control);
   background: var(--ui-surface-muted);
 }
 
 .meta span,
 .meta strong,
 .meta small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.meta span { margin-bottom: 0.25rem; color: var(--ui-muted-ink); font-size: 0.68rem; }
-.meta strong { font-size: 0.78rem; }
-.meta small { margin-top: 0.2rem; color: var(--ui-muted-ink); font-size: 0.66rem; }
+.meta span { margin-bottom: 0.25rem; color: var(--ui-muted-ink); font-size: 0.6875rem; }
+.meta strong { font-size: 0.75rem; }
+.meta small { margin-top: 0.2rem; color: var(--ui-muted-ink); font-size: 0.6875rem; }
 
 .downloadLink {
   display: inline-flex;
@@ -140,16 +140,16 @@
   gap: 0.4rem;
   margin: 0 1.35rem 1rem;
   color: var(--ui-ink);
-  font-size: 0.78rem;
-  font-weight: 650;
+  font-size: 0.75rem;
+  font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 0.2rem;
 }
 
 .downloadLink svg { width: 0.95rem; }
-.error { margin: 0 1.35rem 1rem; color: var(--ui-negative-strong); font-size: 0.8rem; }
+.error { margin: 0 1.35rem 1rem; color: var(--ui-negative-strong); font-size: 0.8125rem; }
 .footer { align-items: center; border-top: 1px solid var(--ui-border-subtle); }
-.footerHint { color: var(--ui-muted-ink); font-size: 0.76rem; }
+.footerHint { color: var(--ui-muted-ink); font-size: 0.75rem; }
 .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
 
 .decisionButton {
@@ -159,14 +159,14 @@
   justify-content: center;
   gap: 0.35rem;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 0.65rem;
+  border-radius: var(--radius-control);
   padding: 0.55rem 0.8rem;
   background: var(--ui-surface);
   color: var(--ui-ink);
   cursor: pointer;
   font: inherit;
-  font-size: 0.76rem;
-  font-weight: 650;
+  font-size: 0.75rem;
+  font-weight: 600;
   transition: background-color 160ms ease-out, border-color 160ms ease-out, transform 120ms ease-out;
 }
 
@@ -186,7 +186,7 @@
 
 @media (max-width: 640px) {
   .overlay { padding: 0; place-items: end center; }
-  .dialog { width: 100%; max-height: 94dvh; border-radius: 1.2rem 1.2rem 0 0; }
+  .dialog { width: 100%; max-height: 94dvh; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; }
   .previewFrame { min-height: 34dvh; max-height: 34dvh; margin-inline: 1rem; }
   .previewFrame img,
   .previewFrame iframe { min-height: 34dvh; }

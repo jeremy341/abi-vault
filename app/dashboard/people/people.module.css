@@ -51,8 +51,8 @@
   color: var(--ui-positive);
 }
 .violetCard .summaryIcon {
-  background: var(--ui-violet-soft);
-  color: var(--ui-violet);
+  background: var(--ui-tone-soft);
+  color: var(--ui-tone);
 }
 .summaryCard div {
   display: grid;
@@ -60,10 +60,10 @@
 }
 .summaryCard span:not(.summaryIcon) {
   color: var(--ui-muted-ink);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 .summaryCard strong {
-  font-size: 1.65rem;
+  font-size: 1.5rem;
   letter-spacing: -0.035em;
 }
 .contentGrid {
@@ -103,15 +103,15 @@
   height: 2.25rem;
   align-items: center;
   justify-content: center;
-  border-radius: 0.65rem;
+  border-radius: var(--radius-control);
   background: var(--ui-positive-soft);
   color: var(--ui-positive);
 }
 .inviteLinkIcon svg { width: 1rem; height: 1rem; }
 .inviteLinkCard > div:nth-child(2) { display: grid; min-width: 0; gap: 0.18rem; }
-.inviteLinkCard strong { font-size: 0.78rem; }
-.inviteLinkCard small { color: var(--ui-muted-ink); font-size: 0.68rem; line-height: 1.35; }
-.inviteLinkCard code { overflow: hidden; color: var(--ui-muted-ink); font-size: 0.62rem; text-overflow: ellipsis; white-space: nowrap; }
+.inviteLinkCard strong { font-size: 0.75rem; }
+.inviteLinkCard small { color: var(--ui-muted-ink); font-size: 0.6875rem; line-height: 1.35; }
+.inviteLinkCard code { overflow: hidden; color: var(--ui-muted-ink); font-size: 0.6875rem; text-overflow: ellipsis; white-space: nowrap; }
 .inviteLinkActions button {
   display: inline-flex;
   min-height: 2.25rem;
@@ -124,8 +124,8 @@
   color: var(--ui-ink);
   cursor: pointer;
   font: inherit;
-  font-size: 0.7rem;
-  font-weight: 650;
+  font-size: 0.6875rem;
+  font-weight: 600;
 }
 .inviteLinkActions button:hover { background: var(--ui-surface-muted); }
 .inviteLinkActions button:focus-visible { outline: 2px solid var(--ui-border-focus); outline-offset: 2px; }
@@ -147,12 +147,12 @@
   margin: 0;
   font-size: var(--ui-section-title-size);
   font-weight: 600;
-  letter-spacing: -0.025em;
+  letter-spacing: 0;
 }
 .panelHeader p {
   margin: 0.25rem 0 0;
   color: var(--ui-muted-ink);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 .panelHeader > svg {
   width: 1.25rem;
@@ -220,7 +220,7 @@
   background: transparent;
   color: var(--ui-ink);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 .peopleList {
   display: grid;
@@ -249,7 +249,7 @@
   border-radius: 0.25rem;
   background: rgb(0 0 0 / 0.045);
   color: var(--ui-ink);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 .personIdentity {
@@ -259,14 +259,14 @@
 }
 .personIdentity strong {
   overflow: hidden;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .personIdentity span,
 .access {
   color: var(--ui-muted-ink);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .access {
   overflow: hidden;
@@ -278,9 +278,9 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   padding: 0.3rem 0.6rem;
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
   white-space: nowrap;
 }
 .activeStatus {
@@ -302,7 +302,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--ui-muted-ink);
   cursor: pointer;
@@ -325,7 +325,7 @@
   width: 10.5rem;
   overflow: hidden;
   border: 1px solid var(--ui-border);
-  border-radius: 0.55rem;
+  border-radius: var(--radius-control);
   background: var(--ui-surface);
   box-shadow: 0 12px 28px rgb(0 0 0 / 0.12);
 }
@@ -338,7 +338,7 @@
   padding-inline: 0.75rem;
   color: var(--ui-ink);
   font: inherit;
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
   text-align: left;
 }
 
@@ -357,7 +357,7 @@
 .emptyState {
   padding: 2rem 1.5rem;
   color: var(--ui-muted-ink);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   text-align: center;
 }
 .sideColumn {
@@ -384,7 +384,7 @@
   align-items: center;
   gap: 0.65rem;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 0.7rem;
+  border-radius: var(--radius-control);
   padding: 0.55rem 0.7rem;
 }
 .roleIcon {
@@ -402,8 +402,8 @@
   height: 1rem;
 }
 .roleIcon.admin {
-  background: var(--ui-violet-soft);
-  color: var(--ui-violet);
+  background: var(--ui-tone-soft);
+  color: var(--ui-tone);
 }
 .roleIcon.treasurer {
   background: var(--ui-positive-soft);
@@ -415,15 +415,15 @@
   gap: 0.15rem;
 }
 .roleList strong {
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 .roleList small {
   color: var(--ui-muted-ink);
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
 }
 .roleList b {
   color: var(--ui-muted-ink);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   text-align: right;
 }
 .activityBody {
@@ -437,7 +437,7 @@
   gap: 0.25rem;
 }
 .activityBody strong {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 .activityBody span {
   color: var(--ui-muted-ink);
@@ -453,7 +453,7 @@
   padding-top: 0.85rem;
 }
 .activityStat span {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .activityStat strong {
   font-size: 0.75rem;
@@ -462,7 +462,7 @@
   min-height: 1rem;
   margin: 0;
   color: var(--ui-positive);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .overlay {
   position: fixed;
@@ -481,7 +481,7 @@
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
   border: 1px solid var(--ui-border);
-  border-radius: 1rem;
+  border-radius: var(--radius-sheet);
   background: var(--ui-surface);
   color: var(--ui-ink);
   box-shadow: var(--ui-modal-shadow);
@@ -498,12 +498,12 @@
 .modalHeader h2 {
   margin: 0;
   font-size: 1.25rem;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
 }
 .modalHeader p {
   margin: 0.25rem 0 0;
   color: var(--ui-muted-ink);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 .closeButton {
   display: inline-flex;
@@ -512,7 +512,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 0.65rem;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--ui-ink);
   cursor: pointer;
@@ -532,7 +532,7 @@
 .formField {
   display: grid;
   gap: 0.45rem;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 .formField input,
@@ -555,7 +555,7 @@
 .formMessage {
   margin: 0;
   color: var(--ui-muted-ink);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   line-height: 1.45;
 }
 .inviteLinkBox {
@@ -568,7 +568,7 @@
 }
 .inviteLinkBox > span {
   color: var(--ui-muted-ink);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 .inviteLinkBox input {
@@ -581,7 +581,7 @@
   padding: 0 0.7rem;
   color: var(--ui-muted-ink);
   font: inherit;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .modalFooter {
   align-items: center;
@@ -710,7 +710,7 @@
   }
 
   .summaryCard strong {
-    font-size: 1.35rem;
+    font-size: 1.25rem;
   }
 
   .contentGrid,
@@ -739,7 +739,7 @@
   .peoplePanel .primaryButton {
     align-self: flex-start;
     min-height: 2.5rem;
-    font-size: 0.78rem;
+    font-size: 0.75rem;
   }
 
   .searchBar {

@@ -6,13 +6,13 @@
   align-content: center;
   gap: 0.55rem;
   color: var(--ui-muted-ink);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   text-align: center;
 }
 
 .root strong {
   color: var(--ui-ink);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .icon {
@@ -39,6 +39,6 @@
 @media (max-width: 767px) {
   .root {
     min-height: 12rem;
-    font-size: 0.78rem;
+    font-size: 0.75rem;
   }
 }

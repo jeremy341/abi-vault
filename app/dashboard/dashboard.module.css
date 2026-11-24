@@ -73,14 +73,14 @@
   color: var(--ui-ink);
   font-size: var(--ui-section-title-size);
   font-weight: 600;
-  letter-spacing: -0.025em;
+  letter-spacing: 0;
 }
 
 .emptyState p {
   max-width: 34rem;
   margin: 0.5rem 0 0;
   color: var(--ui-muted-ink);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 /* Klassenkasse card surface. Keep the dashboard card system readable in CSS. */
@@ -89,7 +89,7 @@
   min-width: 0;
   flex-shrink: 0;
   gap: 0;
-  border-radius: 1rem;
+  border-radius: var(--radius-card);
   background: rgb(255 255 255 / 0.85);
   padding: 0;
   box-shadow: 0 12px 28px rgb(0 0 0 / 0.07);
@@ -103,7 +103,7 @@
 .cashPanelTitle {
   font-size: 1.25rem;
   font-weight: 600;
-  letter-spacing: -0.025em;
+  letter-spacing: 0;
 }
 
 .cashPanelContentBase {
@@ -172,7 +172,7 @@
 .cashCardButton {
   display: block;
   width: 100%;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   text-align: left;
 }
 .cashCardButton:focus-visible {
@@ -222,7 +222,7 @@
 }
 .cashBalanceAmount {
   color: var(--ui-ink);
-  font-size: 1.875rem;
+  font-size: 2rem;
   font-weight: 600;
   letter-spacing: -0.025em;
   line-height: 1.1;
@@ -256,7 +256,7 @@
   .cashCarouselButton {
     width: 1.5rem;
     height: 1.5rem;
-    border-radius: 0.4rem;
+    border-radius: var(--radius-control);
     background: transparent;
     box-shadow: none;
   }
@@ -287,7 +287,7 @@
     font-size: 1rem;
   }
   .cashBalanceAmount {
-    font-size: 2.25rem;
+    font-size: 2rem;
   }
 }
 
@@ -488,7 +488,7 @@
   }
 
   .headerTitle {
-    font-size: 1.875rem;
+    font-size: 2rem;
     line-height: 2.25rem;
   }
 
@@ -695,7 +695,7 @@
   }
 
   .accountBalance > strong {
-    font-size: 1.75rem;
+    font-size: 1.5rem;
     line-height: 2rem;
   }
 
@@ -786,7 +786,7 @@
   }
 
   .goalItem > div span {
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
   }
 
   .spendingPanel [data-slot="card-content"] {
@@ -805,7 +805,7 @@
 
   .spendingPanel [data-slot="card-content"] p {
     margin-top: 0.1rem;
-    font-size: 0.65rem;
+    font-size: 0.6875rem;
   }
 
   .reviewPanel [data-slot="card-content"] {
@@ -846,7 +846,7 @@
   }
 
   .pageHeading h1 {
-    font-size: 1.05rem;
+    font-size: 1rem;
     line-height: 1.25rem;
   }
 
@@ -855,7 +855,7 @@
     overflow: hidden;
     margin-top: 0.1rem;
     color: var(--ui-muted-ink);
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
     line-height: 0.95rem;
     text-overflow: ellipsis;
     white-space: nowrap;

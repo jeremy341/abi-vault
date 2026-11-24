@@ -103,6 +103,7 @@ export async function listTransactionsForCurrentOrganization() {
   if (cashWalletError) return { ok: false as const, error: "DATABASE_ERROR" as const };
   const cashWalletIds = new Set((cashWallets ?? []).map((wallet) => wallet.id));
   if (!cashWalletIds.size) return { ok: true as const, items: [] };
+  const cashWalletFilter = [...cashWalletIds].map((id) => `"${id}"`).join(",");
 
   const { data, error } = await supabase
     .from("transactions")
@@ -112,31 +113,28 @@ export async function listTransactionsForCurrentOrganization() {
     .is("deleted_at", null)
     .is("superseded_at", null)
     .or("correction_role.is.null,correction_role.neq.reversal")
+    .or(`from_wallet_id.in.(${cashWalletFilter}),to_wallet_id.in.(${cashWalletFilter})`)
     .order("booked_at", { ascending: false });
   if (error) return { ok: false as const, error: "DATABASE_ERROR" as const };
 
-  const cashTransactions = (data ?? []).filter((item) =>
-    cashWalletIds.has(item.from_wallet_id ?? "") || cashWalletIds.has(item.to_wallet_id ?? ""),
-  );
+  const cashTransactions = data ?? [];
   const categoryIds = [...new Set(cashTransactions.map((item) => item.category_id).filter(Boolean))];
   const walletIds = [...new Set(cashTransactions.flatMap((item) => [item.from_wallet_id, item.to_wallet_id]).filter(Boolean))];
+  const creatorIds = [...new Set(cashTransactions.map((item) => item.created_by).filter(Boolean))];
   const [
     { data: categories, error: categoryError },
     { data: wallets, error: walletError },
     { data: receipts, error: receiptError },
+    { data: creators, error: creatorError },
   ] = await Promise.all([
     categoryIds.length ? supabase.from("categories").select("id, name").in("id", categoryIds) : Promise.resolve({ data: [] as { id: string; name: string }[], error: null }),
     walletIds.length ? supabase.from("wallets").select("id, name").in("id", walletIds) : Promise.resolve({ data: [] as { id: string; name: string }[], error: null }),
     supabase.from("receipts").select("id, file_name, mime_type, transaction_id, review_status").eq("organization_id", context.organizationId).is("archived_at", null),
+    creatorIds.length ? supabase.from("profiles").select("clerk_user_id, display_name, email").in("clerk_user_id", creatorIds) : Promise.resolve({ data: [] as { clerk_user_id: string; display_name: string; email: string }[], error: null }),
   ]);
-  if (categoryError || walletError || receiptError) return { ok: false as const, error: "DATABASE_ERROR" as const };
+  if (categoryError || walletError || receiptError || creatorError) return { ok: false as const, error: "DATABASE_ERROR" as const };
   const categoryMap = new Map((categories ?? []).map((item) => [item.id, item.name]));
   const walletMap = new Map((wallets ?? []).map((item) => [item.id, item.name]));
-  const creatorIds = [...new Set(cashTransactions.map((item) => item.created_by).filter(Boolean))];
-  const { data: creators, error: creatorError } = creatorIds.length
-    ? await supabase.from("profiles").select("clerk_user_id, display_name, email").in("clerk_user_id", creatorIds)
-    : { data: [] as { clerk_user_id: string; display_name: string; email: string }[], error: null };
-  if (creatorError) return { ok: false as const, error: "DATABASE_ERROR" as const };
   const creatorMap = new Map((creators ?? []).map((item) => [item.clerk_user_id, item.display_name || item.email || "Unbekannt"]));
   const receiptMap = new Map<string, { id: string; fileName: string; type: string; status: string }>(
     (receipts ?? [])
@@ -191,16 +189,20 @@ export async function listReceiptsForCurrentOrganization() {
   if (error) return { ok: false as const, error: "DATABASE_ERROR" as const };
 
   const transactionIds = [...new Set((data ?? []).map((item) => item.transaction_id).filter(Boolean))];
-  const { data: transactions, error: transactionError } = transactionIds.length
-    ? await supabase.from("transactions").select("id, title, type, booked_at, amount_minor").in("id", transactionIds)
-    : { data: [] as { id: string; title: string; type: string; booked_at: string | null; amount_minor: number }[] };
-  if (transactionError) return { ok: false as const, error: "DATABASE_ERROR" as const };
-  const transactionMap = new Map((transactions ?? []).map((item) => [item.id, item]));
   const profileIds = [...new Set((data ?? []).flatMap((item) => [item.uploaded_by, item.reviewed_by]).filter(Boolean))];
-  const { data: receiptProfiles, error: receiptProfileError } = profileIds.length
-    ? await supabase.from("profiles").select("clerk_user_id, display_name, email").in("clerk_user_id", profileIds)
-    : { data: [] as { clerk_user_id: string; display_name: string; email: string }[], error: null };
-  if (receiptProfileError) return { ok: false as const, error: "DATABASE_ERROR" as const };
+  const [
+    { data: transactions, error: transactionError },
+    { data: receiptProfiles, error: receiptProfileError },
+  ] = await Promise.all([
+    transactionIds.length
+      ? supabase.from("transactions").select("id, title, type, booked_at, amount_minor").in("id", transactionIds)
+      : Promise.resolve({ data: [] as { id: string; title: string; type: string; booked_at: string | null; amount_minor: number }[], error: null }),
+    profileIds.length
+      ? supabase.from("profiles").select("clerk_user_id, display_name, email").in("clerk_user_id", profileIds)
+      : Promise.resolve({ data: [] as { clerk_user_id: string; display_name: string; email: string }[], error: null }),
+  ]);
+  if (transactionError || receiptProfileError) return { ok: false as const, error: "DATABASE_ERROR" as const };
+  const transactionMap = new Map((transactions ?? []).map((item) => [item.id, item]));
   const receiptProfileMap = new Map((receiptProfiles ?? []).map((item) => [item.clerk_user_id, item.display_name || item.email || "Unbekannt"]));
   return {
     ok: true as const,

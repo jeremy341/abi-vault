@@ -34,14 +34,14 @@
 .summaryItem span {
   overflow: hidden;
   color: var(--ui-muted-ink);
-  font-size: 0.63rem;
+  font-size: 0.6875rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .summaryItem strong {
   font-size: 1.25rem;
-  letter-spacing: -0.035em;
+  letter-spacing: 0;
 }
 
 .toolbar {
@@ -57,7 +57,7 @@
   align-items: center;
   gap: 0.6rem;
   border: 1px solid var(--ui-border);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
   padding: 0 0.8rem;
 }
 
@@ -75,7 +75,7 @@
   background: transparent;
   color: var(--ui-ink);
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 
 .search:focus-within {
@@ -98,7 +98,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
   background: var(--ui-ink);
   color: var(--ui-surface);
 }
@@ -122,14 +122,14 @@
 
 .listHeader h2 {
   margin: 0;
-  font-size: 1.05rem;
-  font-weight: 650;
-  letter-spacing: -0.03em;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .listHeader span {
   color: var(--ui-muted-ink);
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
 }
 
 .rows {
@@ -148,7 +148,7 @@
   min-height: 10rem;
   place-items: center;
   color: var(--ui-muted-ink);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   text-align: center;
 }
 
@@ -174,7 +174,7 @@
 
 .rowMain strong {
   overflow: hidden;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -182,7 +182,7 @@
 .rowMain span {
   overflow: hidden;
   color: var(--ui-muted-ink);
-  font-size: 0.66rem;
+  font-size: 0.6875rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -200,7 +200,7 @@
 }
 
 .rowSide b {
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -208,7 +208,7 @@
   max-width: 6rem;
   overflow: hidden;
   color: var(--ui-muted-ink);
-  font-size: 0.62rem;
+  font-size: 0.6875rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -234,7 +234,7 @@
 
 .footer > span {
   color: var(--ui-muted-ink);
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
 }
 
 .phoneDialog {
@@ -246,7 +246,7 @@
   max-width: none !important;
   max-height: 92dvh !important;
   overflow: auto !important;
-  border-radius: 1.25rem 1.25rem 0 0 !important;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0 !important;
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
   overscroll-behavior: contain;
 }

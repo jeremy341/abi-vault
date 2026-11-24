@@ -15,7 +15,7 @@
     margin-inline: 1.25rem;
     overflow: hidden;
     border: 1px solid var(--ui-border-subtle);
-    border-radius: 0.8rem;
+    border-radius: var(--radius-card);
     box-shadow: var(--ui-data-shadow);
   }
 
@@ -104,10 +104,10 @@
 }
 .summaryCard span:not(.summaryIcon) {
   color: var(--muted-foreground);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 .summaryCard strong {
-  font-size: 1.65rem;
+  font-size: 1.5rem;
   line-height: 1;
   letter-spacing: -0.03em;
 }
@@ -129,8 +129,8 @@
 }
 .listHeader h2 {
   margin: 0;
-  font-size: 1.3rem;
-  letter-spacing: -0.025em;
+  font-size: 1.25rem;
+  letter-spacing: 0;
 }
 .primaryButton,
 .secondaryButton {
@@ -139,10 +139,10 @@
   align-items: center;
   justify-content: center;
   gap: 0.55rem;
-  border-radius: 0.65rem;
+  border-radius: var(--radius-control);
   padding: 0 1rem;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -159,7 +159,7 @@
 .secondaryButton {
   border: 1px solid rgb(0 0 0 / 0.12);
   background: white;
-  color: #18181b;
+  color: var(--ui-ink);
 }
 .filters {
   display: grid;
@@ -177,9 +177,9 @@
   height: 2.75rem;
   align-items: center;
   border: 1px solid rgb(0 0 0 / 0.12);
-  border-radius: 0.65rem;
+  border-radius: var(--radius-control);
   background: white;
-  color: #18181b;
+  color: var(--ui-ink);
 }
 .searchField {
   gap: 0.6rem;
@@ -192,7 +192,7 @@
 }
 .searchField svg {
   width: 1rem;
-  color: #52525b;
+  color: var(--ui-tone);
 }
 .searchField input {
   min-width: 0;
@@ -200,10 +200,10 @@
   border: 0;
   outline: 0;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 .searchField input::placeholder {
-  color: #a1a1aa;
+  color: var(--ui-muted-ink);
 }
 .dropdown {
   position: relative;
@@ -215,7 +215,7 @@
   padding: 0 0.8rem;
   cursor: pointer;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   text-align: left;
 }
 .dropdownTrigger svg {
@@ -231,7 +231,7 @@
   gap: 0.2rem;
   padding: 0.3rem;
   border: 1px solid rgb(0 0 0 / 0.12);
-  border-radius: 0.65rem;
+  border-radius: var(--radius-control);
   background: white;
   box-shadow: 0 0.8rem 1.5rem rgb(0 0 0 / 0.14);
 }
@@ -241,13 +241,13 @@
   align-items: center;
   justify-content: space-between;
   border: 0;
-  border-radius: 0.4rem;
+  border-radius: var(--radius-control);
   background: transparent;
   padding: 0 0.65rem;
-  color: #18181b;
+  color: var(--ui-ink);
   cursor: pointer;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   text-align: left;
 }
 .dropdownOption:hover,
@@ -266,7 +266,7 @@
   margin: 0 1.5rem;
   overflow: hidden;
   border: 1px solid rgb(0 0 0 / 0.09);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
 }
 .tableHeader,
 .row {
@@ -282,8 +282,8 @@
   padding: 0 1rem;
   border-bottom: 1px solid rgb(0 0 0 / 0.09);
   background: rgb(0 0 0 / 0.018);
-  color: #52525b;
-  font-size: 0.72rem;
+  color: var(--ui-tone);
+  font-size: 0.75rem;
 }
 .rows {
   display: grid;
@@ -304,13 +304,13 @@
   align-content: center;
   gap: 0.45rem;
   color: var(--ui-muted-ink);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   text-align: center;
 }
 
 .emptyState strong {
   color: var(--ui-ink);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .emptyState button {
@@ -326,7 +326,7 @@
   min-height: 0;
   padding: 0.55rem 1rem;
   border-bottom: 1px solid rgb(0 0 0 / 0.085);
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
 }
 .row:last-child {
   border-bottom: 0;
@@ -348,13 +348,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 550;
+  font-weight: 500;
 }
 .fileCell small,
 .transactionCell small {
   display: block;
   margin-top: 0.18rem;
-  color: #71717a;
+  color: var(--ui-muted-ink);
   font-size: 0.75rem;
 }
 .fileIcon {
@@ -370,14 +370,14 @@
   height: 1.35rem;
 }
 .muted {
-  color: #71717a;
+  color: var(--ui-muted-ink);
 }
 .positive {
-  color: #16a34a;
+  color: var(--ui-positive);
   font-weight: 600;
 }
 .negative {
-  color: #ef4444;
+  color: var(--ui-negative);
   font-weight: 600;
 }
 .statusTag {
@@ -385,7 +385,7 @@
   width: fit-content;
   align-items: center;
   gap: 0.35rem;
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   padding: 0.3rem 0.6rem;
   font-size: 0.75rem;
   white-space: nowrap;
@@ -394,20 +394,20 @@
   width: 0.85rem;
 }
 .checked {
-  background: #eaf8ee;
-  color: #15803d;
+  background: var(--ui-positive-soft);
+  color: var(--ui-positive-strong);
 }
 .review {
   background: #fff5e5;
   color: #d97706;
 }
 .rejected {
-  background: #fff0f0;
-  color: #b91c1c;
+  background: var(--ui-negative-soft);
+  color: var(--ui-negative-strong);
 }
 .unassigned {
-  background: #f3f4f6;
-  color: #52525b;
+  background: var(--ui-tone-soft);
+  color: var(--ui-tone);
 }
 .moreButton {
   display: inline-flex;
@@ -416,9 +416,9 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 0.4rem;
+  border-radius: var(--radius-control);
   background: transparent;
-  color: #71717a;
+  color: var(--ui-muted-ink);
   cursor: pointer;
 }
 .moreButton:hover {
@@ -446,8 +446,8 @@
   align-items: center;
   justify-content: flex-end;
   padding: 0.75rem 1.5rem;
-  color: #71717a;
-  font-size: 0.8rem;
+  color: var(--ui-muted-ink);
+  font-size: 0.8125rem;
 }
 .pagination > span {
   display: none;
@@ -463,9 +463,9 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 0.6rem;
+  border-radius: var(--radius-control);
   background: transparent;
-  color: #71717a;
+  color: var(--ui-muted-ink);
   cursor: pointer;
 }
 .pageButtons button svg {
@@ -477,7 +477,7 @@
 }
 .pageButtons .currentPage {
   background: rgb(0 0 0 / 0.045);
-  color: #18181b;
+  color: var(--ui-ink);
 }
 .overlay {
   position: fixed;
@@ -494,7 +494,7 @@
   width: min(36rem, calc(100vw - 2rem));
   overflow: visible;
   border: 1px solid rgb(0 0 0 / 0.1);
-  border-radius: 1rem;
+  border-radius: var(--radius-sheet);
   background: white;
   box-shadow: 0 1.5rem 3rem rgb(0 0 0 / 0.2);
 }
@@ -508,12 +508,12 @@
 .modalHeader h2 {
   margin: 0;
   font-size: 1.25rem;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
 }
 .modalHeader p {
   margin: 0.35rem 0 0;
-  color: #71717a;
-  font-size: 0.85rem;
+  color: var(--ui-muted-ink);
+  font-size: 0.875rem;
 }
 .closeButton {
   display: inline-flex;
@@ -540,9 +540,9 @@
   align-content: center;
   gap: 0.45rem;
   border: 1px dashed rgb(0 0 0 / 0.25);
-  border-radius: 0.7rem;
+  border-radius: var(--radius-control);
   background: rgb(0 0 0 / 0.012);
-  color: #18181b;
+  color: var(--ui-ink);
   cursor: pointer;
   font: inherit;
 }
@@ -551,13 +551,13 @@
   height: 2.5rem;
   margin-bottom: 0.4rem;
 }
-.uploadPreview { position: relative; display: grid; min-height: 14rem; place-items: center; align-content: center; gap: 0.65rem; overflow: hidden; border: 1px solid rgb(0 0 0 / 0.14); border-radius: 0.7rem; background: rgb(0 0 0 / 0.025); padding: 1.25rem 3.5rem; text-align: center; }
-.uploadPreviewImage { width: 100%; max-height: 9rem; object-fit: contain; border-radius: 0.45rem; }
+.uploadPreview { position: relative; display: grid; min-height: 14rem; place-items: center; align-content: center; gap: 0.65rem; overflow: hidden; border: 1px solid rgb(0 0 0 / 0.14); border-radius: var(--radius-control); background: rgb(0 0 0 / 0.025); padding: 1.25rem 3.5rem; text-align: center; }
+.uploadPreviewImage { width: 100%; max-height: 9rem; object-fit: contain; border-radius: var(--radius-control); }
 .uploadPreviewButton { display: block; max-width: 100%; border: 0; background: transparent; padding: 0; cursor: zoom-in; }
 .uploadPreviewIcon { width: 3rem; height: 3rem; color: var(--ui-muted-ink); }
 .uploadPreviewMeta { display: grid; min-width: 0; gap: 0.2rem; }
 .uploadPreviewMeta strong { overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
-.uploadPreviewMeta span { color: var(--ui-muted-ink); font-size: 0.8rem; }
+.uploadPreviewMeta span { color: var(--ui-muted-ink); font-size: 0.8125rem; }
 .removeFileButton { position: absolute; top: 0.65rem; right: 0.65rem; display: grid; width: 2.25rem; height: 2.25rem; place-items: center; border: 1px solid var(--ui-border); border-radius: 999px; background: var(--ui-surface); color: var(--ui-ink); cursor: pointer; }
 .removeFileButton:hover { background: var(--ui-soft-surface); }
 .removeFileButton svg { width: 1rem; height: 1rem; }
@@ -569,26 +569,26 @@
   font-size: 1rem;
 }
 .uploadArea > span:not(.uploadButton) {
-  color: #71717a;
-  font-size: 0.8rem;
+  color: var(--ui-muted-ink);
+  font-size: 0.8125rem;
 }
 .uploadButton {
   display: inline-flex;
   min-height: 2.5rem;
   align-items: center;
   margin-top: 0.55rem;
-  border-radius: 0.55rem;
+  border-radius: var(--radius-control);
   background: #18181b;
   padding: 0 1rem;
   color: white;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 .formField {
   display: grid;
   gap: 0.45rem;
-  color: #18181b;
-  font-size: 0.8rem;
+  color: var(--ui-ink);
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 .formField input {
@@ -619,7 +619,7 @@
   color: var(--ui-ink);
   cursor: pointer;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 400;
   text-align: left;
 }
@@ -640,7 +640,7 @@
   width: min(32rem, calc(100vw - 2rem)) !important;
   gap: 0.5rem !important;
   border: 1px solid var(--ui-border) !important;
-  border-radius: 0.8rem !important;
+  border-radius: var(--radius-card) !important;
   background: var(--ui-surface) !important;
   padding: 0.5rem !important;
   color: var(--ui-ink) !important;
@@ -652,7 +652,7 @@
   align-items: center;
   gap: 0.55rem;
   border: 1px solid var(--ui-border);
-  border-radius: 0.6rem;
+  border-radius: var(--radius-control);
   padding: 0 0.7rem;
 }
 .comboboxSearch:focus-within {
@@ -674,7 +674,7 @@
   color: var(--ui-ink);
   outline: 0;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
 }
 .comboboxList {
   display: grid;
@@ -690,7 +690,7 @@
   align-items: center;
   gap: 0.75rem;
   border: 0;
-  border-radius: 0.55rem;
+  border-radius: var(--radius-control);
   background: transparent;
   padding: 0.55rem 0.65rem;
   color: var(--ui-ink);
@@ -715,13 +715,13 @@
 }
 .comboboxOption strong {
   overflow: hidden;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .comboboxOption small {
   color: var(--ui-muted-ink);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
   font-weight: 400;
 }
 .comboboxOption b {
@@ -737,7 +737,7 @@
   margin: 0;
   padding: 1.25rem 0.75rem;
   color: var(--ui-muted-ink);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   text-align: center;
 }
 @media (max-height: 900px) {
@@ -824,7 +824,7 @@
     height: 1.1rem;
   }
   .summaryCard strong {
-    font-size: 1.35rem;
+    font-size: 1.25rem;
   }
   .listHeader h2 {
     font-size: 1.25rem;
@@ -886,7 +886,7 @@
     margin-bottom: 0.2rem;
     color: var(--ui-muted-ink);
     content: attr(data-label);
-    font-size: 0.65rem;
+    font-size: 0.6875rem;
     font-weight: 500;
   }
 }
@@ -991,7 +991,7 @@
 }
 .row {
   border-bottom-color: var(--ui-border-subtle);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 .fileCell small,
 .transactionCell small,
@@ -1025,7 +1025,7 @@
 .listHeader h2 {
   font-size: var(--ui-section-title-size);
   font-weight: 600;
-  letter-spacing: -0.025em;
+  letter-spacing: 0;
 }
 .tableHeader {
   font-size: var(--ui-table-header-size);
@@ -1086,7 +1086,7 @@
     margin-bottom: 0.2rem;
     color: var(--ui-muted-ink);
     content: attr(data-label);
-    font-size: 0.65rem;
+    font-size: 0.6875rem;
     font-weight: 500;
   }
 }
@@ -1137,7 +1137,7 @@
 }
 .primaryButton {
   height: 3rem;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
   padding-inline: 1.15rem;
   font-size: 0.875rem;
 }
@@ -1145,7 +1145,7 @@
   min-height: 5rem;
 }
 .tableWrap {
-  border-radius: 0.8rem;
+  border-radius: var(--radius-card);
 }
 .tableHeader {
   min-height: 2.5rem;
@@ -1306,7 +1306,7 @@
     grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 0.65rem 1rem;
     border: 1px solid var(--ui-border-subtle);
-    border-radius: 0.8rem;
+    border-radius: var(--radius-card);
     background: var(--ui-surface);
     padding: 1rem;
     box-shadow: var(--ui-data-shadow);
@@ -1321,7 +1321,7 @@
     margin-bottom: 0.25rem;
     color: var(--ui-muted-ink);
     content: attr(data-label);
-    font-size: 0.68rem;
+    font-size: 0.6875rem;
     font-weight: 500;
   }
   .fileCell {
@@ -1408,7 +1408,7 @@
     margin-bottom: 0.2rem;
     color: var(--ui-muted-ink);
     content: attr(data-label);
-    font-size: 0.65rem;
+    font-size: 0.6875rem;
     font-weight: 500;
   }
 }

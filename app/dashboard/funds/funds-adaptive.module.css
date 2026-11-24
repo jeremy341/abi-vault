@@ -22,7 +22,7 @@
   gap: 0.75rem;
   padding: 1rem;
   color: var(--ui-negative);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   text-align: center;
 }
 
@@ -33,7 +33,7 @@
   margin: 0;
   padding: 1rem;
   color: var(--ui-muted-ink);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
   text-align: center;
 }
 
@@ -45,7 +45,7 @@
   gap: 0.75rem;
   padding: 1rem;
   color: var(--ui-muted-ink);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
   text-align: center;
 }
 
@@ -122,21 +122,21 @@
 }
 
 .summaryRail span {
-  font-size: 0.67rem;
+  font-size: 0.6875rem;
 }
 
 .summaryRail strong {
   overflow: hidden;
   font-size: clamp(1.05rem, 1.45vw, 1.38rem);
-  font-weight: 650;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.035em;
+  letter-spacing: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .summaryRail small {
-  font-size: 0.59rem;
+  font-size: 0.6875rem;
 }
 
 .tabs {
@@ -156,8 +156,8 @@
   padding-inline: 0.75rem;
   color: var(--ui-muted-ink);
   font: inherit;
-  font-size: 0.72rem;
-  font-weight: 620;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .tabs button:hover {
@@ -196,7 +196,7 @@
   min-height: 0;
   overflow: hidden;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
   background: var(--ui-surface);
 }
 
@@ -217,9 +217,9 @@
 .panelHeader h2 {
   overflow: hidden;
   margin: 0;
-  font-size: 0.86rem;
-  font-weight: 650;
-  letter-spacing: -0.025em;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -228,7 +228,7 @@
   overflow: hidden;
   margin: 0.12rem 0 0;
   color: var(--ui-muted-ink);
-  font-size: 0.61rem;
+  font-size: 0.6875rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -248,7 +248,7 @@
   align-items: center;
   justify-content: center;
   border: 1px solid var(--ui-border);
-  border-radius: 0.55rem;
+  border-radius: var(--radius-control);
   background: var(--ui-surface);
   color: var(--ui-ink);
 }
@@ -271,11 +271,11 @@
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  border-radius: 0.58rem;
+  border-radius: var(--radius-control);
   padding-inline: 0.75rem;
   font: inherit;
-  font-size: 0.68rem;
-  font-weight: 650;
+  font-size: 0.6875rem;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -457,7 +457,7 @@
 .accountIdentity strong,
 .accountAmount strong {
   overflow: hidden;
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -466,7 +466,7 @@
 .accountAmount small {
   overflow: hidden;
   color: var(--ui-muted-ink);
-  font-size: 0.59rem;
+  font-size: 0.6875rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -489,12 +489,12 @@
   border-top: 1px solid var(--ui-border-subtle);
   padding: 0.75rem 0.85rem;
   color: var(--ui-muted-ink);
-  font-size: 0.62rem;
+  font-size: 0.6875rem;
 }
 
 .accountListFooter strong {
   color: var(--ui-ink);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -533,7 +533,7 @@
   width: min(100%, 21.25rem);
   justify-self: center;
   border: 0;
-  border-radius: 1.25rem;
+  border-radius: var(--radius-card);
   background: transparent;
   padding: 0;
   text-align: left;
@@ -551,7 +551,7 @@
   align-items: center;
   justify-content: center;
   color: var(--ui-muted-ink);
-  font-size: 0.58rem;
+  font-size: 0.6875rem;
 }
 
 .balanceBlock {
@@ -566,20 +566,20 @@
 .balanceBlock > span,
 .cashHero span {
   color: var(--ui-muted-ink);
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
 }
 
 .balanceBlock > strong,
 .cashHero strong {
   font-size: clamp(1.65rem, 2.6vw, 2.4rem);
-  font-weight: 650;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.045em;
+  letter-spacing: 0;
 }
 
 .balanceBlock > small {
   color: var(--ui-muted-ink);
-  font-size: 0.59rem;
+  font-size: 0.6875rem;
 }
 
 .balanceActions,
@@ -626,13 +626,13 @@
 .bankMetadata dt,
 .detailRows dt {
   color: var(--ui-muted-ink);
-  font-size: 0.59rem;
+  font-size: 0.6875rem;
 }
 
 .bankMetadata dd,
 .detailRows dd {
-  font-size: 0.68rem;
-  font-weight: 620;
+  font-size: 0.6875rem;
+  font-weight: 600;
 }
 
 .cashHero {
@@ -678,8 +678,8 @@
 }
 
 .reconciliationStatus strong {
-  font-size: 1.35rem;
-  letter-spacing: -0.035em;
+  font-size: 1.25rem;
+  letter-spacing: 0;
 }
 
 .reconciliation > .primaryAction,
@@ -706,7 +706,7 @@
   min-height: 2rem;
   border-bottom: 1px solid var(--ui-border-subtle);
   color: var(--ui-muted-ink);
-  font-size: 0.58rem;
+  font-size: 0.6875rem;
 }
 
 .activityRows {
@@ -719,7 +719,7 @@
   min-height: 2.45rem;
   border-bottom: 1px solid var(--ui-border-subtle);
   color: var(--ui-muted-ink);
-  font-size: 0.64rem;
+  font-size: 0.6875rem;
 }
 
 .activityRow:last-child {
@@ -769,13 +769,13 @@
 
 .auditRow strong,
 .auditRow b {
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
   font-variant-numeric: tabular-nums;
 }
 
 .auditRow small {
   color: var(--ui-muted-ink);
-  font-size: 0.6rem;
+  font-size: 0.6875rem;
 }
 
 .auditRow b {
@@ -810,7 +810,7 @@
   max-width: 26rem;
   margin: 0;
   color: var(--ui-muted-ink);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .tabletOverview {
@@ -862,7 +862,7 @@
   align-items: center;
   gap: 0.55rem;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 0.65rem;
+  border-radius: var(--radius-control);
   background: var(--ui-surface);
   padding: 0.55rem 0.7rem;
   color: var(--ui-ink);
@@ -896,12 +896,12 @@
 }
 
 .tabletAccountSelector strong {
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
 }
 
 .tabletAccountSelector small {
   color: var(--ui-muted-ink);
-  font-size: 0.61rem;
+  font-size: 0.6875rem;
 }
 
 .tabletAccountSelector .addAccountButton {
@@ -948,16 +948,16 @@
 
 .phoneBalanceHero > span {
   color: var(--ui-muted-ink);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
 }
 
 .phoneBalanceHero > strong {
   display: block;
   margin-top: 0.22rem;
   font-size: clamp(2.25rem, 12vw, 3rem);
-  font-weight: 650;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.06em;
+  letter-spacing: 0;
   line-height: 1;
 }
 
@@ -974,7 +974,7 @@
   gap: 0.75rem;
   margin-top: 0.6rem;
   color: var(--ui-muted-ink);
-  font-size: 0.66rem;
+  font-size: 0.6875rem;
 }
 
 .phoneRoot .tabs {
@@ -1030,16 +1030,16 @@
 }
 
 .phoneAccountSummary strong {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .phoneAccountSummary small {
   color: var(--ui-muted-ink);
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
 }
 
 .phoneAccountSummary b {
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1071,13 +1071,13 @@
 
 .phoneSection h2 {
   margin: 0;
-  font-size: 0.95rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .phoneSection header > b {
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1088,7 +1088,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 0.55rem;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--ui-ink);
 }
@@ -1144,7 +1144,7 @@
 .phoneAuditRows small {
   overflow: hidden;
   color: var(--ui-muted-ink);
-  font-size: 0.63rem;
+  font-size: 0.6875rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1154,7 +1154,7 @@
 .phoneAccountRows b,
 .phoneAuditRows b {
   justify-self: end;
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1223,12 +1223,12 @@
 
 .phoneBankDetails dt {
   color: var(--ui-muted-ink);
-  font-size: 0.61rem;
+  font-size: 0.6875rem;
 }
 
 .phoneBankDetails dd {
-  font-size: 0.7rem;
-  font-weight: 620;
+  font-size: 0.6875rem;
+  font-weight: 600;
 }
 
 .phoneDetailActions {
@@ -1245,12 +1245,12 @@
   justify-content: center;
   gap: 0.4rem;
   border: 1px solid var(--ui-border);
-  border-radius: 0.6rem;
+  border-radius: var(--radius-control);
   background: var(--ui-surface);
   color: var(--ui-ink);
   font: inherit;
-  font-size: 0.68rem;
-  font-weight: 620;
+  font-size: 0.6875rem;
+  font-weight: 600;
 }
 
 .phoneDetailActions svg {
@@ -1417,7 +1417,7 @@
   .activityHeader,
   .activityRow {
     grid-template-columns: 10rem 9rem minmax(14rem, 1fr) 9rem 8rem;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
   }
 }
 
@@ -1468,7 +1468,7 @@
     max-width: none !important;
     max-height: 94dvh !important;
     overflow-x: hidden !important;
-    border-radius: 1.1rem 1.1rem 0 0 !important;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0 !important;
     padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
   }
 

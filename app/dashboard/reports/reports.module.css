@@ -60,13 +60,13 @@
 .summaryCard div > span,
 .summaryCard small {
   color: var(--ui-muted-ink);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .summaryCard strong {
   overflow: hidden;
-  font-size: 1.45rem;
+  font-size: 1.5rem;
   line-height: 1.1;
-  letter-spacing: -0.035em;
+  letter-spacing: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -93,12 +93,12 @@
   margin: 0;
   font-size: var(--ui-section-title-size);
   font-weight: 600;
-  letter-spacing: -0.025em;
+  letter-spacing: 0;
 }
 .workspaceHeader p {
   margin: 0.25rem 0 0;
   color: var(--ui-muted-ink);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 .workspaceTabs {
   height: 2.5rem;
@@ -134,7 +134,7 @@
   color: var(--ui-surface);
   cursor: pointer;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   white-space: nowrap;
   transition:
@@ -168,7 +168,7 @@
   min-height: 0;
   overflow: hidden;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 0.85rem;
+  border-radius: var(--radius-card);
   background: var(--ui-surface);
 }
 .cashflowPanel {
@@ -188,12 +188,12 @@
   margin: 0;
   font-size: 1rem;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
 }
 .panelHeader p {
   margin: 0.2rem 0 0;
   color: var(--ui-muted-ink);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .infoButton {
   display: inline-flex;
@@ -202,7 +202,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 0.55rem;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--ui-muted-ink);
   cursor: pointer;
@@ -263,12 +263,12 @@
   grid-column: 1 / -1;
 }
 .categoryItem strong {
-  font-size: 0.76rem;
+  font-size: 0.75rem;
 }
 .categoryItem span,
 .categoryItem b {
   color: var(--ui-muted-ink);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
 }
 .categoryItem b {
   text-align: right;
@@ -310,17 +310,17 @@
   gap: 0.15rem;
 }
 .goalItem strong {
-  font-size: 0.76rem;
+  font-size: 0.75rem;
 }
 .goalItem span {
   overflow: hidden;
   color: var(--ui-muted-ink);
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .goalItem b {
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 .reviewGrid {
@@ -336,7 +336,7 @@
   align-items: center;
   gap: 0.8rem;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 0.8rem;
+  border-radius: var(--radius-card);
   background: var(--ui-surface);
   padding: 0.8rem 1rem;
   color: var(--ui-ink);
@@ -385,11 +385,11 @@
   gap: 0.2rem;
 }
 .reviewItem strong {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 .reviewItem small {
   color: var(--ui-muted-ink);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
 }
 .reviewItem > svg {
   width: 1rem;
@@ -409,7 +409,7 @@
   align-items: center;
   gap: 0.8rem;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 0.8rem;
+  border-radius: var(--radius-card);
   background: var(--ui-surface);
   padding: 1rem;
   color: var(--ui-ink);
@@ -436,7 +436,7 @@
   height: 2.35rem;
   align-items: center;
   justify-content: center;
-  border-radius: 0.65rem;
+  border-radius: var(--radius-control);
   background: rgb(0 0 0 / 0.045);
 }
 .exportCard > span:first-child svg,
@@ -450,11 +450,11 @@
   gap: 0.2rem;
 }
 .exportCard strong {
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
 }
 .exportCard small {
   color: var(--ui-muted-ink);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
 }
 .exportCard > svg {
   color: var(--ui-muted-ink);
@@ -471,7 +471,7 @@
     padding-inline: 1.5rem;
   }
   .summaryCard strong {
-    font-size: 1.7rem;
+    font-size: 1.5rem;
   }
   .workspaceHeader,
   .tabContent {
@@ -499,7 +499,7 @@
     padding: 0.75rem 1rem;
   }
   .summaryCard strong {
-    font-size: 1.3rem;
+    font-size: 1.25rem;
   }
   .workspaceHeader {
     padding-inline: 1.25rem;
@@ -550,7 +550,7 @@
   .categoryItem strong,
   .categoryItem span,
   .categoryItem b {
-    font-size: 0.65rem;
+    font-size: 0.6875rem;
   }
   .categoryBar {
     height: 0.3rem;
@@ -566,10 +566,10 @@
   }
   .goalItem strong,
   .goalItem b {
-    font-size: 0.68rem;
+    font-size: 0.6875rem;
   }
   .goalItem span {
-    font-size: 0.61rem;
+    font-size: 0.6875rem;
   }
   .goalItem:last-child {
     display: none;
@@ -635,7 +635,7 @@
   .referenceTabsHeader .workspaceTabs button {
     min-width: 0;
     padding-inline: 0.2rem;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
   }
 }
 
@@ -743,21 +743,21 @@
   align-content: center;
   gap: 0.18rem;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
   padding: 0.8rem 1rem;
 }
 .analysisKpi > span {
   color: var(--ui-ink);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 .analysisKpi > strong {
-  font-size: 1.35rem;
-  letter-spacing: -0.03em;
+  font-size: 1.25rem;
+  letter-spacing: 0;
 }
 .analysisKpi > small {
   color: var(--ui-muted-ink);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
 }
 .analysisPositive {
   color: var(--ui-positive) !important;
@@ -801,7 +801,7 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
 }
 .analysisPanelHeader {
   display: flex;
@@ -814,13 +814,13 @@
 }
 .analysisPanelHeader h3 {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 .analysisPanelHeader p {
   margin: 0.15rem 0 0;
   color: var(--ui-muted-ink);
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
 }
 .analysisPanelHeader > svg {
   width: 0.95rem;
@@ -870,7 +870,7 @@
   min-width: 0;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
 }
 .donutLegend i {
   width: 0.45rem;
@@ -879,12 +879,12 @@
   border-radius: 999px;
 }
 .donutLegend strong {
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
 }
 .donutLegend small {
   grid-column: 1 / -1;
   color: var(--ui-muted-ink);
-  font-size: 0.62rem;
+  font-size: 0.6875rem;
 }
 .radarChart {
   width: 100%;
@@ -903,7 +903,7 @@
     padding-inline: 1.25rem;
   }
   .analysisKpi > strong {
-    font-size: 1.55rem;
+    font-size: 1.5rem;
   }
   .analysisFilters {
     gap: 1rem;
@@ -961,17 +961,17 @@
   align-content: center;
   gap: 0.18rem;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
   padding: 0.85rem 1rem;
 }
 .reviewSummaryGrid span,
 .reviewSummaryGrid small {
   color: var(--ui-muted-ink);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
 }
 .reviewSummaryGrid strong {
-  font-size: 1.35rem;
-  letter-spacing: -0.03em;
+  font-size: 1.25rem;
+  letter-spacing: 0;
 }
 .reviewLayout {
   display: grid;
@@ -986,7 +986,7 @@
 .exportHistory {
   overflow: hidden;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
 }
 .reviewQueue,
 .reviewStatusPanel,
@@ -1007,18 +1007,18 @@
 .reviewSectionHeader h3,
 .exportSectionHeader h3 {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 .reviewSectionHeader p,
 .exportSectionHeader p {
   margin: 0.18rem 0 0;
   color: var(--ui-muted-ink);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
 }
 .reviewSectionHeader > span {
   color: var(--ui-muted-ink);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
 }
 .reviewSectionHeader > svg,
 .exportSectionHeader > svg {
@@ -1037,7 +1037,7 @@
   place-items: center;
   padding: 1rem;
   color: var(--ui-muted-ink);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 .reviewQueueItem {
   display: grid;
@@ -1075,20 +1075,20 @@
 }
 .reviewQueueItem strong {
   overflow: hidden;
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .reviewQueueItem small {
   color: var(--ui-muted-ink);
-  font-size: 0.66rem;
+  font-size: 0.6875rem;
 }
 .reviewQueueItem > b {
   border-radius: 999px;
   background: rgb(0 0 0 / 0.045);
   padding: 0.25rem 0.5rem;
   color: var(--ui-muted-ink);
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
   font-weight: 600;
 }
 .reviewQueueItem:nth-child(1) > b {
@@ -1116,13 +1116,13 @@
   padding: 1.25rem 1rem 1rem;
 }
 .reviewStatusValue strong {
-  font-size: 2.5rem;
+  font-size: 2.75rem;
   line-height: 1;
   letter-spacing: -0.06em;
 }
 .reviewStatusValue span {
   color: var(--ui-muted-ink);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
 }
 .reviewStatusBars {
   display: grid;
@@ -1138,7 +1138,7 @@
   justify-content: space-between;
   gap: 1rem;
   color: var(--ui-muted-ink);
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
 }
 .reviewStatusBars > div > span b:last-child {
   color: var(--ui-ink);
@@ -1213,20 +1213,20 @@
 }
 .exportHistoryList strong {
   overflow: hidden;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .exportHistoryList small {
   color: var(--ui-muted-ink);
-  font-size: 0.64rem;
+  font-size: 0.6875rem;
 }
 .exportHistoryList b {
   border-radius: 999px;
   background: rgb(0 0 0 / 0.045);
   padding: 0.25rem 0.45rem;
   color: var(--ui-muted-ink);
-  font-size: 0.62rem;
+  font-size: 0.6875rem;
 }
 .exportHistoryList > div > svg:last-child {
   width: 0.85rem;
@@ -1310,6 +1310,6 @@
   .referenceTabsHeader .workspaceTabs button {
     min-width: 0;
     padding-inline: 0.2rem;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
   }
 }

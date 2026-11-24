@@ -159,14 +159,14 @@
   }
 
   .cardName {
-    font-size: 1.15rem;
+    font-size: 1.125rem;
   }
 
   .cardMeta {
-    font-size: 1.05rem;
+    font-size: 1rem;
   }
 
   .cardMetaLabel {
-    font-size: 0.78rem;
+    font-size: 0.75rem;
   }
 }

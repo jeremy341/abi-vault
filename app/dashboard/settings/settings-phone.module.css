@@ -24,7 +24,7 @@
   justify-items: center;
   gap: 0.25rem;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: 0.8rem;
+  border-radius: var(--radius-card);
   background: var(--ui-surface);
   padding: 0.65rem;
   color: var(--ui-ink);
@@ -42,13 +42,13 @@
 }
 
 .nav button strong {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .nav button small {
   overflow: hidden;
   color: var(--ui-muted-ink);
-  font-size: 0.6rem;
+  font-size: 0.6875rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -74,15 +74,15 @@
 
 .header h2 {
   margin: 0;
-  font-size: 1.2rem;
-  font-weight: 650;
-  letter-spacing: -0.035em;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .header p {
   margin: 0.18rem 0 0;
   color: var(--ui-muted-ink);
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
 }
 
 .header svg {
@@ -102,14 +102,14 @@
 
 .sectionTitle h3 {
   margin: 0;
-  font-size: 0.85rem;
-  font-weight: 650;
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 .sectionTitle p {
   margin: 0.18rem 0 0;
   color: var(--ui-muted-ink);
-  font-size: 0.66rem;
+  font-size: 0.6875rem;
 }
 
 .fields {
@@ -120,7 +120,7 @@
 .fields label {
   display: grid;
   gap: 0.35rem;
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
   font-weight: 600;
 }
 
@@ -131,12 +131,12 @@
   min-height: 3rem;
   align-items: center;
   border: 1px solid var(--ui-border);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
   background: var(--ui-surface);
   padding: 0 0.8rem;
   color: var(--ui-ink);
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 
 .member {
@@ -155,8 +155,8 @@
   justify-content: center;
   border-radius: 999px;
   background: rgb(0 0 0 / 0.055);
-  font-size: 0.72rem;
-  font-weight: 650;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .member > span:nth-child(2) {
@@ -165,13 +165,13 @@
 }
 
 .member strong {
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 
 .member small,
 .member b {
   color: var(--ui-muted-ink);
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
 }
 
 .switches,
@@ -201,14 +201,14 @@
 .switchRow strong,
 .permission strong,
 .dataButton strong {
-  font-size: 0.76rem;
+  font-size: 0.75rem;
 }
 
 .switchRow small,
 .permission small,
 .dataButton small {
   color: var(--ui-muted-ink);
-  font-size: 0.64rem;
+  font-size: 0.6875rem;
 }
 
 .switch {
@@ -241,7 +241,7 @@
 }
 
 .permission b {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .dataButton {
@@ -269,7 +269,7 @@
   min-height: 1rem;
   margin: 0;
   color: var(--ui-positive);
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
 }
 
 .saveButton {
@@ -280,12 +280,12 @@
   justify-content: center;
   gap: 0.5rem;
   border: 0;
-  border-radius: 0.8rem;
+  border-radius: var(--radius-card);
   background: var(--ui-ink);
   color: var(--ui-surface);
   font: inherit;
-  font-size: 0.8rem;
-  font-weight: 650;
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 
 @media (prefers-reduced-motion: reduce) {

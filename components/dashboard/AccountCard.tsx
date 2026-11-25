@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { Banknote, Plus } from "lucide-react";
 import styles from "./AccountCard.module.css";
 import { maskCardNumber } from "@/lib/card-format";
 
@@ -30,7 +30,7 @@ export default function AccountCard({
     : "•••• •••• •••• ••••";
   const holder = details?.holder || "Nicht festgelegt";
   const expiry = details?.expiry || "k. A.";
-  const isLightCard = cardColor === "#e9e9e7";
+  const isLightCard = cardColor === "#e9e9e7" || cardColor === "#9a8d78";
   function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
     if (event.pointerType === "touch") return;
 
@@ -61,17 +61,14 @@ export default function AccountCard({
       className={`${styles.cardFrame} relative aspect-[340/196] w-full max-w-[340px] min-[2200px]:max-w-[440px]`}
     >
       {variant === "add" ? (
-        <Image
-          src="/cards/add-card.svg"
-          alt="Karte hinzufügen"
-          fill
-          loading="eager"
-          sizes="(min-width: 2200px) 440px, (min-width: 1024px) 340px, min(340px, 100vw)"
-          className="absolute inset-0 h-full w-full object-fill dark:invert"
-        />
+        <div className={`${styles.card} ${styles.addCard}`} aria-hidden="true">
+          <span className={styles.addCardMark}><Banknote /></span>
+          <span className={styles.cardTag}>Kasse</span>
+          <Plus className={styles.addCardPlus} />
+        </div>
       ) : (
         <div
-          className={`${styles.card} ${isLightCard ? styles.cardLight : ""} relative aspect-[340/196] w-full max-w-[340px] overflow-hidden rounded-[8px] shadow-[0_14px_24px_-5px_rgb(0_0_0_/_30%)] min-[2200px]:max-w-[440px]`}
+          className={`${styles.card} ${isLightCard ? styles.cardLight : ""} relative aspect-[340/196] w-full max-w-[340px] overflow-hidden min-[2200px]:max-w-[440px]`}
           style={
             cardColor
               ? ({ "--card-color": cardColor } as React.CSSProperties)
@@ -80,27 +77,13 @@ export default function AccountCard({
           onPointerMove={handlePointerMove}
           onPointerLeave={resetTilt}
         >
-          <Image
-            src="/cards/bank-account.svg"
-            alt=""
-            aria-hidden="true"
-            fill
-            loading="eager"
-            sizes="(min-width: 2200px) 440px, (min-width: 1024px) 340px, min(340px, 100vw)"
-            className="absolute inset-0 h-full w-full object-fill"
-          />
-
-          {cardColor ? (
-            <div
-              className={`${styles.cardTint} ${isLightCard ? styles.cardTintLight : ""}`}
-              aria-hidden="true"
-            />
-          ) : null}
-
           <div
-            className={`relative z-10 flex h-full flex-col justify-between px-5 py-4 sm:px-6 sm:py-5 min-[2200px]:px-8 min-[2200px]:py-7 ${isLightCard ? "text-black" : "text-white"}`}
+            className={`${styles.cardContent} ${isLightCard ? styles.cardLightContent : ""}`}
           >
-            <div className="flex items-start justify-between gap-3">
+            <div className={styles.cardHeader}>
+              <span className={styles.cashMark} aria-hidden="true">
+                <Banknote />
+              </span>
               <span className={styles.cardName}>
                 {accountName}
               </span>
@@ -115,14 +98,14 @@ export default function AccountCard({
 
             <div className={styles.cardMeta}>
               <div>
-                <span className={`${styles.cardMetaLabel} ${isLightCard ? "text-black/55" : "text-white/75"}`}>
+                <span className={styles.cardMetaLabel}>
                   Verantwortlich
                 </span>
                 <span className={styles.cardMetaValue}>{holder}</span>
               </div>
 
               <div>
-                <span className={`${styles.cardMetaLabel} ${isLightCard ? "text-black/55" : "text-white/75"}`}>
+                <span className={styles.cardMetaLabel}>
                   Gültig bis
                 </span>
                 <span className={styles.cardMetaValue}>{expiry}</span>

@@ -75,43 +75,47 @@ export function ReceiptReviewDialog({
         </DialogCloseButton>
       </header>
 
-      <div className={styles.previewFrame}>
-        {previewLoading ? (
-          <div className={styles.previewState} role="status">Beleg wird geladen…</div>
-        ) : previewUrl ? (
-          isPdf ? (
-            <iframe title={`Vorschau von ${receipt.file}`} src={previewUrl} />
+      <div className={styles.reviewLayout}>
+        <div className={styles.previewFrame}>
+          {previewLoading ? (
+            <div className={styles.previewState} role="status">Beleg wird geladen…</div>
+          ) : previewUrl ? (
+            isPdf ? (
+              <iframe title={`Vorschau von ${receipt.file}`} src={previewUrl} />
+            ) : (
+              <>
+                {/* Signed storage URLs are runtime-specific, so this preview remains a native image. */}
+                {/* eslint-disable-next-line @next/next/no-img-element -- signed storage URLs are not known to next/image at build time. */}
+                <img width="1200" height="900" src={previewUrl} alt={`Vorschau des Belegs ${receipt.file}`} />
+              </>
+            )
           ) : (
-            <>
-              {/* Signed storage URLs are runtime-specific, so this preview remains a native image. */}
-              {/* eslint-disable-next-line @next/next/no-img-element -- signed storage URLs are not known to next/image at build time. */}
-              <img width="1200" height="900" src={previewUrl} alt={`Vorschau des Belegs ${receipt.file}`} />
-            </>
-          )
-        ) : (
-          <div className={styles.previewState}>
-            <CircleAlert aria-hidden="true" />
-            <span>{previewError || "Die Vorschau konnte nicht geladen werden."}</span>
+            <div className={styles.previewState}>
+              <CircleAlert aria-hidden="true" />
+              <span>{previewError || "Die Vorschau konnte nicht geladen werden."}</span>
+            </div>
+          )}
+        </div>
+
+        <aside className={styles.contextRail} aria-label="Belegdetails">
+          <div className={styles.meta}>
+            <div><span>Transaktion</span><strong>{receipt.transaction}</strong></div>
+            <div><span>Datum</span><strong>{receipt.date}</strong></div>
+            <div><span>Betrag</span><strong>{receipt.amount.toLocaleString("de-DE", { style: "currency", currency: "EUR" })}</strong></div>
+            <div><span>Aktueller Status</span><strong>{receipt.status}</strong></div>
+            {receipt.createdByName ? <div><span>Erstellt von</span><strong>{receipt.createdByName}</strong><small>{formatTimestamp(receipt.createdAt)}</small></div> : null}
+            {receipt.uploadedByName ? <div><span>Hochgeladen von</span><strong>{receipt.uploadedByName}</strong><small>{formatTimestamp(receipt.uploadedAt)}</small></div> : null}
+            {receipt.reviewedByName ? <div><span>Geprüft von</span><strong>{receipt.reviewedByName}</strong><small>{formatTimestamp(receipt.reviewedAt)}</small></div> : null}
           </div>
-        )}
-      </div>
 
-      <div className={styles.meta}>
-        <div><span>Transaktion</span><strong>{receipt.transaction}</strong></div>
-        <div><span>Datum</span><strong>{receipt.date}</strong></div>
-        <div><span>Betrag</span><strong>{receipt.amount.toLocaleString("de-DE", { style: "currency", currency: "EUR" })}</strong></div>
-        <div><span>Aktueller Status</span><strong>{receipt.status}</strong></div>
-        {receipt.createdByName ? <div><span>Erstellt von</span><strong>{receipt.createdByName}</strong><small>{formatTimestamp(receipt.createdAt)}</small></div> : null}
-        {receipt.uploadedByName ? <div><span>Hochgeladen von</span><strong>{receipt.uploadedByName}</strong><small>{formatTimestamp(receipt.uploadedAt)}</small></div> : null}
-        {receipt.reviewedByName ? <div><span>Geprüft von</span><strong>{receipt.reviewedByName}</strong><small>{formatTimestamp(receipt.reviewedAt)}</small></div> : null}
+          {previewUrl ? (
+            <a className={styles.downloadLink} href={previewUrl} target="_blank" rel="noreferrer" download={receipt.file}>
+              <Download aria-hidden="true" />
+              Beleg herunterladen
+            </a>
+          ) : null}
+        </aside>
       </div>
-
-      {previewUrl ? (
-        <a className={styles.downloadLink} href={previewUrl} target="_blank" rel="noreferrer" download={receipt.file}>
-          <Download aria-hidden="true" />
-          Beleg herunterladen
-        </a>
-      ) : null}
 
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
 

@@ -306,12 +306,10 @@ function PhoneTransactionsView({
   totalResults,
   onPageChange,
   onOpenFilters,
-  onOpenAdd,
   onSelect,
   onEdit,
   onDelete,
   onReceipt,
-  canCreate,
 }: {
   loading: boolean;
   transactions: Transaction[];
@@ -328,36 +326,13 @@ function PhoneTransactionsView({
   totalResults: number;
   onPageChange: (page: number) => void;
   onOpenFilters: () => void;
-  onOpenAdd: () => void;
   onSelect: (transaction: Transaction) => void;
   onEdit: (transaction: Transaction) => void;
   onDelete: (transaction: Transaction) => void;
   onReceipt: (transaction: Transaction) => void;
-  canCreate: boolean;
 }) {
   return (
     <div className={phoneStyles.root} aria-busy={loading}>
-      <section
-        className={phoneStyles.summary}
-        aria-label="Transaktionsübersicht"
-        data-ui-slot="summary"
-      >
-        <span>Netto</span>
-        <strong><LoadingText loading={loading}>{displayAmount(netBalance)}</LoadingText></strong>
-        <div className={phoneStyles.summaryBreakdown}>
-          {totalIncome || totalExpense ? (
-            <>
-              <b><LoadingText loading={loading}>+{displayAmount(totalIncome).replace("+", "")}</LoadingText></b>
-              <b>
-                <LoadingText loading={loading}>-{displayAmount(totalExpense).replace("+", "").replace("-", "")}</LoadingText>
-              </b>
-            </>
-          ) : (
-            <span className={phoneStyles.summaryEmpty}>Keine Bewegungen</span>
-          )}
-        </div>
-      </section>
-
       <div className={phoneStyles.toolbar} data-ui-slot="toolbar">
         <label className={phoneStyles.search}>
           <Search aria-hidden="true" />
@@ -383,12 +358,12 @@ function PhoneTransactionsView({
         </button>
       </div>
 
-      <header className={phoneStyles.listHeader} data-ui-slot="list-header">
-        <h2>Transaktionen</h2>
-        <span><LoadingText loading={loading}>{totalResults} Einträge</LoadingText></span>
-      </header>
+      <section className={phoneStyles.mainPanel} data-ui-slot="content">
+        <header className={phoneStyles.listHeader} data-ui-slot="list-header">
+          <span><LoadingText loading={loading}>{totalResults} Einträge</LoadingText></span>
+        </header>
 
-      <div data-ui-slot="list-body">
+        <div data-ui-slot="list-body">
         {loading ? (
           <LoadingCollection loading knownItemCount={transactions.length} emptyHeight="12rem" label="Transaktionen werden geladen…">
             <div className={phoneStyles.rows} />
@@ -445,28 +420,35 @@ function PhoneTransactionsView({
         ) : (
           <div className={phoneStyles.empty}>Keine Transaktionen gefunden.</div>
         )}
-      </div>
+        </div>
 
-      <footer className={phoneStyles.footer} data-ui-slot="footer">
-        <span>
-          <LoadingText loading={loading}>{rangeStart}-{rangeEnd} von {totalResults}</LoadingText>
-        </span>
-        <Pagination
-          page={page}
-          pageCount={pageCount}
-          onPageChange={loading ? () => undefined : onPageChange}
-        />
-      </footer>
+        <footer className={phoneStyles.footer} data-ui-slot="footer">
+          <span>
+            <LoadingText loading={loading}>{rangeStart}-{rangeEnd} von {totalResults}</LoadingText>
+          </span>
+          <Pagination
+            page={page}
+            pageCount={pageCount}
+            onPageChange={loading ? () => undefined : onPageChange}
+          />
+        </footer>
+      </section>
 
-      <button
-        type="button"
-        className={phoneStyles.addButton}
-        onClick={onOpenAdd}
-        disabled={loading || !canCreate}
-        data-ui-slot="primary-action"
-      >
-        <Plus aria-hidden="true" /> Transaktion hinzufügen
-      </button>
+      <aside className={phoneStyles.sideRail} aria-label="Transaktionsübersicht" data-ui-slot="summary">
+        <article className={phoneStyles.summaryCard}>
+          <span>Einnahmen</span>
+          <strong className={phoneStyles.positive}><LoadingText loading={loading}>{displayAmount(totalIncome).replace("+", "")}</LoadingText></strong>
+        </article>
+        <article className={phoneStyles.summaryCard}>
+          <span>Ausgaben</span>
+          <strong className={phoneStyles.negative}><LoadingText loading={loading}>-{displayAmount(totalExpense).replace("+", "").replace("-", "")}</LoadingText></strong>
+        </article>
+        <article className={phoneStyles.summaryCard}>
+          <span>Netto</span>
+          <strong><LoadingText loading={loading}>{displayAmount(netBalance)}</LoadingText></strong>
+          {!totalIncome && !totalExpense ? <small>Keine Bewegungen</small> : null}
+        </article>
+      </aside>
     </div>
   );
 }
@@ -922,6 +904,25 @@ export default function TransactionsPage() {
       <LoadingStatus loading={loading} label="Transaktionen werden geladen…" />
       {refreshing && !loading ? <span className="sr-only" role="status">Transaktionen werden aktualisiert…</span> : null}
       {loadError ? <p className={styles.alert} role="alert">{loadError}</p> : null}
+      <header className={styles.pageBanner} data-ui-slot="page-header">
+        <div className={styles.bannerCopy}>
+          <h1>Transaktionen</h1>
+          <p>Alle Transaktionen</p>
+          {mode !== "phone" ? (
+            <span className={styles.bannerContext}><LoadingText loading={loading}>{activeFilterCount} aktive Filter</LoadingText></span>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          className={styles.primaryButton}
+          onClick={() => { setEditing(null); setFormError(""); setAddOpen(true); }}
+          disabled={loading || !selectedCashRegisterId || Boolean(loadError)}
+          data-ui-slot="primary-action"
+        >
+          <Plus />
+          Transaktion hinzufügen
+        </button>
+      </header>
       {mode === "phone" ? (
         <PhoneTransactionsView
           loading={loading}
@@ -942,70 +943,14 @@ export default function TransactionsPage() {
           totalResults={results.length}
           onPageChange={setPage}
           onOpenFilters={openFilters}
-          onOpenAdd={() => { setEditing(null); setFormError(""); setAddOpen(true); }}
           onSelect={setSelected}
           onEdit={openEdit}
           onDelete={openArchive}
           onReceipt={(transaction) => { void openReceiptReview(transaction); }}
-          canCreate={Boolean(selectedCashRegisterId) && !loadError}
         />
       ) : (
-        <>
-          <div className={styles.kpiGrid} data-ui-slot="summary">
-            <article className={styles.kpiCard}>
-              <span className={`${styles.kpiIcon} ${styles.incomeIcon}`}>
-                <ArrowDown />
-              </span>
-              <div>
-                <span className={styles.kpiLabel}>Einnahmen</span>
-                <strong className={styles.incomeValue}>
-                  <LoadingText loading={loading}>{displayAmount(totalIncome).replace("+", "")}</LoadingText>
-                </strong>
-              </div>
-              <TrendIndicator trend={trends.income} loading={loading} />
-            </article>
-            <article className={styles.kpiCard}>
-              <span className={`${styles.kpiIcon} ${styles.expenseIcon}`}>
-                <ArrowUp />
-              </span>
-              <div>
-                <span className={styles.kpiLabel}>Ausgaben</span>
-                <strong className={styles.expenseValue}>
-                  <LoadingText loading={loading}>{displayAmount(totalExpense).replace("+", "")}</LoadingText>
-                </strong>
-              </div>
-              <TrendIndicator trend={trends.expense} loading={loading} />
-            </article>
-            <article className={styles.kpiCard}>
-              <span className={`${styles.kpiIcon} ${styles.netIcon}`}>
-                <Equal />
-              </span>
-              <div>
-                <span className={styles.kpiLabel}>Netto</span>
-                <strong><LoadingText loading={loading}>{displayAmount(netBalance)}</LoadingText></strong>
-              </div>
-              <TrendIndicator trend={trends.net} loading={loading} />
-            </article>
-          </div>
-
+        <div className={styles.contentGrid}>
           <article className={styles.listCard} data-ui-slot="content">
-            <header className={styles.listHeader}>
-              <div className={styles.headingGroup}>
-                <h2>Alle Transaktionen</h2>
-                <span><LoadingText loading={loading}>{activeFilterCount} aktive Filter</LoadingText></span>
-              </div>
-              <button
-                type="button"
-                className={styles.primaryButton}
-                onClick={() => { setEditing(null); setFormError(""); setAddOpen(true); }}
-                disabled={loading || !selectedCashRegisterId || Boolean(loadError)}
-                data-ui-slot="primary-action"
-              >
-                <Plus />
-                Transaktion hinzufügen
-              </button>
-            </header>
-
             <div className={styles.filters} data-ui-slot="toolbar">
               <label className={styles.searchField}>
                 <Search />
@@ -1123,42 +1068,25 @@ export default function TransactionsPage() {
                         </span>
                       </span>
                       <span data-label="Kategorie">
-                        <span
-                          className={`ui-badge ${styles.categoryTag}`}
-                        >
+                        <span className={`ui-badge ${styles.categoryTag}`}>
                           {transaction.category}
                         </span>
                       </span>
-                      <span
-                        data-label="Datum"
-                        className={`ui-tabular ${styles.muted}`}
-                      >
+                      <span data-label="Datum" className={`ui-tabular ${styles.muted}`}>
                         {transaction.date}
                       </span>
-                      <span
-                        data-label="Betrag"
-                        className={`ui-tabular ${transaction.amount >= 0 ? styles.positive : styles.negative}`}
-                      >
+                      <span data-label="Betrag" className={`ui-tabular ${transaction.amount >= 0 ? styles.positive : styles.negative}`}>
                         {displayAmount(transaction.amount)}
                       </span>
                       <span data-label="Beleg" className={styles.receipt}>
-                        {transaction.receipt ? (
-                          <>
-                            <Paperclip />
-                            <span>{transaction.receipt}</span>
-                          </>
-                        ) : (
-                          <span>—</span>
-                        )}
+                        {transaction.receipt ? <><Paperclip /><span>{transaction.receipt}</span></> : <span>—</span>}
                       </span>
                       <span data-label="Status" className={styles.receiptStatusCell}>
                         {transaction.receipt ? (
                           <span className={`${styles.receiptStatusTag} ${transaction.reviewStatus === "Geprüft" ? styles.receiptStatusApproved : transaction.reviewStatus === "Ungültig" ? styles.receiptStatusRejected : styles.receiptStatusPending}`}>
                             {transaction.reviewStatus}
                           </span>
-                        ) : (
-                          <span>—</span>
-                        )}
+                        ) : <span>—</span>}
                       </span>
                       <span className={styles.actionCell}>
                         <RowActionMenu
@@ -1189,7 +1117,46 @@ export default function TransactionsPage() {
               />
             </footer>
           </article>
-        </>
+
+          <aside className={styles.sideRail} aria-label="Finanzübersicht" data-ui-slot="summary">
+            <div className={styles.kpiGrid}>
+            <article className={styles.kpiCard}>
+              <span className={`${styles.kpiIcon} ${styles.incomeIcon}`}>
+                <ArrowDown />
+              </span>
+              <div>
+                <span className={styles.kpiLabel}>Einnahmen</span>
+                <strong className={styles.incomeValue}>
+                  <LoadingText loading={loading}>{displayAmount(totalIncome).replace("+", "")}</LoadingText>
+                </strong>
+              </div>
+              <TrendIndicator trend={trends.income} loading={loading} />
+            </article>
+            <article className={styles.kpiCard}>
+              <span className={`${styles.kpiIcon} ${styles.expenseIcon}`}>
+                <ArrowUp />
+              </span>
+              <div>
+                <span className={styles.kpiLabel}>Ausgaben</span>
+                <strong className={styles.expenseValue}>
+                  <LoadingText loading={loading}>{displayAmount(totalExpense).replace("+", "")}</LoadingText>
+                </strong>
+              </div>
+              <TrendIndicator trend={trends.expense} loading={loading} />
+            </article>
+            <article className={styles.kpiCard}>
+              <span className={`${styles.kpiIcon} ${styles.netIcon}`}>
+                <Equal />
+              </span>
+              <div>
+                <span className={styles.kpiLabel}>Netto</span>
+                <strong><LoadingText loading={loading}>{displayAmount(netBalance)}</LoadingText></strong>
+              </div>
+              <TrendIndicator trend={trends.net} loading={loading} />
+            </article>
+          </div>
+          </aside>
+        </div>
       )}
 
       {dateOpen ? (

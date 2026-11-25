@@ -403,6 +403,14 @@ export default function SettingsPage() {
     <section className={styles.page} aria-busy={loading}>
       <LoadingStatus loading={loading} label="Einstellungen werden geladen…" />
       {loadError ? <InlineError message={loadError} /> : null}
+      <header className={styles.pageBanner} data-ui-slot="page-banner">
+        <div>
+          <span className={styles.bannerContext}>
+            {workspaceName} · Finanz-Arbeitsbereich
+          </span>
+          <h1>Einstellungen</h1>
+        </div>
+      </header>
       <aside className={styles.settingsNav} data-ui-slot="toolbar">
         <div className={styles.workspaceCard}>
           <span className={styles.workspaceMark}>AV</span>

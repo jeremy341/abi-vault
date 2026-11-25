@@ -768,3 +768,339 @@
     animation: none;
   }
 }
+
+/* Orchard route hierarchy */
+.pageBanner {
+  display: flex;
+  min-width: 0;
+  min-height: 8.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 28px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent-soft) 72%, var(--ui-surface)), var(--ui-surface) 76%);
+  padding: 1.4rem 1.6rem;
+  box-shadow: var(--ui-dashboard-panel-shadow);
+}
+
+.pageBannerCopy {
+  min-width: 0;
+}
+
+.pageBannerCopy h1 {
+  margin: 0;
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+
+.pageBannerCopy p {
+  max-width: 42rem;
+  margin: 0.5rem 0 0;
+  color: var(--ui-muted-ink);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.pagePrimaryButton {
+  display: inline-flex;
+  min-height: 2.75rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  border: 0;
+  border-radius: 14px;
+  background: var(--primary);
+  padding: 0 1.1rem;
+  color: var(--primary-foreground);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  box-shadow: 0 5px 12px color-mix(in srgb, var(--accent) 24%, transparent);
+  transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+}
+
+.pagePrimaryButton:hover {
+  background: var(--primary-hover);
+}
+
+.pagePrimaryButton:active {
+  transform: translateY(1px);
+}
+
+.pagePrimaryButton:focus-visible,
+.viewTabs a:focus-visible {
+  outline: 2px solid var(--ui-border-focus);
+  outline-offset: 2px;
+}
+
+.pagePrimaryButton svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.viewTabs {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 18px;
+  background: var(--ui-surface);
+  padding: 0.25rem;
+  box-shadow: var(--ui-card-shadow);
+}
+
+.viewTabs a {
+  display: inline-flex;
+  min-width: 6.25rem;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  padding-inline: 1rem;
+  color: var(--ui-muted-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.viewTabs a:hover {
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+.toolbar {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+  color: var(--ui-muted-ink);
+  font-size: 0.8125rem;
+}
+
+.toolbar > span {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.6rem;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ui-surface) 78%, transparent);
+  padding-inline: 0.9rem;
+}
+
+.toolbar > span > strong {
+  color: var(--ui-ink);
+  font-size: 0.75rem;
+}
+
+.toolbar > span > span {
+  font-variant-numeric: tabular-nums;
+}
+
+.summaryCard,
+.goalsPanel,
+.progressPanel,
+.upcomingPanel {
+  border: 1px solid var(--ui-border);
+  border-radius: 22px;
+  background: var(--ui-surface);
+  box-shadow: var(--ui-dashboard-panel-shadow);
+}
+
+.contentGrid {
+  align-items: start;
+  gap: 1rem;
+}
+
+.goalsPanel {
+  overflow: hidden;
+}
+
+.panelHeader {
+  min-height: 5.25rem;
+  border-color: var(--ui-border-subtle);
+  padding: 1.25rem 1.5rem 1rem;
+}
+
+.primaryButton {
+  min-height: 2.75rem;
+  border-radius: 14px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.primaryButton:hover {
+  background: var(--primary-hover);
+  opacity: 1;
+}
+
+.secondaryButton,
+.deleteButton,
+.closeButton {
+  min-height: 2.75rem;
+  border-radius: 14px;
+}
+
+.goalCard {
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: 18px;
+  background: var(--ui-surface);
+  box-shadow: var(--ui-card-shadow);
+}
+
+.goalCard:hover,
+.goalCard:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--ui-border));
+  box-shadow: var(--ui-dashboard-panel-shadow);
+  transform: translateY(-1px);
+}
+
+.progressTrack span {
+  background: var(--accent);
+}
+
+.largeProgress span {
+  background: var(--ui-positive);
+}
+
+.progressPanel .panelHeader,
+.upcomingPanel .panelHeader {
+  min-height: 4.5rem;
+}
+
+.upcomingItem {
+  min-height: 2.75rem;
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: 14px;
+  background: var(--ui-surface);
+}
+
+.upcomingItem:hover {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--ui-border));
+  background: color-mix(in srgb, var(--accent-soft) 42%, var(--ui-surface));
+}
+
+.overlay {
+  background: var(--ui-review-overlay);
+}
+
+.modal {
+  border: 1px solid var(--ui-border);
+  border-radius: 22px;
+  background: var(--ui-surface);
+  box-shadow: var(--ui-modal-shadow);
+}
+
+.modalHeader,
+.modalFooter {
+  border-color: var(--ui-border-subtle);
+}
+
+.modalTitle > span {
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+.closeButton {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.formField input,
+.amountField {
+  min-height: 2.75rem;
+  border-radius: 14px;
+}
+
+.formField input {
+  border: 1px solid var(--ui-border);
+  background: var(--ui-surface);
+}
+
+.goalPreview {
+  border: 1px solid var(--ui-border);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--accent-soft) 35%, var(--ui-surface));
+}
+
+@media (min-width: 768px) and (max-width: 1099px) {
+  .pageBanner {
+    min-height: 7.5rem;
+  }
+
+  .contentGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .goalGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .pageBanner {
+    min-height: 0;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 1rem;
+    border-radius: 22px;
+    padding: 1.1rem;
+  }
+
+  .pageBannerCopy h1 {
+    font-size: 1.75rem;
+  }
+
+  .pageBannerCopy p {
+    font-size: 0.875rem;
+  }
+
+  .pagePrimaryButton {
+    width: 100%;
+  }
+
+  .viewTabs {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .viewTabs a {
+    min-width: 0;
+  }
+
+  .toolbar {
+    min-height: 2.5rem;
+  }
+
+  .contentGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pagePrimaryButton,
+  .viewTabs a,
+  .goalCard,
+  .upcomingItem {
+    animation: none;
+    transition: none;
+  }
+
+  .pagePrimaryButton:active,
+  .goalCard:hover,
+  .goalCard:focus-visible,
+  .upcomingItem:hover {
+    transform: none;
+  }
+}

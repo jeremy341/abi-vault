@@ -14,6 +14,7 @@
   width: 100%;
   min-width: 0;
   flex-direction: column;
+  gap: 0.875rem;
   padding: 0 1rem calc(1rem + env(safe-area-inset-bottom));
   color: var(--ui-ink);
   font-size: 0.875rem;
@@ -456,5 +457,84 @@
 
   .addButton:active:not(:disabled) {
     transform: none;
+  }
+}
+
+/* Orchard phone composition ---------------------------------------------- */
+
+.pageShell,
+.root {
+  font-family: var(--ui-font);
+}
+
+.mainPanel {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.625rem;
+  border-radius: 22px;
+  background: var(--ui-surface);
+  padding: 0.875rem;
+  box-shadow: var(--ui-dashboard-panel-shadow);
+}
+
+.listHeader {
+  min-height: 2rem;
+  align-items: center;
+  padding: 0 0.125rem;
+}
+
+.sideRail {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+
+.summaryCard {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 0.25rem;
+  border-radius: 14px;
+  background: var(--ui-surface);
+  padding: 0.75rem;
+  box-shadow: var(--ui-dashboard-panel-shadow);
+}
+
+.summaryCard > span {
+  color: var(--ui-muted-ink);
+  font-size: 0.75rem;
+  line-height: 1.25;
+}
+
+.summaryCard > strong {
+  overflow: hidden;
+  font-family: var(--ui-mono-font);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowSide > b {
+  font-family: var(--ui-mono-font);
+}
+
+.summaryCard > small {
+  color: var(--ui-muted-ink);
+  font-size: 0.6875rem;
+  line-height: 1.25;
+}
+
+@media (max-width: 360px) {
+  .sideRail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) and (min-width: 361px) {
+  .sideRail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

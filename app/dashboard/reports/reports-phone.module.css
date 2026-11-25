@@ -280,3 +280,155 @@
   color: var(--ui-positive);
   font-size: 0.75rem;
 }
+
+/* Orchard phone composition: compact banner, segmented views, period toolbar. */
+.root {
+  gap: 0.85rem;
+  overflow: visible;
+  padding: 0 0.75rem 1.25rem;
+}
+
+.banner {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 22px;
+  background: var(--accent-soft);
+  box-shadow: var(--ui-dashboard-panel-shadow);
+}
+
+.bannerCopy {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.bannerCopy > svg {
+  width: 2.6rem;
+  height: 2.6rem;
+  flex: 0 0 auto;
+  padding: 0.65rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  color: var(--accent-deep);
+}
+
+.bannerCopy > div { min-width: 0; }
+.bannerCopy h1 { margin: 0; font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.03em; }
+.bannerCopy p { margin: 0.3rem 0 0; color: var(--ui-muted-ink); font-size: 0.875rem; }
+
+.primaryAction {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  background: var(--accent);
+  box-shadow: 0 2px 4px rgb(48 38 39 / 0.08), 0 6px 14px rgb(48 38 39 / 0.12);
+  color: var(--primary-foreground);
+  font: inherit;
+  font-weight: 650;
+}
+
+.primaryAction svg { width: 1rem; height: 1rem; flex: 0 0 auto; }
+.primaryAction:focus-visible { outline: 3px solid var(--ui-border-focus); outline-offset: 2px; }
+
+.tabs {
+  position: sticky;
+  top: 0;
+  gap: 0.15rem;
+  overflow: hidden;
+  padding: 0.25rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 18px;
+  background: var(--ui-surface);
+  box-shadow: var(--ui-card-shadow);
+}
+
+.tabs button {
+  min-width: 0;
+  min-height: 44px;
+  height: auto;
+  align-self: stretch;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ui-muted-ink);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.tabs button:focus-visible { outline: 3px solid var(--ui-border-focus); outline-offset: -2px; }
+.tabs .activeTab { border: 0; background: var(--accent-soft); color: var(--accent-deep); }
+.tabPanel { display: grid; min-width: 0; gap: 0.8rem; }
+
+.hero {
+  gap: 0.3rem 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 18px;
+  background: var(--ui-surface);
+  box-shadow: var(--ui-dashboard-panel-shadow);
+}
+
+.hero > span,
+.hero > p,
+.heroSide > span { font-size: 0.8rem; }
+.hero strong { overflow-wrap: anywhere; font-size: clamp(2rem, 10vw, 2.75rem); }
+.heroSide { border-top-color: var(--ui-border-subtle); }
+
+.filters {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+}
+
+.filters > div { width: 100%; min-width: 0; }
+.section {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 18px;
+  background: var(--ui-surface);
+  box-shadow: var(--ui-dashboard-panel-shadow);
+}
+
+.sectionHeader { align-items: flex-start; }
+.sectionHeader h2 { font-size: 1rem; }
+.sectionHeader span { flex: 0 0 auto; font-size: 0.8rem; text-align: right; }
+.chart { min-width: 0; height: 14rem; margin-top: 0.55rem; }
+.rows { min-width: 0; }
+.row { min-width: 0; min-height: 3.75rem; }
+.row strong,
+.row b,
+.reviewRow strong,
+.reviewRow small,
+.reviewRow b { font-size: 0.8rem; }
+.progress { background: var(--ui-border); }
+.progress i { background: var(--accent); }
+
+.exportButton {
+  min-width: 0;
+  min-height: 4.5rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  box-shadow: var(--ui-card-shadow);
+  font: inherit;
+}
+
+.exportButton:focus-visible { outline: 3px solid var(--ui-border-focus); outline-offset: 2px; }
+.message[role="alert"] { color: var(--ui-negative-strong); }
+
+@media (prefers-reduced-motion: reduce) {
+  .primaryAction,
+  .tabs button,
+  .exportButton { transition: none; }
+}

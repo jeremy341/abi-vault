@@ -18,6 +18,11 @@
   font-weight: 500;
 }
 
+.page > :global(span[role="status"]),
+.page > :global(div[role="alert"]) {
+  grid-column: 1 / -1;
+}
+
 .page button,
 .page input {
   font: inherit;
@@ -35,12 +40,44 @@
   cursor: not-allowed;
 }
 
+.pageBanner {
+  grid-column: 1 / -1;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  border-radius: var(--radius-widget, 1.375rem);
+  padding: 1.125rem 1.5rem;
+  background: var(--brand-soft);
+  box-shadow: var(--ui-dashboard-panel-shadow);
+}
+
+.pageBanner > div {
+  display: grid;
+  min-width: 0;
+  gap: 0.375rem;
+}
+
+.bannerContext {
+  color: var(--ui-muted-ink);
+  font-size: var(--ui-meta-size);
+  font-weight: 600;
+}
+
+.pageBanner h1 {
+  margin: 0;
+  color: var(--ui-ink);
+  font-size: clamp(1.5rem, 2vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+
 .settingsNav,
 .settingsPanel {
   min-width: 0;
-  border-radius: var(--ui-card-radius);
+  border-radius: var(--radius-panel, 1.125rem);
   background: var(--ui-surface);
-  box-shadow: 0 0 0 1px var(--ui-border-subtle);
+  box-shadow: var(--ui-dashboard-panel-shadow);
 }
 
 /* Left column: workspace identity, section list, one reassurance line. */
@@ -82,10 +119,10 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
-  background: var(--ui-ink);
-  color: var(--ui-canvas);
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  border-radius: var(--ui-control-radius);
+  background: var(--brand-soft);
+  color: var(--brand-text, var(--ui-ink));
+  font-family: var(--ui-mono-font), ui-monospace, monospace;
   font-size: 0.8125rem;
   font-weight: 600;
 }
@@ -98,7 +135,7 @@
 .navItem,
 .activeNavItem {
   display: grid;
-  min-height: 3rem;
+  min-height: max(44px, 3rem);
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 0.625rem;
@@ -117,8 +154,9 @@
 }
 
 .activeNavItem {
-  background: var(--ui-tone-soft);
-  box-shadow: inset 2px 0 0 var(--brand, var(--ui-ink));
+  background: var(--brand-soft);
+  color: var(--brand-text, var(--ui-ink));
+  box-shadow: inset 0 0 0 1px var(--ui-border-subtle);
 }
 
 .navItem svg,
@@ -129,7 +167,7 @@
 }
 
 .activeNavItem svg {
-  color: var(--ui-ink);
+  color: var(--brand-text, var(--ui-ink));
 }
 
 .navItem span,
@@ -349,7 +387,7 @@
   border-radius: 999px;
   background: var(--ui-tone-soft);
   color: var(--ui-ink);
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-family: var(--ui-mono-font), ui-monospace, monospace;
   font-size: 0.75rem;
   font-weight: 600;
   box-shadow: inset 0 0 0 1px var(--ui-border-subtle);
@@ -410,19 +448,28 @@
 .switchOff {
   position: relative;
   width: 2.75rem;
-  height: 1.5rem;
+  height: 2.75rem;
   flex: none;
   border: 0;
   border-radius: 999px;
+  background: transparent;
   cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 
-.switchOn {
-  background: var(--ui-ink);
+.switchOn::before,
+.switchOff::before {
+  position: absolute;
+  inset: 0.625rem 0;
+  border-radius: 999px;
+  content: "";
 }
 
-.switchOff {
+.switchOn::before {
+  background: var(--brand, var(--ui-ink));
+}
+
+.switchOff::before {
   background: var(--ui-tone-soft);
   box-shadow: inset 0 0 0 1px var(--ui-border);
 }
@@ -430,7 +477,7 @@
 .switchOn span,
 .switchOff span {
   position: absolute;
-  top: 0.1875rem;
+  top: 0.8125rem;
   left: 0.1875rem;
   width: 1.125rem;
   height: 1.125rem;
@@ -440,7 +487,7 @@
 }
 
 .switchOn span {
-  background: var(--ui-canvas);
+  background: var(--brand-foreground, var(--ui-canvas));
   transform: translateX(1.25rem);
 }
 
@@ -460,7 +507,7 @@
   align-content: start;
   gap: 0.375rem;
   min-width: 0;
-  border-radius: var(--ui-control-radius);
+  border-radius: var(--ui-card-radius);
   padding: 0.875rem;
   box-shadow: 0 0 0 1px var(--ui-border-subtle);
 }
@@ -477,7 +524,7 @@
 
 .permissionGrid b {
   margin-top: 0.5rem;
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-family: var(--ui-mono-font), ui-monospace, monospace;
   font-size: 0.875rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -547,7 +594,7 @@
 
 .saveButton {
   display: inline-flex;
-  min-height: var(--ui-control-height);
+  min-height: max(44px, var(--ui-control-height));
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
@@ -555,8 +602,8 @@
   border: 0;
   border-radius: var(--ui-control-radius);
   padding: 0 1.125rem;
-  background: var(--ui-ink);
-  color: var(--ui-canvas);
+  background: var(--brand, var(--ui-ink));
+  color: var(--brand-foreground, var(--ui-canvas));
   font-weight: 600;
   cursor: pointer;
   transition: opacity var(--dur-press) var(--ease-out);

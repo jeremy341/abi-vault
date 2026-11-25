@@ -1512,3 +1512,527 @@
     transition: none;
   }
 }
+
+/* Orchard page composition */
+.desktopRoot,
+.tabletRoot {
+  gap: 1rem;
+}
+
+.pageBanner {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(8rem, 0.55fr) minmax(0, 1.9fr) auto;
+  align-items: center;
+  gap: 1rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 28px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent-soft) 72%, var(--ui-surface)), var(--ui-surface) 74%);
+  padding: 1rem 1.2rem;
+  box-shadow: var(--ui-dashboard-panel-shadow);
+}
+
+.pageBannerTitle {
+  min-width: 0;
+}
+
+.pageBannerTitle h1 {
+  margin: 0;
+  font-size: clamp(1.45rem, 2vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+
+.pageBannerTitle p {
+  overflow: hidden;
+  margin: 0.4rem 0 0;
+  color: var(--ui-muted-ink);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pageBanner .summaryRail {
+  min-width: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.45rem;
+  border: 0;
+}
+
+.pageBanner .summaryRail > div {
+  min-width: 0;
+  gap: 0.2rem;
+  border: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ui-surface) 76%, transparent);
+  padding: 0.6rem 0.65rem;
+}
+
+.pageBanner .summaryRail span,
+.pageBanner .summaryRail small {
+  white-space: normal;
+}
+
+.pageBanner .summaryRail span {
+  font-size: 0.6875rem;
+}
+
+.pageBanner .summaryRail strong {
+  font-family: var(--ui-mono-font);
+  font-size: clamp(0.9rem, 1.2vw, 1.15rem);
+  letter-spacing: -0.025em;
+}
+
+.pageBanner .summaryRail small {
+  font-size: 0.6875rem;
+  line-height: 1.3;
+}
+
+.pageToolbar {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.toolbarContext {
+  display: flex;
+  min-width: 0;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.toolbarContext span {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ui-surface) 78%, transparent);
+  padding-inline: 0.9rem;
+  color: var(--ui-muted-ink);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabs {
+  display: inline-flex;
+  min-height: 3rem;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 18px;
+  background: var(--ui-surface);
+  padding: 0.25rem;
+  box-shadow: var(--ui-card-shadow);
+}
+
+.tabs button {
+  min-width: 5.75rem;
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  padding-inline: 0.9rem;
+  color: var(--ui-muted-ink);
+  font-size: 0.8125rem;
+}
+
+.tabs .activeTab {
+  border: 0;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-deep) 12%, transparent);
+}
+
+.primaryAction,
+.secondaryAction,
+.iconAction,
+.carouselButton {
+  min-height: 2.75rem;
+  border-radius: 14px;
+}
+
+.iconAction,
+.carouselButton {
+  width: 2.75rem;
+  min-width: 2.75rem;
+}
+
+.primaryAction {
+  border: 0;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 5px 12px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.primaryAction:hover {
+  background: var(--primary-hover);
+  opacity: 1;
+}
+
+.secondaryAction,
+.iconAction,
+.carouselButton {
+  box-shadow: inset 0 0 0 1px var(--ui-border), 0 2px 5px rgb(48 38 39 / 0.04);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+}
+
+.secondaryAction:hover,
+.iconAction:hover,
+.carouselButton:hover {
+  background: var(--accent-soft);
+}
+
+.accountListPanel,
+.bankDetail,
+.cashDetail,
+.reconciliation,
+.activityPanel,
+.auditPanel,
+.accessPanel,
+.emptyAccount {
+  border: 1px solid var(--ui-border);
+  border-radius: 18px;
+  background: var(--ui-surface);
+  box-shadow: var(--ui-dashboard-panel-shadow);
+}
+
+.panelHeader {
+  min-height: 4.25rem;
+  border-color: var(--ui-border-subtle);
+  padding: 0.9rem 1.1rem;
+}
+
+.panelHeader h2 {
+  font-size: 0.9375rem;
+  letter-spacing: -0.02em;
+}
+
+.accountRow,
+.tabletAccountSelector button,
+.phoneAccountRows button,
+.phoneAuditRows button,
+.phoneStatusRow {
+  min-height: 2.75rem;
+}
+
+.accountIcon,
+.tabletAccountSelector button > svg,
+.phoneAccountRows button > svg {
+  color: var(--accent-deep);
+}
+
+.accountRow[aria-pressed="true"],
+.tabletAccountSelector button[aria-pressed="true"],
+.phoneAccountRows button[aria-pressed="true"] {
+  border-radius: 14px;
+  background: var(--accent-soft);
+}
+
+.desktopOverview {
+  grid-template-columns: minmax(0, 1.65fr) minmax(17rem, 0.75fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+  overflow: auto;
+  padding: 0.15rem;
+}
+
+.overviewMain {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  grid-template-rows: minmax(17rem, 1.2fr) minmax(12rem, 0.8fr);
+  gap: 1rem;
+}
+
+.overviewRegisters {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  grid-template-columns: minmax(14rem, 0.72fr) minmax(0, 1.28fr);
+  gap: 1rem;
+}
+
+.desktopPrimaryDetail {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+}
+
+.overviewRail,
+.accountsRail {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 1rem;
+}
+
+.desktopAccounts {
+  grid-template-columns: minmax(0, 1.55fr) minmax(17rem, 0.75fr);
+  align-items: start;
+  gap: 1rem;
+  overflow: auto;
+  padding: 0.15rem;
+}
+
+.accountsMain {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  grid-template-columns: minmax(15rem, 0.68fr) minmax(0, 1.32fr);
+  gap: 1rem;
+}
+
+.desktopAudit {
+  align-items: start;
+  gap: 1rem;
+  overflow: auto;
+  padding: 0.15rem;
+}
+
+.desktopAudit > *,
+.desktopAccounts > *,
+.desktopOverview > * {
+  min-width: 0;
+}
+
+.tabletOverview {
+  grid-template-columns: minmax(0, 1.45fr) minmax(15rem, 0.75fr);
+  align-items: start;
+  gap: 0.85rem;
+  overflow: auto;
+  padding: 0.1rem;
+}
+
+.tabletOverview .overviewMain {
+  grid-template-rows: auto minmax(15rem, 1fr) minmax(11rem, auto);
+  gap: 0.85rem;
+}
+
+.tabletPrimaryDetail {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+}
+
+.tabletAccounts {
+  grid-template-columns: minmax(0, 1.45fr) minmax(15rem, 0.75fr);
+  align-items: start;
+  gap: 0.85rem;
+  overflow: auto;
+  padding: 0.1rem;
+}
+
+.tabletAccounts .accountsMain {
+  grid-template-columns: minmax(13rem, 0.75fr) minmax(0, 1.25fr);
+  gap: 0.85rem;
+}
+
+.tabletAudit {
+  align-items: start;
+  gap: 0.85rem;
+  overflow: auto;
+  padding: 0.1rem;
+}
+
+.phoneRoot {
+  min-width: 0;
+  gap: 0.85rem;
+  padding: 0 0.75rem 1rem;
+}
+
+.phoneRoot .pageToolbar {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  background: var(--ui-canvas);
+  padding-block: 0.25rem;
+}
+
+.phoneRoot .pageBanner {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.phoneRoot .pageBannerTitle h1 {
+  font-size: 1.45rem;
+}
+
+.phoneRoot .pageBanner .summaryRail {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.phoneRoot .pageBanner .primaryAction {
+  max-width: 12rem;
+  min-height: 2.75rem;
+  padding-inline: 0.7rem;
+}
+
+.phoneRoot .tabs {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.phoneRoot .tabs button {
+  min-width: 0;
+  padding-inline: 0.35rem;
+}
+
+.phonePanel,
+.phoneRoot > .phoneSection {
+  border: 1px solid var(--ui-border);
+  border-radius: 22px;
+  background: var(--ui-surface);
+  padding: 0.85rem 1rem 1rem;
+  box-shadow: var(--ui-dashboard-panel-shadow);
+}
+
+.phoneSection {
+  border-color: var(--ui-border-subtle);
+}
+
+.phoneSection header > button {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 14px;
+}
+
+.phoneAccountCard .cardSlot {
+  width: min(100%, 17rem);
+}
+
+.phoneAccountRows button,
+.phoneAuditRows button,
+.phoneStatusRow {
+  border-radius: 14px;
+}
+
+.phoneDetailActions button {
+  min-height: 2.75rem;
+  border-radius: 14px;
+}
+
+@media (min-width: 768px) and (max-width: 1099px) {
+  .pageBanner {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .pageBanner .summaryRail {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .desktopOverview,
+  .desktopAccounts,
+  .desktopAudit,
+  .tabletOverview,
+  .tabletAccounts,
+  .tabletAudit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .overviewRail,
+  .accountsRail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .pageBanner {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .pageBanner .summaryRail {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .pageToolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .overviewMain,
+  .overviewRegisters,
+  .accountsMain {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+
+  .desktopOverview,
+  .desktopAccounts,
+  .desktopAudit,
+  .tabletOverview,
+  .tabletAccounts,
+  .tabletAudit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: visible;
+  }
+
+  .overviewMain {
+    gap: 0.75rem;
+  }
+
+  .phonePanel,
+  .phoneRoot > .phoneSection {
+    padding-inline: 0.85rem;
+  }
+}
+
+@media (max-width: 390px) {
+  .phoneRoot {
+    padding-inline: 0;
+  }
+
+  .phoneRoot .pageBanner {
+    grid-template-columns: minmax(0, 1fr);
+    border-radius: 22px;
+    padding: 0.85rem;
+  }
+
+  .phoneRoot .pageBanner .primaryAction {
+    width: 100%;
+    max-width: none;
+    grid-row: 3;
+  }
+
+  .phoneRoot .pageBanner .summaryRail {
+    grid-row: 2;
+  }
+
+  .phoneRoot .pageBanner .summaryRail > div {
+    padding-inline: 0.5rem;
+  }
+
+  .phoneRoot .pageBanner .summaryRail strong {
+    font-size: 0.875rem;
+  }
+
+  .phoneRoot .pageBanner .summaryRail span,
+  .phoneRoot .pageBanner .summaryRail small {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pageBanner,
+  .pageToolbar,
+  .tabs button,
+  .primaryAction,
+  .secondaryAction,
+  .iconAction,
+  .carouselButton,
+  .accountRow {
+    animation: none;
+    transition: none;
+  }
+}

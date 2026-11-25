@@ -1,5 +1,4 @@
-/* Personen (desktop and tablet). Egg-style: flat surfaces, borders as box-shadows,
-   tight radii, 44px controls. Colour is never the only carrier of state. */
+/* Mitglieder workspace: the roster stays calm while the banner carries the route action. */
 
 .page {
   display: flex;
@@ -37,6 +36,46 @@
   cursor: not-allowed;
 }
 
+.pageBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  min-width: 0;
+  border-radius: var(--radius-widget, 1.375rem);
+  padding: clamp(1.25rem, 2.5vw, 2rem);
+  background: var(--brand-soft);
+  box-shadow: var(--ui-dashboard-panel-shadow);
+}
+
+.pageBanner > div {
+  display: grid;
+  min-width: 0;
+  gap: 0.375rem;
+}
+
+.bannerContext {
+  color: var(--ui-muted-ink);
+  font-size: var(--ui-meta-size);
+  font-weight: 600;
+}
+
+.pageBanner h1 {
+  margin: 0;
+  color: var(--ui-ink);
+  font-size: clamp(1.5rem, 2vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+
+.pageBanner p {
+  max-width: 42rem;
+  margin: 0;
+  color: var(--ui-ink);
+  line-height: 1.45;
+}
+
 /* Shared surface: a flat panel with a hairline shadow border. */
 .summaryCard,
 .peoplePanel,
@@ -44,24 +83,24 @@
 .activityPanel,
 .inviteLinksPanel {
   min-width: 0;
-  border-radius: var(--ui-card-radius);
+  border-radius: var(--radius-panel, 1.125rem);
   background: var(--ui-surface);
-  box-shadow: 0 0 0 1px var(--ui-border-subtle);
+  box-shadow: var(--ui-dashboard-panel-shadow);
 }
 
 /* Summary: three figures, mono numerals, no decorative colour blocks. */
 .summaryGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--ui-card-gap);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.625rem;
 }
 
 .summaryCard {
   display: flex;
   align-items: center;
   gap: 1rem;
-  min-height: 6.5rem;
-  padding: 1.125rem 1.25rem;
+  min-height: 4.25rem;
+  padding: 0.75rem 1rem;
 }
 
 .summaryCard > div {
@@ -78,8 +117,8 @@
 }
 
 .summaryCard strong {
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-size: 1.75rem;
+  font-family: var(--ui-mono-font), ui-monospace, monospace;
+  font-size: 1.375rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums lining-nums;
   letter-spacing: -0.03em;
@@ -93,7 +132,7 @@
   height: 2.5rem;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
+  border-radius: var(--ui-control-radius);
   box-shadow: inset 0 0 0 1px var(--ui-border-subtle);
   color: var(--ui-ink);
 }
@@ -173,8 +212,10 @@
 }
 
 .primaryButton {
-  background: var(--ui-ink);
-  color: var(--ui-canvas);
+  min-height: max(44px, var(--ui-control-height));
+  background: var(--brand, var(--ui-ink));
+  color: var(--brand-foreground, var(--ui-canvas));
+  box-shadow: var(--ui-dashboard-panel-shadow);
 }
 
 .primaryButton:hover:not(:disabled) {
@@ -206,7 +247,7 @@
   min-height: var(--ui-control-height);
   align-items: center;
   gap: 0.625rem;
-  margin: 0 1.25rem 0.75rem;
+  margin: 1.125rem 1.25rem 0.875rem;
   border-radius: var(--ui-control-radius);
   padding: 0 0.75rem;
   background: var(--ui-surface-muted);
@@ -245,7 +286,7 @@
 .personRow {
   position: relative;
   display: grid;
-  min-height: 3.75rem;
+  min-height: 4rem;
   grid-template-columns: auto minmax(0, 1fr) auto auto 2.75rem;
   align-items: center;
   gap: 0.875rem;
@@ -266,7 +307,7 @@
   border-radius: 999px;
   background: var(--ui-tone-soft);
   color: var(--ui-ink);
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-family: var(--ui-mono-font), ui-monospace, monospace;
   font-size: 0.75rem;
   font-weight: 600;
   box-shadow: inset 0 0 0 1px var(--ui-border-subtle);
@@ -426,7 +467,7 @@
 }
 
 .roleList b {
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-family: var(--ui-mono-font), ui-monospace, monospace;
   font-size: 1rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -438,7 +479,7 @@
   height: 2rem;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
+  border-radius: var(--ui-control-radius);
   box-shadow: inset 0 0 0 1px var(--ui-border-subtle);
   color: var(--ui-ink);
 }
@@ -450,7 +491,7 @@
 
 .admin,
 .treasurer {
-  background: transparent;
+  background: var(--brand-soft);
 }
 
 /* Invite links */
@@ -464,7 +505,7 @@
   display: grid;
   gap: 0.75rem;
   min-width: 0;
-  border-radius: var(--ui-control-radius);
+  border-radius: var(--ui-card-radius);
   padding: 0.875rem;
   background: var(--ui-surface-muted);
   box-shadow: 0 0 0 1px var(--ui-border-subtle);
@@ -490,10 +531,10 @@
   display: block;
   margin-top: 0.25rem;
   overflow-wrap: anywhere;
-  border-radius: 4px;
+  border-radius: var(--ui-control-radius);
   padding: 0.375rem 0.5rem;
   background: var(--ui-surface);
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-family: var(--ui-mono-font), ui-monospace, monospace;
   font-size: var(--ui-meta-size);
   box-shadow: inset 0 0 0 1px var(--ui-border-subtle);
 }
@@ -564,7 +605,7 @@
   width: min(32rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 2rem);
   overflow: auto;
-  border-radius: var(--ui-card-radius);
+  border-radius: var(--radius-widget, 1.375rem);
   background: var(--ui-surface);
   color: var(--ui-ink);
   box-shadow: 0 0 0 1px var(--ui-border), var(--ui-modal-shadow);
@@ -659,7 +700,7 @@
 .formMessage code {
   overflow-wrap: anywhere;
   color: var(--ui-ink);
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-family: var(--ui-mono-font), ui-monospace, monospace;
 }
 
 .modalFooter {
@@ -679,6 +720,50 @@
 
   .sideColumn {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .pageBanner {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.25rem;
+  }
+
+  .pageBanner .primaryButton {
+    width: 100%;
+  }
+}
+
+@media (max-width: 1023px) {
+  .personRow {
+    grid-template-columns: auto minmax(0, 1fr) auto 2.75rem;
+    grid-template-areas:
+      "avatar identity status menu"
+      "avatar access status menu";
+    row-gap: 0.125rem;
+  }
+
+  .personRow > .avatar {
+    grid-area: avatar;
+  }
+
+  .personIdentity {
+    grid-area: identity;
+  }
+
+  .access {
+    grid-area: access;
+  }
+
+  .personRow > .activeStatus,
+  .personRow > .pendingStatus {
+    grid-area: status;
+  }
+
+  .moreButton {
+    grid-area: menu;
   }
 }
 

@@ -64,22 +64,26 @@ function PhonePeopleView({
 
   return (
     <div className={phoneStyles.root} aria-busy={loading}>
-      <section className={phoneStyles.summary} aria-label="Mitgliederstatus" data-ui-slot="summary">
+      <header className={phoneStyles.pageBanner} data-ui-slot="page-banner">
         <div>
-          <span>Mitglieder</span>
-          <strong><LoadingText loading={loading}>{people.length}</LoadingText></strong>
+          <span className={phoneStyles.bannerContext}>Arbeitsbereich · Abi 2026</span>
+          <h1>Mitglieder</h1>
+          <p>Personen und Rollen in eurem Arbeitsbereich.</p>
         </div>
-        <div>
-          <span>Aktiv</span>
-          <strong><LoadingText loading={loading}>{active}</LoadingText></strong>
-        </div>
-        <div>
-          <span>Administratoren</span>
-          <strong><LoadingText loading={loading}>{admins}</LoadingText></strong>
-        </div>
-      </section>
+        <button
+          type="button"
+          className={phoneStyles.primaryButton}
+          onClick={onAdd}
+          disabled={loading}
+          data-ui-slot="primary-action"
+        >
+          <Plus aria-hidden="true" />
+          Person hinzufügen
+        </button>
+      </header>
 
-      <div className={phoneStyles.toolbar} data-ui-slot="toolbar">
+      <section className={phoneStyles.listPanel} data-ui-slot="primary-panel">
+        <div className={phoneStyles.toolbar} data-ui-slot="toolbar">
         <label className={phoneStyles.search}>
           <Search aria-hidden="true" />
           <span className="sr-only">Mitglieder suchen</span>
@@ -90,59 +94,68 @@ function PhonePeopleView({
             placeholder="Name oder Rolle …"
           />
         </label>
-        <button
-          type="button"
-          className={phoneStyles.addButton}
-          onClick={onAdd}
-          disabled={loading}
-          aria-label="Person hinzufügen"
-        >
-          <Plus aria-hidden="true" />
-        </button>
-      </div>
+        </div>
 
-      <header className={phoneStyles.sectionHeader} data-ui-slot="list-header">
-        <h2>Mitglieder</h2>
-        <span>Abi 2026</span>
-      </header>
-      <div className={phoneStyles.people} data-ui-slot="list-body">
-        <LoadingCollection loading={loading} knownItemCount={people.length} emptyHeight="12rem" label="Mitglieder werden geladen…">
-          {people.length ? people.map((person) => (
-            <article className={phoneStyles.person} key={person.id}>
-              <span className={phoneStyles.avatar}>{person.initials}</span>
-              <span className={phoneStyles.identity}>
-                <strong>{person.name}</strong>
-                <span>
-                  {person.role}, {person.access}
+        <header className={phoneStyles.sectionHeader} data-ui-slot="list-header">
+          <h2>Mitglieder</h2>
+          <span>Abi 2026</span>
+        </header>
+        <div className={phoneStyles.people} data-ui-slot="list-body">
+          <LoadingCollection loading={loading} knownItemCount={people.length} emptyHeight="12rem" label="Mitglieder werden geladen…">
+            {people.length ? people.map((person) => (
+              <article className={phoneStyles.person} key={person.id}>
+                <span className={phoneStyles.avatar}>{person.initials}</span>
+                <span className={phoneStyles.identity}>
+                  <strong>{person.name}</strong>
+                  <span>
+                    {person.role}, {person.access}
+                  </span>
                 </span>
-              </span>
-              <span
-                className={`${phoneStyles.status} ${person.status === "Aktiv" ? phoneStyles.active : ""}`}
-              >
-                {person.status}
-              </span>
-            </article>
-          )) : <div className={phoneStyles.empty}>Keine Mitglieder gefunden.</div>}
-        </LoadingCollection>
-      </div>
-
-      <section className={phoneStyles.roles} aria-label="Rollenübersicht" data-ui-slot="secondary-panel">
-        <div className={phoneStyles.role}>
-          <strong>Admin</strong>
-          <b><LoadingText loading={loading}>{admins}</LoadingText></b>
-          <span>Vollzugriff</span>
-        </div>
-        <div className={phoneStyles.role}>
-          <strong>Supervisor</strong>
-          <b><LoadingText loading={loading}>{supervisors}</LoadingText></b>
-          <span>Finanzen</span>
-        </div>
-        <div className={phoneStyles.role}>
-          <strong>Mitglied</strong>
-          <b><LoadingText loading={loading}>{students}</LoadingText></b>
-          <span>Transparenz</span>
+                <span
+                  className={`${phoneStyles.status} ${person.status === "Aktiv" ? phoneStyles.active : ""}`}
+                >
+                  {person.status}
+                </span>
+              </article>
+            )) : <div className={phoneStyles.empty}>Keine Mitglieder gefunden.</div>}
+          </LoadingCollection>
         </div>
       </section>
+
+      <aside className={phoneStyles.supporting} data-ui-slot="secondary-panel">
+        <section className={phoneStyles.summary} aria-label="Mitgliederstatus" data-ui-slot="summary">
+          <div>
+            <span>Mitglieder</span>
+            <strong><LoadingText loading={loading}>{people.length}</LoadingText></strong>
+          </div>
+          <div>
+            <span>Aktiv</span>
+            <strong><LoadingText loading={loading}>{active}</LoadingText></strong>
+          </div>
+          <div>
+            <span>Administratoren</span>
+            <strong><LoadingText loading={loading}>{admins}</LoadingText></strong>
+          </div>
+        </section>
+
+        <section className={phoneStyles.roles} aria-label="Rollenübersicht">
+          <div className={phoneStyles.role}>
+            <strong>Admin</strong>
+            <b><LoadingText loading={loading}>{admins}</LoadingText></b>
+            <span>Vollzugriff</span>
+          </div>
+          <div className={phoneStyles.role}>
+            <strong>Supervisor</strong>
+            <b><LoadingText loading={loading}>{supervisors}</LoadingText></b>
+            <span>Finanzen</span>
+          </div>
+          <div className={phoneStyles.role}>
+            <strong>Mitglied</strong>
+            <b><LoadingText loading={loading}>{students}</LoadingText></b>
+            <span>Transparenz</span>
+          </div>
+        </section>
+      </aside>
     </div>
   );
 }
@@ -364,61 +377,26 @@ export default function PeoplePage() {
         />
       ) : (
         <>
-          <div className={styles.summaryGrid} data-ui-slot="summary">
-            <article className={styles.summaryCard}>
-              <span className={styles.summaryIcon}>
-                <Users aria-hidden="true" />
-              </span>
-              <div>
-                <span>Mitglieder</span>
-                <strong><LoadingText loading={loading}>{people.length}</LoadingText></strong>
-              </div>
-            </article>
-            <article className={`${styles.summaryCard} ${styles.greenCard}`}>
-              <span className={styles.summaryIcon}>
-                <Check aria-hidden="true" />
-              </span>
-              <div>
-                <span>Aktiv</span>
-                <strong><LoadingText loading={loading}>
-                  {people.filter((person) => person.status === "Aktiv").length}
-                </LoadingText></strong>
-              </div>
-            </article>
-            <article className={`${styles.summaryCard} ${styles.violetCard}`}>
-              <span className={styles.summaryIcon}>
-                <ShieldCheck aria-hidden="true" />
-              </span>
-              <div>
-                <span>Administratoren</span>
-                <strong><LoadingText loading={loading}>
-                  {
-                    people.filter((person) => person.role === "Administrator")
-                      .length
-                  }
-                </LoadingText></strong>
-              </div>
-            </article>
-          </div>
+          <header className={styles.pageBanner} data-ui-slot="page-banner">
+            <div>
+              <span className={styles.bannerContext}>Arbeitsbereich · Abi 2026</span>
+              <h1>Mitglieder</h1>
+              <p>Personen und Rollen in eurem Arbeitsbereich.</p>
+            </div>
+            <button
+              type="button"
+              className={styles.primaryButton}
+              onClick={openInviteModal}
+              disabled={loading}
+              data-ui-slot="primary-action"
+            >
+              <Plus aria-hidden="true" />
+              Person hinzufügen
+            </button>
+          </header>
 
           <div className={styles.contentGrid} data-ui-slot="content">
             <article className={styles.peoplePanel} data-ui-slot="primary-panel">
-              <header className={styles.panelHeader}>
-                <div>
-                  <h2>Mitglieder</h2>
-                  <p>Personen und Rollen in eurem Arbeitsbereich.</p>
-                </div>
-                <button
-                  type="button"
-                  className={styles.primaryButton}
-                  onClick={openInviteModal}
-                  disabled={loading}
-                  data-ui-slot="primary-action"
-                >
-                  <Plus aria-hidden="true" />
-                  Person hinzufügen
-                </button>
-              </header>
               <div className={styles.searchBar}>
                 <Search aria-hidden="true" />
                 <label className="sr-only" htmlFor="people-search">
@@ -507,6 +485,42 @@ export default function PeoplePage() {
             </article>
 
             <aside className={styles.sideColumn} data-ui-slot="secondary-panel">
+              <div className={styles.summaryGrid} data-ui-slot="summary">
+                <article className={styles.summaryCard}>
+                  <span className={styles.summaryIcon}>
+                    <Users aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span>Mitglieder</span>
+                    <strong><LoadingText loading={loading}>{people.length}</LoadingText></strong>
+                  </div>
+                </article>
+                <article className={`${styles.summaryCard} ${styles.greenCard}`}>
+                  <span className={styles.summaryIcon}>
+                    <Check aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span>Aktiv</span>
+                    <strong><LoadingText loading={loading}>
+                      {people.filter((person) => person.status === "Aktiv").length}
+                    </LoadingText></strong>
+                  </div>
+                </article>
+                <article className={`${styles.summaryCard} ${styles.violetCard}`}>
+                  <span className={styles.summaryIcon}>
+                    <ShieldCheck aria-hidden="true" />
+                  </span>
+                  <div>
+                    <span>Administratoren</span>
+                    <strong><LoadingText loading={loading}>
+                      {
+                        people.filter((person) => person.role === "Administrator")
+                          .length
+                      }
+                    </LoadingText></strong>
+                  </div>
+                </article>
+              </div>
               <article className={styles.rolePanel}>
                 <header className={styles.panelHeader}>
                   <div>

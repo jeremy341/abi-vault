@@ -66,20 +66,20 @@ const reviewItems: Array<{
 const chartConfig = {
   income: {
     label: "Einnahmen",
-    theme: { light: "#18181b", dark: "#f4f4f5" },
+    theme: { light: "var(--ui-positive)", dark: "var(--ui-positive)" },
   },
   expenses: {
     label: "Ausgaben",
-    theme: { light: "#a1a1aa", dark: "#71717a" },
+    theme: { light: "var(--ui-negative)", dark: "var(--ui-negative)" },
   },
 } satisfies ChartConfig;
 
 const analysisChartConfig = {
-  balance: { label: "Kontostand", color: "#18181b" },
-  income: { label: "Einnahmen", color: "#18181b" },
-  expenses: { label: "Ausgaben", color: "#a1a1aa" },
-  current: { label: "Aktuell", color: "#18181b" },
-  target: { label: "Ziel", color: "#a1a1aa" },
+  balance: { label: "Kontostand", color: "var(--ui-tone)" },
+  income: { label: "Einnahmen", color: "var(--ui-positive)" },
+  expenses: { label: "Ausgaben", color: "var(--ui-negative)" },
+  current: { label: "Aktuell", color: "var(--ui-positive)" },
+  target: { label: "Ziel", color: "var(--ui-negative)" },
 } satisfies ChartConfig;
 
 const money = new Intl.NumberFormat("de-DE", {
@@ -89,6 +89,34 @@ const money = new Intl.NumberFormat("de-DE", {
 });
 
 type PhoneReportTab = "overview" | "analysis" | "review" | "export";
+type ReportTab = PhoneReportTab;
+
+function ReportDataTable({
+  label,
+  headers,
+  rows,
+}: {
+  label: string;
+  headers: string[];
+  rows: string[][];
+}) {
+  return (
+    <div className={styles.dataTableWrap}>
+      <table className={styles.dataTable} aria-label={label}>
+        <thead>
+          <tr>{headers.map((header) => <th scope="col" key={header}>{header}</th>)}</tr>
+        </thead>
+        <tbody>
+          {rows.map((row, rowIndex) => (
+            <tr key={`${label}-${rowIndex}`}>
+              {row.map((value, cellIndex) => <td key={`${rowIndex}-${cellIndex}`}>{value}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 function PhoneReportsView({
   loading,
@@ -119,9 +147,27 @@ function PhoneReportsView({
     : period === "jahr"
       ? "Dieses Jahr"
       : "6 Monate";
+  const periodOptions = [
+    { value: "3-monate", label: "Letzte 3 Monate" },
+    { value: "6-monate", label: "Letzte 6 Monate" },
+    { value: "jahr", label: "Dieses Jahr" },
+  ];
 
   return (
     <section className={phoneStyles.root} aria-busy={loading}>
+      <header className={phoneStyles.banner}>
+        <div className={phoneStyles.bannerCopy}>
+          <FileText aria-hidden="true" />
+          <div>
+            <h1>Berichte</h1>
+            <p>Aus den aktuellen Ledger-Daten</p>
+          </div>
+        </div>
+        <button type="button" className={phoneStyles.primaryAction} onClick={() => onExport("PDF")}>
+          <Download aria-hidden="true" />
+          <span>Bericht exportieren</span>
+        </button>
+      </header>
       {errorMessage ? <p className={phoneStyles.message} role="alert">{errorMessage}</p> : null}
       <div
         className={phoneStyles.tabs}
@@ -150,6 +196,14 @@ function PhoneReportsView({
           </button>
         ))}
       </div>
+      <div className={phoneStyles.filters} data-ui-slot="toolbar">
+        <FieldDropdown
+          ariaLabel="Zeitraum"
+          value={period}
+          onChange={onPeriodChange}
+          options={periodOptions}
+        />
+      </div>
 
       {tab === "overview" ? (
         <div
@@ -169,18 +223,6 @@ function PhoneReportsView({
               <b><LoadingText loading={loading}>{kpis.review} Vorgänge</LoadingText></b>
             </div>
           </section>
-          <div className={phoneStyles.filters} data-ui-slot="toolbar">
-            <FieldDropdown
-              ariaLabel="Zeitraum"
-              value={period}
-              onChange={onPeriodChange}
-              options={[
-                { value: "3-monate", label: "Letzte 3 Monate" },
-                { value: "6-monate", label: "Letzte 6 Monate" },
-                { value: "jahr", label: "Dieses Jahr" },
-              ]}
-            />
-          </div>
           <section className={phoneStyles.section} data-ui-slot="primary-panel">
             <header className={phoneStyles.sectionHeader}>
               <h2>Cashflow</h2>
@@ -212,6 +254,11 @@ function PhoneReportsView({
                 />
               </LineChart>
             </ChartContainer> : <div className={`${phoneStyles.chartEmpty} ${phoneStyles.emptyState}`}>Keine Daten für diesen Zeitraum.</div>}
+            {cashflow.length ? <ReportDataTable
+              label="Cashflow nach Monat"
+              headers={["Monat", "Einnahmen", "Ausgaben"]}
+              rows={cashflow.map((item) => [item.month, money.format(item.income), money.format(item.expenses)])}
+            /> : null}
           </section>
           <section className={phoneStyles.section}>
             <header className={phoneStyles.sectionHeader}>
@@ -273,6 +320,11 @@ function PhoneReportsView({
                 />
               </AreaChart>
             </ChartContainer> : <div className={`${phoneStyles.chartEmpty} ${phoneStyles.emptyState}`}>Keine Daten für diesen Zeitraum.</div>}
+            {analysisBalance.length ? <ReportDataTable
+              label="Kontostand nach Monat"
+              headers={["Monat", "Kontostand"]}
+              rows={analysisBalance.map((item) => [item.month, money.format(item.balance)])}
+            /> : null}
           </section>
           <section className={phoneStyles.section}>
             <header className={phoneStyles.sectionHeader}>
@@ -380,6 +432,7 @@ export default function ReportsPage() {
   const cacheScope = `${orgId ?? "no-org"}:${userId ?? "anonymous"}`;
   const [period, setPeriod] = useState("6-monate");
   const [category, setCategory] = useState("alle-kategorien");
+  const [activeView, setActiveView] = useState<ReportTab>("overview");
   const [exportMessage, setExportMessage] = useState("");
   const { snapshot: reportSnapshot, loading: snapshotLoading, error: snapshotError } = useReportSnapshot();
   const liveCashflowData = reportSnapshot?.cashflow ?? [];
@@ -404,6 +457,35 @@ export default function ReportsPage() {
   const pendingReceiptCount = Number(reportKpis.review);
   const unassignedReceiptCount = Number(reportKpis.unassigned);
   const receiptTotal = Math.max(1, reviewedReceiptCount + pendingReceiptCount);
+  const desktopPeriodOptions = activeView === "analysis"
+    ? [
+        { value: "6-monate", label: "Jan - Jun 2026" },
+        { value: "abi-jahr", label: "Abi-Jahr 2026" },
+        { value: "gesamt", label: "Gesamter Zeitraum" },
+      ]
+    : [
+        { value: "6-monate", label: "Letzte 6 Monate" },
+        { value: "abi-jahr", label: "Abi-Jahr 2026" },
+        { value: "gesamt", label: "Gesamter Zeitraum" },
+      ];
+  const desktopCategoryOptions = activeView === "analysis"
+    ? [
+        { value: "alle-kategorien", label: "Alle Kategorien" },
+        { value: "veranstaltung", label: "Alle Kategorien" },
+        { value: "material", label: "Material" },
+      ]
+    : activeView === "export"
+      ? [
+          { value: "alle-kategorien", label: "Alle Kategorien" },
+          { value: "veranstaltung", label: "Veranstaltung" },
+          { value: "material", label: "Material" },
+        ]
+      : [
+          { value: "alle-kategorien", label: "Alle Kategorien" },
+          { value: "veranstaltung", label: "Veranstaltung" },
+          { value: "material", label: "Material" },
+          { value: "sonstiges", label: "Sonstiges" },
+        ];
 
   useEffect(() => {
     let active = true;
@@ -479,17 +561,62 @@ export default function ReportsPage() {
   return (
     <TooltipProvider>
       <section className={styles.page} aria-busy={loading}>
+        <header className={styles.pageBanner}>
+          <div className={styles.pageBannerCopy}>
+            <div className={styles.pageBannerIcon}><FileText aria-hidden="true" /></div>
+            <div>
+              <h1>Berichte</h1>
+              <p>Aus den aktuellen Ledger-Daten</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            className={styles.pageAction}
+            onClick={() => prepareExport("PDF")}
+          >
+            <Download aria-hidden="true" />
+            <span>Bericht exportieren</span>
+          </button>
+        </header>
         <LoadingStatus loading={loading} label="Berichte werden geladen…" />
-        {reportError ? <p className="mb-3 rounded-[6px] border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">{reportError}</p> : null}
-        <Tabs defaultValue="overview" className={styles.reportWorkspace}>
+        {reportError ? <p className={styles.reportError} role="alert">{reportError}</p> : null}
+        <Tabs
+          defaultValue="overview"
+          onValueChange={(value) => setActiveView(value as ReportTab)}
+          className={styles.reportWorkspace}
+        >
           <header className={styles.referenceTabsHeader}>
-            <TabsList variant="line" className={styles.workspaceTabs}>
+            <TabsList variant="default" className={styles.workspaceTabs}>
               <TabsTrigger value="overview">Übersicht</TabsTrigger>
               <TabsTrigger value="analysis">Analysen</TabsTrigger>
               <TabsTrigger value="review">Prüfung</TabsTrigger>
               <TabsTrigger value="export">Export</TabsTrigger>
             </TabsList>
           </header>
+          <div className={styles.reportToolbar} data-ui-slot="toolbar">
+            <FieldDropdown
+              ariaLabel={activeView === "analysis" ? "Analysezeitraum" : activeView === "export" ? "Exportzeitraum" : activeView === "review" ? "Prüfzeitraum" : "Berichtszeitraum"}
+              value={period}
+              onChange={setPeriod}
+              options={desktopPeriodOptions}
+            />
+            {activeView !== "review" ? <FieldDropdown
+              ariaLabel={activeView === "analysis" ? "Analysekategorie" : activeView === "export" ? "Exportkategorie" : "Kategorie"}
+              value={category}
+              onChange={setCategory}
+              options={desktopCategoryOptions}
+            /> : null}
+            {activeView === "analysis" ? <button
+              type="button"
+              className={styles.resetButton}
+              onClick={() => {
+                setPeriod("6-monate");
+                setCategory("alle-kategorien");
+              }}
+            >
+              Filter zurücksetzen
+            </button> : null}
+          </div>
 
           <TabsContent value="overview" className={styles.tabContent}>
             <div className={styles.analysisKpiGrid} data-ui-slot="summary">
@@ -520,38 +647,6 @@ export default function ReportsPage() {
                 loading={loading}
               />
             </div>
-            <div className={styles.filters} data-ui-slot="toolbar">
-              <FieldDropdown
-                ariaLabel="Berichtszeitraum"
-                value={period}
-                onChange={setPeriod}
-                options={[
-                  { value: "6-monate", label: "Letzte 6 Monate" },
-                  { value: "abi-jahr", label: "Abi-Jahr 2026" },
-                  { value: "gesamt", label: "Gesamter Zeitraum" },
-                ]}
-              />
-              <FieldDropdown
-                ariaLabel="Kategorie"
-                value={category}
-                onChange={setCategory}
-                options={[
-                  { value: "alle-kategorien", label: "Alle Kategorien" },
-                  { value: "veranstaltung", label: "Veranstaltung" },
-                  { value: "material", label: "Material" },
-                  { value: "sonstiges", label: "Sonstiges" },
-                ]}
-              />
-              <button
-                type="button"
-                className={styles.exportShortcut}
-                onClick={() => prepareExport("PDF")}
-              >
-                <Download aria-hidden="true" />
-                Bericht exportieren
-              </button>
-            </div>
-
             <div className={styles.reportGrid} data-ui-slot="content">
               <article className={styles.cashflowPanel}>
                 <header className={styles.panelHeader}>
@@ -580,62 +675,62 @@ export default function ReportsPage() {
                   config={chartConfig}
                   className={styles.cashflowChart}
                 >
-                  <BarChart
-                    accessibilityLayer
-                    data={liveCashflowData}
-                    margin={{ left: 2, right: 8, top: 12, bottom: 0 }}
-                  >
-                    <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                    <XAxis
-                      dataKey="month"
-                      tickLine={false}
-                      axisLine={false}
-                      tickMargin={10}
-                    />
-                    <YAxis
-                      tickLine={false}
-                      axisLine={false}
-                      width={58}
-                      tickFormatter={(value) => {
-                        const numericValue = Number(value);
-                        return numericValue >= 1000
-                          ? `${(numericValue / 1000).toLocaleString("de-DE", { maximumFractionDigits: 1 })}k €`
-                          : `${numericValue.toLocaleString("de-DE")} €`;
-                      }}
-                    />
-                    <ChartTooltip
-                      cursor={{ fill: "rgb(0 0 0 / 0.035)" }}
-                      content={
-                        <ChartTooltipContent
-                          formatter={(value, name) => (
-                            <div className={styles.tooltipValue}>
-                              <span>
-                                {
-                                  chartConfig[name as keyof typeof chartConfig]
-                                    ?.label
-                                }
-                              </span>
-                              <strong>{money.format(Number(value))}</strong>
-                            </div>
-                          )}
-                        />
-                      }
-                    />
-                    <ChartLegend content={<ChartLegendContent />} />
-                    <Bar
-                      dataKey="income"
-                      fill="var(--color-income)"
-                      radius={[5, 5, 0, 0]}
-                      activeBar={{ fillOpacity: 0.72 }}
-                    />
-                    <Bar
-                      dataKey="expenses"
-                      fill="var(--color-expenses)"
-                      radius={[5, 5, 0, 0]}
-                      activeBar={{ fillOpacity: 0.72 }}
-                    />
-                  </BarChart>
+                  {liveCashflowData.length ? <BarChart
+                      accessibilityLayer
+                      data={liveCashflowData}
+                      margin={{ left: 2, right: 8, top: 12, bottom: 0 }}
+                    >
+                      <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                      <XAxis
+                        dataKey="month"
+                        tickLine={false}
+                        axisLine={false}
+                        tickMargin={10}
+                      />
+                      <YAxis
+                        tickLine={false}
+                        axisLine={false}
+                        width={58}
+                        tickFormatter={(value) => {
+                          const numericValue = Number(value);
+                          return numericValue >= 1000
+                            ? `${(numericValue / 1000).toLocaleString("de-DE", { maximumFractionDigits: 1 })}k €`
+                            : `${numericValue.toLocaleString("de-DE")} €`;
+                        }}
+                      />
+                      <ChartTooltip
+                        cursor={{ fill: "var(--ui-surface-muted)" }}
+                        content={
+                          <ChartTooltipContent
+                            formatter={(value, name) => (
+                              <div className={styles.tooltipValue}>
+                                <span>{chartConfig[name as keyof typeof chartConfig]?.label}</span>
+                                <strong>{money.format(Number(value))}</strong>
+                              </div>
+                            )}
+                          />
+                        }
+                      />
+                      <ChartLegend content={<ChartLegendContent />} />
+                      <Bar
+                        dataKey="income"
+                        fill="var(--color-income)"
+                        radius={[5, 5, 0, 0]}
+                        activeBar={{ fillOpacity: 0.72 }}
+                      />
+                      <Bar
+                        dataKey="expenses"
+                        fill="var(--color-expenses)"
+                        radius={[5, 5, 0, 0]}
+                        activeBar={{ fillOpacity: 0.72 }}
+                      />
+                    </BarChart> : <div className={styles.emptyChart}>Keine Daten für diesen Zeitraum.</div>}
                 </ChartContainer>
+                {liveCashflowData.length ? <ReportDataTable
+                  label="Cashflow nach Monat"
+                  headers={["Monat", "Einnahmen", "Ausgaben"]}
+                  rows={liveCashflowData.map((item) => [item.month, money.format(item.income), money.format(item.expenses)])}
+                /> : null}
               </article>
 
               <aside className={styles.insightColumn}>
@@ -702,63 +797,9 @@ export default function ReportsPage() {
             value="analysis"
             className={`${styles.tabContent} ${styles.analysisTab}`}
           >
-            <div className={styles.analysisKpiGrid}>
-              <AnalysisKpi
-                label="Netto"
-                value={reportKpis.net}
-                meta="Aus den aktuellen Ledger-Daten"
-                positive
-              />
-              <AnalysisKpi
-                label="Liquidität"
-                value={reportKpis.income}
-                meta="Aus den aktuellen Ledger-Daten"
-                positive
-              />
-              <AnalysisKpi
-                label="Ausgaben"
-                value={reportKpis.expenses}
-                meta="Aus den aktuellen Ledger-Daten"
-              />
-              <AnalysisKpi
-                label="Prüfbedarf"
-                value={reportKpis.review}
-                meta="Belege / Transaktionen"
-              />
-            </div>
-            <div className={styles.analysisFilters}>
-              <FieldDropdown
-                ariaLabel="Analysezeitraum"
-                value={period}
-                onChange={setPeriod}
-                options={[
-                  { value: "6-monate", label: "Jan - Jun 2026" },
-                  { value: "abi-jahr", label: "Abi-Jahr 2026" },
-                  { value: "gesamt", label: "Gesamter Zeitraum" },
-                ]}
-              />
-              <FieldDropdown
-                ariaLabel="Analysekategorie"
-                value={category}
-                onChange={setCategory}
-                options={[
-                  { value: "alle-kategorien", label: "Alle Kategorien" },
-                  { value: "veranstaltung", label: "Alle Kategorien" },
-                  { value: "material", label: "Material" },
-                ]}
-              />
-              <button
-                type="button"
-                className={styles.resetButton}
-                onClick={() => {
-                  setPeriod("6-monate");
-                  setCategory("alle-kategorien");
-                }}
-              >
-                Filter zurücksetzen
-              </button>
-            </div>
-            <div className={styles.analysisGrid}>
+            <div className={styles.analysisLayout} data-ui-slot="content">
+              <div className={styles.analysisMain}>
+                <div className={styles.analysisGrid}>
               <ChartPanel
                 title="Kontostand-Verlauf"
                 subtitle="Verfügbarer Bestand nach Monat"
@@ -827,7 +868,7 @@ export default function ReportsPage() {
                         {liveCategories.map((entry, index) => (
                           <Cell
                             key={entry.name}
-                            fill={["#18181b", "#a1a1aa", "#d4d4d8"][index]}
+                        fill={["var(--chart-2)", "var(--chart-3)", "var(--chart-4)"][index]}
                           />
                         ))}
                       </Pie>
@@ -839,7 +880,7 @@ export default function ReportsPage() {
                         <span>
                           <i
                             style={{
-                              background: ["#18181b", "#a1a1aa", "#d4d4d8"][
+                              background: ["var(--chart-2)", "var(--chart-3)", "var(--chart-4)"][
                                 index
                               ],
                             }}
@@ -943,6 +984,38 @@ export default function ReportsPage() {
                   </RadarChart>
                 </ChartContainer>
               </ChartPanel>
+                </div>
+              </div>
+              <aside className={styles.analysisSummary} data-ui-slot="summary">
+                <div className={styles.analysisKpiGrid}>
+                  <AnalysisKpi
+                    label="Netto"
+                    value={reportKpis.net}
+                    meta="Aus den aktuellen Ledger-Daten"
+                    positive
+                    loading={loading}
+                  />
+                  <AnalysisKpi
+                    label="Liquidität"
+                    value={reportKpis.income}
+                    meta="Aus den aktuellen Ledger-Daten"
+                    positive
+                    loading={loading}
+                  />
+                  <AnalysisKpi
+                    label="Ausgaben"
+                    value={reportKpis.expenses}
+                    meta="Aus den aktuellen Ledger-Daten"
+                    loading={loading}
+                  />
+                  <AnalysisKpi
+                    label="Prüfbedarf"
+                    value={reportKpis.review}
+                    meta="Belege / Transaktionen"
+                    loading={loading}
+                  />
+                </div>
+              </aside>
             </div>
           </TabsContent>
 

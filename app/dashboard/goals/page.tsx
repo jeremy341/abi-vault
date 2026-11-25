@@ -3,8 +3,6 @@
 import {
   ArrowRight,
   CalendarDays,
-  CheckCircle2,
-  CircleDollarSign,
   Pencil,
   Plus,
   Target,
@@ -49,7 +47,6 @@ function PhoneGoalsView({
   totalSaved,
   totalTarget,
   progress,
-  onAdd,
   onEdit,
 }: {
   loading: boolean;
@@ -57,12 +54,11 @@ function PhoneGoalsView({
   totalSaved: number;
   totalTarget: number;
   progress: number;
-  onAdd: () => void;
   onEdit: (goal: Goal, index: number) => void;
 }) {
   return (
     <div className={phoneStyles.root} aria-busy={loading}>
-      <section className={phoneStyles.hero} aria-label="Gesamtfortschritt" data-ui-slot="summary">
+      <section id="goal-progress-panel" className={phoneStyles.hero} aria-label="Gesamtfortschritt" data-ui-slot="summary">
         <span>Gesamt gespart</span>
         <strong><LoadingText loading={loading}>{euro.format(totalSaved)}</LoadingText></strong>
         <p>von <LoadingText loading={loading}>{euro.format(totalTarget)}</LoadingText></p>
@@ -72,9 +68,8 @@ function PhoneGoalsView({
         </div>
       </section>
 
-      <header className={phoneStyles.sectionHeader} data-ui-slot="list-header">
+      <header id="goal-list-panel" className={phoneStyles.sectionHeader} data-ui-slot="list-header">
         <h2>Sparziele</h2>
-        <span><LoadingText loading={loading}>{goals.length} aktiv</LoadingText></span>
       </header>
       <div className={phoneStyles.goals} data-ui-slot="list-body">
         <LoadingCollection loading={loading} knownItemCount={goals.length} emptyHeight="12rem" label="Ziele werden geladen…">
@@ -102,9 +97,6 @@ function PhoneGoalsView({
           )) : <div className={phoneStyles.empty}>Noch keine Sparziele vorhanden.</div>}
         </LoadingCollection>
       </div>
-      <button type="button" className={phoneStyles.addButton} onClick={onAdd} disabled={loading} data-ui-slot="primary-action">
-        <Plus aria-hidden="true" /> Ziel hinzufügen
-      </button>
     </div>
   );
 }
@@ -354,6 +346,31 @@ export default function GoalsPage() {
     <section className={mode === "phone" ? phoneStyles.pageShell : styles.page} aria-busy={loading}>
       <LoadingStatus loading={loading} label="Ziele werden geladen…" />
       {loadError ? <p className={styles.formError} role="alert">{loadError}</p> : null}
+      <header className={styles.pageBanner} data-ui-slot="summary">
+        <div className={styles.pageBannerCopy}>
+          <h1>Ziele</h1>
+          <p>Klicke auf ein Ziel, um Beträge oder Fristen anzupassen.</p>
+        </div>
+        <button
+          type="button"
+          className={styles.pagePrimaryButton}
+          onClick={openAddModal}
+          disabled={loading}
+          data-ui-slot="primary-action"
+        >
+          <Plus aria-hidden="true" /> Ziel hinzufügen
+        </button>
+      </header>
+      <nav className={styles.viewTabs} aria-label="Ziele und Fortschritt" data-ui-slot="view-navigation">
+        <a href="#goal-list-panel">Ziele</a>
+        <a href="#goal-progress-panel">Fortschritt</a>
+      </nav>
+      <div className={styles.toolbar} data-ui-slot="toolbar">
+        <span>
+          <strong>Aktive Ziele</strong>
+          <span><LoadingText loading={loading}>{goals.length}</LoadingText> aktiv</span>
+        </span>
+      </div>
       {mode === "phone" ? (
         <PhoneGoalsView
           loading={loading}
@@ -361,45 +378,12 @@ export default function GoalsPage() {
           totalSaved={totalSaved}
           totalTarget={totalTarget}
           progress={overallProgress}
-          onAdd={openAddModal}
           onEdit={openEditModal}
         />
       ) : (
         <>
-          <div className={styles.summaryGrid} data-ui-slot="summary">
-            <div className={styles.summaryLeft}>
-              <article className={styles.summaryCard}>
-                <span className={styles.summaryIcon}>
-                  <Target aria-hidden="true" />
-                </span>
-                <div>
-                  <span>Aktive Ziele</span>
-                  <strong><LoadingText loading={loading}>{goals.length}</LoadingText></strong>
-                </div>
-              </article>
-              <article className={styles.summaryCard}>
-                <span className={`${styles.summaryIcon} ${styles.savedIcon}`}>
-                  <CircleDollarSign aria-hidden="true" />
-                </span>
-                <div>
-                  <span>Gesamt gespart</span>
-                  <strong><LoadingText loading={loading}>{euro.format(totalSaved)}</LoadingText></strong>
-                </div>
-              </article>
-            </div>
-            <article className={styles.summaryCard}>
-              <span className={`${styles.summaryIcon} ${styles.progressIcon}`}>
-                <CheckCircle2 aria-hidden="true" />
-              </span>
-              <div>
-                <span>Gesamtfortschritt</span>
-                <strong><LoadingText loading={loading}>{overallProgress}%</LoadingText></strong>
-              </div>
-            </article>
-          </div>
-
           <div className={styles.contentGrid} data-ui-slot="content">
-            <article className={styles.goalsPanel} data-ui-slot="primary-panel">
+            <article id="goal-list-panel" className={styles.goalsPanel} data-ui-slot="primary-panel">
               <header className={styles.panelHeader}>
                 <div>
                   <h2>Meine Ziele</h2>
@@ -407,16 +391,6 @@ export default function GoalsPage() {
                     Klicke auf ein Ziel, um Beträge oder Fristen anzupassen.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className={styles.primaryButton}
-                  onClick={openAddModal}
-                  disabled={loading}
-                  data-ui-slot="primary-action"
-                >
-                  <Plus aria-hidden="true" />
-                  Ziel hinzufügen
-                </button>
               </header>
               <div className={styles.goalGrid} data-ui-slot="list-body">
                 <LoadingCollection loading={loading} knownItemCount={goals.length} emptyHeight="14rem" label="Ziele werden geladen…">
@@ -467,7 +441,7 @@ export default function GoalsPage() {
             </article>
 
             <aside className={styles.sideColumn} data-ui-slot="secondary-panel">
-              <article className={styles.progressPanel}>
+              <article id="goal-progress-panel" className={styles.progressPanel}>
                 <header className={styles.panelHeader}>
                   <div>
                     <h2>Gesamtfortschritt</h2>

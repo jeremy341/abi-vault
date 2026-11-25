@@ -522,7 +522,6 @@ function PhoneReceiptsView({
   rangeStart,
   rangeEnd,
   onPageChange,
-  onAdd,
   onEdit,
   onDelete,
   onReview,
@@ -543,27 +542,25 @@ function PhoneReceiptsView({
   rangeStart: number;
   rangeEnd: number;
   onPageChange: (page: number) => void;
-  onAdd: () => void;
   onEdit: (receipt: Receipt) => void;
   onDelete: (receipt: Receipt) => void;
   onReview: (receipt: Receipt) => void;
 }) {
   return (
     <div className={phoneStyles.root} aria-busy={loading}>
-      <section className={phoneStyles.summary} aria-label="Belegstatus" data-ui-slot="summary">
-        <div className={phoneStyles.summaryItem}>
-          <span>Alle</span>
-          <strong><LoadingText loading={loading}>{total}</LoadingText></strong>
-        </div>
-        <div className={phoneStyles.summaryItem}>
-          <span>Zu prüfen</span>
-          <strong><LoadingText loading={loading}>{pendingCount}</LoadingText></strong>
-        </div>
-        <div className={phoneStyles.summaryItem}>
-          <span>Ohne Zuordnung</span>
-          <strong><LoadingText loading={loading}>{unassignedCount}</LoadingText></strong>
-        </div>
-      </section>
+      <div className={phoneStyles.statusTabs} role="group" aria-label="Belegstatus" data-ui-slot="view-tabs">
+        {statusOptions.map((option) => (
+          <button
+            type="button"
+            key={option}
+            className={`${phoneStyles.statusTab} ${status === option ? phoneStyles.statusTabSelected : ""}`}
+            aria-pressed={status === option}
+            onClick={() => onStatusChange(option)}
+          >
+            {option}
+          </button>
+        ))}
+      </div>
 
       <div className={phoneStyles.toolbar} data-ui-slot="toolbar">
         <label className={phoneStyles.search}>
@@ -576,22 +573,7 @@ function PhoneReceiptsView({
             placeholder="Dateiname oder Transaktion …"
           />
         </label>
-        <button
-          type="button"
-          className={phoneStyles.uploadButton}
-          onClick={onAdd}
-          disabled={loading}
-          aria-label="Beleg hinzufügen"
-        >
-          <Upload aria-hidden="true" />
-        </button>
         <div className={phoneStyles.filterRow}>
-          <Dropdown
-            ariaLabel="Status"
-            value={status}
-            options={statusOptions}
-            onChange={onStatusChange}
-          />
           <Dropdown
             ariaLabel="Zeitraum"
             value={period}
@@ -601,12 +583,12 @@ function PhoneReceiptsView({
         </div>
       </div>
 
-      <header className={phoneStyles.listHeader} data-ui-slot="list-header">
-        <h2>Belege</h2>
-        <span><LoadingText loading={loading}>{total} Dateien</LoadingText></span>
-      </header>
+      <section className={phoneStyles.mainPanel} data-ui-slot="content">
+        <header className={phoneStyles.listHeader} data-ui-slot="list-header">
+          <span><LoadingText loading={loading}>{total} Dateien</LoadingText></span>
+        </header>
 
-      <div className={phoneStyles.rows} data-ui-slot="list-body">
+        <div className={phoneStyles.rows} data-ui-slot="list-body">
         <LoadingCollection loading={loading} knownItemCount={receipts.length} emptyHeight="10rem" label="Belege werden geladen…">
           {receipts.length ? receipts.map((receipt) => (
           <article className={phoneStyles.row} key={receipt.id}>
@@ -652,18 +634,34 @@ function PhoneReceiptsView({
           </article>
           )) : <div className={phoneStyles.empty}>Keine Belege gefunden.</div>}
         </LoadingCollection>
-      </div>
+        </div>
 
-      <footer className={phoneStyles.footer} data-ui-slot="footer">
-        <span>
-          <LoadingText loading={loading}>{rangeStart}-{rangeEnd} von {total}</LoadingText>
-        </span>
-        <Pagination
-          page={page}
-          pageCount={pageCount}
-          onPageChange={loading ? () => undefined : onPageChange}
-        />
-      </footer>
+        <footer className={phoneStyles.footer} data-ui-slot="footer">
+          <span>
+            <LoadingText loading={loading}>{rangeStart}-{rangeEnd} von {total}</LoadingText>
+          </span>
+          <Pagination
+            page={page}
+            pageCount={pageCount}
+            onPageChange={loading ? () => undefined : onPageChange}
+          />
+        </footer>
+      </section>
+
+      <aside className={phoneStyles.sideRail} aria-label="Belegübersicht" data-ui-slot="summary">
+        <div className={phoneStyles.summaryItem}>
+          <span>Alle</span>
+          <strong><LoadingText loading={loading}>{total}</LoadingText></strong>
+        </div>
+        <div className={phoneStyles.summaryItem}>
+          <span>Zu prüfen</span>
+          <strong><LoadingText loading={loading}>{pendingCount}</LoadingText></strong>
+        </div>
+        <div className={phoneStyles.summaryItem}>
+          <span>Ohne Zuordnung</span>
+          <strong><LoadingText loading={loading}>{unassignedCount}</LoadingText></strong>
+        </div>
+      </aside>
     </div>
   );
 }
@@ -973,6 +971,22 @@ export default function ReceiptsPage() {
       <LoadingStatus loading={loading} label="Belege werden geladen…" />
       {refreshing && !loading ? <span className="sr-only" role="status">Belege werden aktualisiert…</span> : null}
       {loadError ? <p className={styles.alert} role="alert">{loadError}</p> : null}
+      <header className={styles.pageBanner} data-ui-slot="page-header">
+        <div className={styles.bannerCopy}>
+          <h1>Belege</h1>
+          <p>Belegübersicht</p>
+        </div>
+        <button
+          type="button"
+          className={styles.primaryButton}
+          onClick={() => setModalOpen(true)}
+          disabled={loading}
+          data-ui-slot="primary-action"
+        >
+          <Upload />
+          Beleg hinzufügen
+        </button>
+      </header>
       {mode === "phone" ? (
         <PhoneReceiptsView
           loading={loading}
@@ -1000,57 +1014,31 @@ export default function ReceiptsPage() {
           rangeStart={filtered.length ? (currentPage - 1) * pageSize + 1 : 0}
           rangeEnd={Math.min(currentPage * pageSize, filtered.length)}
           onPageChange={setPage}
-          onAdd={() => setModalOpen(true)}
           onEdit={openEditReceipt}
           onDelete={openArchiveReceipt}
           onReview={openReviewReceipt}
         />
       ) : (
         <>
-          <div className={styles.summaryGrid} data-ui-slot="summary">
-            <article className={styles.summaryCard}>
-              <span className={styles.summaryIcon}>
-                <FileText />
-              </span>
-              <div>
-                <span>Alle Belege</span>
-                <strong><LoadingText loading={loading}>{items.length}</LoadingText></strong>
-              </div>
-            </article>
-            <article className={styles.summaryCard}>
-              <span className={`${styles.summaryIcon} ${styles.warningIcon}`}>
-                <Clock3 />
-              </span>
-              <div>
-                <span>Zu prüfen</span>
-                <strong><LoadingText loading={loading}>{items.filter((item) => item.status === "Zu prüfen").length}</LoadingText></strong>
-              </div>
-            </article>
-            <article className={styles.summaryCard}>
-              <span className={styles.summaryIcon}>
-                <Link2 />
-              </span>
-              <div>
-                <span>Ohne Zuordnung</span>
-                <strong><LoadingText loading={loading}>{items.filter((item) => item.status === "Ohne Zuordnung").length}</LoadingText></strong>
-              </div>
-            </article>
-          </div>
-
-          <article className={styles.listCard} data-ui-slot="content">
-            <header className={styles.listHeader}>
-              <h2>Belegübersicht</h2>
+          <div className={styles.statusTabs} role="group" aria-label="Belegstatus" data-ui-slot="view-tabs">
+            {statusOptions.map((option) => (
               <button
                 type="button"
-                className={styles.primaryButton}
-                onClick={() => setModalOpen(true)}
-                disabled={loading}
-                data-ui-slot="primary-action"
+                key={option}
+                className={`${styles.statusTab} ${status === option ? styles.statusTabSelected : ""}`}
+                aria-pressed={status === option}
+                onClick={() => {
+                  setStatus(option);
+                  setPage(1);
+                }}
               >
-                <Upload />
-                Beleg hinzufügen
+                {option}
               </button>
-            </header>
+            ))}
+          </div>
+
+          <div className={styles.contentGrid}>
+          <article className={styles.listCard} data-ui-slot="content">
             <div className={styles.filters} data-ui-slot="toolbar">
               <label className={styles.searchField}>
                 <Search />
@@ -1065,15 +1053,6 @@ export default function ReceiptsPage() {
                   placeholder="Suche nach Dateiname oder Transaktion …"
                 />
               </label>
-              <Dropdown
-                ariaLabel="Status"
-                value={status}
-                options={statusOptions}
-                onChange={(value) => {
-                  setStatus(value);
-                  setPage(1);
-                }}
-              />
               <Dropdown
                 ariaLabel="Zeitraum"
                 value={period}
@@ -1115,37 +1094,17 @@ export default function ReceiptsPage() {
                         <small>Hochgeladen von {receipt.uploadedByName}</small>
                       </span>
                     </span>
-                    <span
-                      data-label="Transaktion"
-                      className={styles.transactionCell}
-                    >
+                    <span data-label="Transaktion" className={styles.transactionCell}>
                       <strong>{receipt.transaction}</strong>
                     </span>
-                    <span
-                      data-label="Datum"
-                      className={`ui-tabular ${styles.muted}`}
-                    >
+                    <span data-label="Datum" className={`ui-tabular ${styles.muted}`}>
                       {receipt.date}
                     </span>
-                    <span
-                      data-label="Betrag"
-                      className={`ui-tabular ${receipt.amount < 0 ? styles.negative : styles.positive}`}
-                    >
+                    <span data-label="Betrag" className={`ui-tabular ${receipt.amount < 0 ? styles.negative : styles.positive}`}>
                       {formatAmount(receipt.amount)}
                     </span>
-                    <span
-                      data-label="Status"
-                      className={`ui-badge ${styles.statusTag} ${receipt.status === "Geprüft" ? styles.checked : receipt.status === "Zu prüfen" ? styles.review : receipt.status === "Ungültig" ? styles.rejected : styles.unassigned}`}
-                    >
-                      {receipt.status === "Geprüft" ? (
-                        <Check />
-                      ) : receipt.status === "Zu prüfen" ? (
-                        <Clock3 />
-                      ) : receipt.status === "Ungültig" ? (
-                        <X />
-                      ) : (
-                        <Link2 />
-                      )}
+                    <span data-label="Status" className={`ui-badge ${styles.statusTag} ${receipt.status === "Geprüft" ? styles.checked : receipt.status === "Zu prüfen" ? styles.review : receipt.status === "Ungültig" ? styles.rejected : styles.unassigned}`}>
+                      {receipt.status === "Geprüft" ? <Check /> : receipt.status === "Zu prüfen" ? <Clock3 /> : receipt.status === "Ungültig" ? <X /> : <Link2 />}
                       {receipt.status}
                     </span>
                     <span className={styles.actionCell}>
@@ -1177,6 +1136,39 @@ export default function ReceiptsPage() {
               />
             </footer>
           </article>
+
+          <aside className={styles.sideRail} aria-label="Belegübersicht" data-ui-slot="summary">
+            <div className={styles.summaryGrid}>
+            <article className={styles.summaryCard}>
+              <span className={styles.summaryIcon}>
+                <FileText />
+              </span>
+              <div>
+                <span>Alle Belege</span>
+                <strong><LoadingText loading={loading}>{items.length}</LoadingText></strong>
+              </div>
+            </article>
+            <article className={styles.summaryCard}>
+              <span className={`${styles.summaryIcon} ${styles.warningIcon}`}>
+                <Clock3 />
+              </span>
+              <div>
+                <span>Zu prüfen</span>
+                <strong><LoadingText loading={loading}>{items.filter((item) => item.status === "Zu prüfen").length}</LoadingText></strong>
+              </div>
+            </article>
+            <article className={styles.summaryCard}>
+              <span className={styles.summaryIcon}>
+                <Link2 />
+              </span>
+              <div>
+                <span>Ohne Zuordnung</span>
+                <strong><LoadingText loading={loading}>{items.filter((item) => item.status === "Ohne Zuordnung").length}</LoadingText></strong>
+              </div>
+            </article>
+            </div>
+          </aside>
+          </div>
         </>
       )}
 

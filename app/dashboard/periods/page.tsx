@@ -251,96 +251,108 @@ export default function PeriodsPage() {
     <section className={styles.page} aria-busy={loading}>
       <LoadingStatus loading={loading} label="Buchungszeiträume werden geladen…" />
       {error ? <InlineError message={error} /> : null}
-      <article className={styles.summaryPanel}>
-        <header className={styles.header}>
-          <div>
-            <span className={styles.eyebrow}>Arbeitsbereich</span>
-            <h2>Buchungszeiträume</h2>
-            <p>Schließe geprüfte Monate ab, damit gebuchte Transaktionen nachvollziehbar bleiben.</p>
-          </div>
+      <header className={styles.pageBanner} data-ui-slot="page-banner">
+        <div className={styles.headerCopy}>
+          <span className={styles.eyebrow}>Arbeitsbereich</span>
+          <h1>Buchungszeiträume</h1>
+          <p>Schließe geprüfte Monate ab, damit gebuchte Transaktionen nachvollziehbar bleiben.</p>
+        </div>
+        <div className={styles.bannerActions}>
+          {activePeriod ? (
+            <button
+              type="button"
+              className={styles.primaryButton}
+              onClick={() => openPeriodAction(activePeriod)}
+              disabled={loading}
+              data-ui-slot="primary-action"
+            >
+              <Lock aria-hidden="true" /> Sperren
+            </button>
+          ) : null}
           <span className={styles.adminBadge}>
             <Lock aria-hidden="true" /> Nur für Administratoren
           </span>
-        </header>
-        <div className={styles.summaryStats}>
-          <div className={styles.summaryStat}>
-            <span className={`${styles.summaryIcon} ${styles.summaryIconGreen}`}>
+        </div>
+      </header>
+
+      <div className={styles.toolbar} data-ui-slot="toolbar">
+        <dl className={styles.statusSegments} aria-label="Zeitraumstatus">
+          <div className={styles.statusSegment}>
+            <dt>Offene Zeiträume</dt>
+            <dd>{openCount}</dd>
+          </div>
+          <div className={styles.statusSegment}>
+            <dt>Gesperrte Zeiträume</dt>
+            <dd>{lockedCount}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div className={styles.contentGrid} data-ui-slot="content">
+        <article className={styles.listPanel} data-ui-slot="primary-panel">
+          {!loading && !periods.length ? (
+            <p className={styles.empty}>Keine Buchungszeiträume gefunden.</p>
+          ) : null}
+          {Array.from(yearGroups.entries()).map(([year, items]) => (
+            <section className={styles.yearGroup} key={year} aria-labelledby={`periods-${year}`}>
+              <header className={styles.listHeader}>
+                <h2 id={`periods-${year}`}>{year}</h2>
+              </header>
+              <div className={styles.tableHeader}>
+                <span>Zeitraum</span>
+                <span>Status</span>
+                <span>Aktion</span>
+              </div>
+              <div className={styles.rows}>
+                {items.map((period) => (
+                  <div className={styles.row} key={period.id}>
+                    <strong>{periodLabel(period)}</strong>
+                    <span
+                      className={`${styles.status} ${period.status === "open" ? styles.open : styles.locked}`}
+                    >
+                      {period.status === "open" ? (
+                        <Check aria-hidden="true" />
+                      ) : (
+                        <Lock aria-hidden="true" />
+                      )}
+                      <span>{period.status === "open" ? "Offen" : "Gesperrt"}</span>
+                      {period.lockedByName ? <small>von {period.lockedByName}</small> : null}
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.actionButton}
+                      onClick={() => openPeriodAction(period)}
+                    >
+                      {period.status === "open" ? (
+                        <Lock aria-hidden="true" />
+                      ) : (
+                        <Unlock aria-hidden="true" />
+                      )}
+                      {period.status === "open" ? "Sperren" : "Entsperren"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
+        </article>
+
+        <aside className={styles.sideRail} data-ui-slot="secondary-panel">
+          <section className={styles.activePeriodPanel} aria-label="Aktiver Zeitraum">
+            <span className={styles.activePeriodIcon}>
               <CalendarClock aria-hidden="true" />
             </span>
             <span>
               <small>Aktiver Zeitraum</small>
               <strong>{activePeriod ? periodLabel(activePeriod) : "Keiner"}</strong>
             </span>
-          </div>
-          <div className={styles.summaryStat}>
-            <span className={`${styles.summaryIcon} ${styles.summaryIconGreen}`}>
-              <Check aria-hidden="true" />
-            </span>
-            <span>
-              <small>Offene Zeiträume</small>
-              <strong>{openCount}</strong>
-            </span>
-          </div>
-          <div className={styles.summaryStat}>
-            <span className={styles.summaryIcon}>
-              <Lock aria-hidden="true" />
-            </span>
-            <span>
-              <small>Gesperrte Zeiträume</small>
-              <strong>{lockedCount}</strong>
-            </span>
-          </div>
-        </div>
-      </article>
-      <article className={styles.listPanel}>
-        <header className={styles.listHeader}>
-          <h2>2026</h2>
-        </header>
-        <div className={styles.tableHeader}>
-          <span>Zeitraum</span>
-          <span>Status</span>
-          <span>Aktion</span>
-        </div>
-        <div className={styles.rows}>
-          {!loading && !periods.length ? (
-            <p className={styles.empty}>Keine Buchungszeiträume gefunden.</p>
-          ) : null}
-          {periods.map((period) => (
-            <div className={styles.row} key={period.id}>
-              <strong>{periodLabel(period)}</strong>
-              <span
-                className={`${styles.status} ${period.status === "open" ? styles.open : styles.locked}`}
-              >
-                {period.status === "open" ? (
-                  <Check aria-hidden="true" />
-                ) : (
-                  <Lock aria-hidden="true" />
-                )}
-                <span>{period.status === "open" ? "Offen" : "Gesperrt"}</span>
-                {period.lockedByName ? <small>von {period.lockedByName}</small> : null}
-              </span>
-              <button
-                type="button"
-                className={styles.actionButton}
-                onClick={() => openPeriodAction(period)}
-              >
-                {period.status === "open" ? (
-                  <Lock aria-hidden="true" />
-                ) : (
-                  <Unlock aria-hidden="true" />
-                )}
-                {period.status === "open" ? "Sperren" : "Entsperren"}
-              </button>
-            </div>
-          ))}
-        </div>
-        <div className={styles.infoNote}>
-          <Info aria-hidden="true" />
-          <span>
-            Gesperrte Zeiträume schützen abgeschlossene Buchungen vor unbeabsichtigten Änderungen.
-          </span>
-        </div>
-      </article>
+          </section>
+          <p className={styles.infoNote}>
+            <Info aria-hidden="true" />
+            <span>Gesperrte Zeiträume schützen abgeschlossene Buchungen vor unbeabsichtigten Änderungen.</span>
+          </p>
+        </aside>
+      </div>
       <p className={styles.message} role="status" aria-live="polite">
         {message}
       </p>

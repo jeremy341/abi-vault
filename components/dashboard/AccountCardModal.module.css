@@ -351,3 +351,139 @@
     transition: none;
   }
 }
+
+/* Orchard modal surfaces */
+.overlay {
+  background: var(--ui-review-overlay);
+}
+
+.modal {
+  border: 1px solid var(--ui-border);
+  border-radius: 22px;
+  background: var(--ui-surface);
+  box-shadow: var(--ui-modal-shadow);
+}
+
+.header,
+.footer {
+  border-color: var(--ui-border-subtle);
+}
+
+.heading h2 {
+  letter-spacing: -0.025em;
+}
+
+.closeButton {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: 14px;
+}
+
+.closeButton:hover {
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+.preview {
+  min-width: 0;
+  border: 1px solid var(--ui-border);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--accent-soft) 38%, var(--ui-surface));
+  box-shadow: none;
+}
+
+.section {
+  border-color: var(--ui-border-subtle);
+}
+
+.sectionTitle {
+  font-size: 0.8125rem;
+}
+
+.colorOptions {
+  gap: 0.5rem;
+}
+
+.colorOption {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: 14px;
+}
+
+.colorOption[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent-deep);
+}
+
+.input {
+  min-height: 2.75rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface);
+}
+
+.field {
+  gap: 0.45rem;
+}
+
+.primaryButton,
+.secondaryButton,
+.destructiveButton {
+  min-height: 2.75rem;
+  border-radius: 14px;
+  padding-inline: 1rem;
+  font-size: 0.8125rem;
+}
+
+.primaryButton {
+  border: 0;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.primaryButton:hover {
+  background: var(--primary-hover);
+  opacity: 1;
+}
+
+.secondaryButton {
+  border: 1px solid var(--ui-border);
+  background: var(--ui-surface);
+}
+
+.destructiveButton {
+  border: 1px solid var(--ui-negative-border);
+  background: var(--ui-negative-soft);
+  color: var(--ui-negative-strong);
+}
+
+.submitError {
+  margin: 0.75rem 1.25rem 0;
+  border: 1px solid var(--ui-negative-border);
+  border-radius: 14px;
+  background: var(--ui-negative-soft);
+  padding: 0.65rem 0.8rem;
+  color: var(--ui-negative-strong);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.closeButton:focus-visible,
+.colorOption:focus-visible,
+.input:focus-visible,
+.primaryButton:focus-visible,
+.secondaryButton:focus-visible,
+.destructiveButton:focus-visible {
+  outline: 2px solid var(--ui-border-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .modal {
+    border-radius: 22px 22px 0 0;
+  }
+
+  .submitError {
+    margin-inline: 1rem;
+  }
+}

@@ -47,9 +47,9 @@
   display: grid;
   gap: 0;
   margin: 0;
-  border-radius: var(--ui-card-radius);
+  border-radius: var(--radius-panel, 1.125rem);
   background: var(--ui-surface);
-  box-shadow: 0 0 0 1px var(--ui-border-subtle);
+  box-shadow: var(--ui-dashboard-panel-shadow);
   overflow: hidden;
 }
 
@@ -95,7 +95,7 @@
 }
 
 .counts dd {
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-family: var(--ui-mono-font), ui-monospace, monospace;
   font-size: 1.25rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -117,7 +117,7 @@
 
 .yearHead h2 {
   margin: 0;
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-family: var(--ui-mono-font), ui-monospace, monospace;
   font-size: 0.9375rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -129,10 +129,10 @@
 }
 
 .year ul {
-  border-radius: var(--ui-card-radius);
+  border-radius: var(--radius-panel, 1.125rem);
   padding: 0 0.875rem;
   background: var(--ui-surface);
-  box-shadow: 0 0 0 1px var(--ui-border-subtle);
+  box-shadow: var(--ui-dashboard-panel-shadow);
 }
 
 /* The action on each row is a visible text label with an icon, not just a glyph. */
@@ -191,7 +191,7 @@
   max-height: 88dvh;
   overflow: auto;
   gap: 0;
-  border-radius: var(--ui-card-radius) var(--ui-card-radius) 0 0;
+  border-radius: var(--radius-sheet, 1.75rem) var(--radius-sheet, 1.75rem) 0 0;
   color: var(--ui-ink);
   background: var(--ui-surface);
   box-shadow: 0 0 0 1px var(--ui-border);
@@ -249,7 +249,7 @@
   height: 2.5rem;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
+  border-radius: var(--ui-control-radius);
   box-shadow: inset 0 0 0 1px var(--ui-border-subtle);
 }
 
@@ -329,8 +329,8 @@
 }
 
 .confirmButton {
-  background: var(--ui-ink);
-  color: var(--ui-canvas);
+  background: var(--brand, var(--ui-ink));
+  color: var(--brand-foreground, var(--ui-canvas));
 }
 
 .confirmButton:disabled,

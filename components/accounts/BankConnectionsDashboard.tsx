@@ -281,7 +281,7 @@ export function BankConnectionsDashboard({ enabled }: { enabled: boolean }) {
       <section className={styles.root}>
         <header className={styles.pageHeader}>
           <div className={styles.headingIcon}><Landmark aria-hidden="true" /></div>
-          <div>
+          <div className={styles.headingText}>
             <h1>Bankverbindungen</h1>
             <p>Kontostände und Umsätze sicher einsehen.</p>
           </div>
@@ -308,10 +308,14 @@ export function BankConnectionsDashboard({ enabled }: { enabled: boolean }) {
         </button>
       </header>
 
-      <p className={styles.intro}>Nur Administratoren und Supervisoren sehen diese Daten. Umsätze werden nicht automatisch gebucht.</p>
+      <div className={styles.pageToolbar} data-ui-slot="toolbar">
+        <p className={styles.intro}>Nur Administratoren und Supervisoren sehen diese Daten. Umsätze werden nicht automatisch gebucht.</p>
+      </div>
       {error && <div className={styles.errorNotice} role="alert"><CircleAlert aria-hidden="true" /><span>{error}</span></div>}
       {notice && <div className={styles.successNotice} role="status"><CircleCheck aria-hidden="true" /><span>{notice}</span></div>}
 
+      <div className={styles.connectionLayout} data-ui-slot="content">
+        <div className={styles.connectionMain}>
       {connectOpen && (
         <section className={styles.connectPanel} aria-labelledby="connect-title" aria-busy={loadingBanks || connecting}>
           <div className={styles.panelHeader}>
@@ -398,7 +402,9 @@ export function BankConnectionsDashboard({ enabled }: { enabled: boolean }) {
           })}
         </div>
       )}
+        </div>
 
+        <aside className={styles.connectionRail} data-ui-slot="summary">
       <section className={styles.suggestions} aria-labelledby="suggestions-title">
         <div className={styles.sectionHeader}>
           <div><h2 id="suggestions-title">Buchungsvorschläge</h2><p>Prüfe jeden Umsatz, bevor du ihn manuell übernimmst.</p></div>
@@ -434,6 +440,8 @@ export function BankConnectionsDashboard({ enabled }: { enabled: boolean }) {
           </ul>
         )}
       </section>
+        </aside>
+      </div>
     </section>
   );
 }

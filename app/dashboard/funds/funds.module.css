@@ -492,3 +492,114 @@
     transition: none;
   }
 }
+
+/* Orchard count and confirmation dialogs */
+.overlay {
+  background: var(--ui-review-overlay);
+}
+
+.modal {
+  border: 1px solid var(--ui-border);
+  border-radius: 22px;
+  background: var(--ui-surface);
+  box-shadow: var(--ui-modal-shadow);
+}
+
+.modalHeader,
+.modalFooter {
+  border-color: var(--ui-border-subtle);
+}
+
+.modalTitle > span {
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+.closeButton {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: 14px;
+}
+
+.modeTabs {
+  gap: 0.25rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 18px;
+  background: var(--ui-surface-muted);
+  padding: 0.25rem;
+}
+
+.modeTabs button {
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: 14px;
+}
+
+.modeTabs button[aria-selected="true"] {
+  background: var(--ui-surface);
+  color: var(--accent-deep);
+  box-shadow: var(--ui-card-shadow);
+}
+
+.formField input,
+.formField select,
+.denominationItem input {
+  min-height: 2.75rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+}
+
+.amountField {
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+}
+
+.denominationGrid {
+  border: 1px solid var(--ui-border);
+  border-radius: 18px;
+  background: var(--ui-surface-muted);
+}
+
+.countPreview {
+  border-block-color: var(--ui-border-subtle);
+}
+
+.primaryButton,
+.secondaryButton,
+.destructiveButton {
+  min-height: 2.75rem;
+  border-radius: 14px;
+  padding-inline: 1rem;
+  font-size: 0.8125rem;
+}
+
+.primaryButton {
+  border: 0;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.primaryButton:hover {
+  background: var(--primary-hover);
+  opacity: 1;
+}
+
+.secondaryButton {
+  border: 1px solid var(--ui-border);
+  background: var(--ui-surface);
+}
+
+.destructiveButton {
+  border: 1px solid var(--ui-negative-border);
+  background: var(--ui-negative-soft);
+  color: var(--ui-negative-strong);
+}
+
+@media (max-width: 767px) {
+  .modal,
+  .confirmationModal {
+    border-radius: 22px 22px 0 0;
+  }
+}

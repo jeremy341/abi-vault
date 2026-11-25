@@ -1,28 +1,20 @@
 "use client";
 
-import {
-  Check,
-  CircleUserRound,
-  Copy,
-  Link2,
-  MoreHorizontal,
-  Plus,
-  Search,
-  Share2,
-  ShieldCheck,
-  Trash2,
-  Users,
-} from "lucide-react";
+import { Copy, Plus, Search, Share2, ShieldCheck, Trash2, UserMinus, MoreVertical } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
-import { LoadingCollection, LoadingStatus, LoadingText } from "@/components/ui/loading-state";
-import { InlineError } from "@/components/ledger";
-import styles from "./people.module.css";
-import phoneStyles from "./people-phone.module.css";
-import { usePresentationMode } from "@/hooks/use-presentation-mode";
+import { Alert, Button, Card, EmptyState, Facts, Field, List, ModalBody, ModalCancel, ModalFooter, ModalHeader, Page, Row, Status, Tabs, Tile } from "@/components/kit";
+import { Dialog } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { LoadingCollection, LoadingStatus } from "@/components/ui/loading-state";
 import { listMembersForCurrentOrganization } from "@/features/finance/actions/queries";
 import { createRoleInviteLink, revokeRoleInviteLink } from "@/features/people/actions/invite-links";
 import { removeMember, updateMemberRole } from "@/features/people/actions/memberships";
+
+const ROLES = [
+  { role: "Administrator", access: "Vollzugriff" },
+  { role: "Supervisor", access: "Finanzen verwalten" },
+  { role: "Mitglied", access: "Transparenz" },
+] as const;
 
 type Person = {
   id: number | string;
@@ -40,128 +32,7 @@ type RoleInviteLink = {
   expiresAt: string;
 };
 
-function PhonePeopleView({
-  loading,
-  people,
-  query,
-  onQueryChange,
-  onAdd,
-}: {
-  loading: boolean;
-  people: Person[];
-  query: string;
-  onQueryChange: (value: string) => void;
-  onAdd: () => void;
-}) {
-  const active = people.filter((person) => person.status === "Aktiv").length;
-  const admins = people.filter(
-    (person) => person.role === "Administrator",
-  ).length;
-  const supervisors = people.filter((person) =>
-    person.role === "Supervisor",
-  ).length;
-  const students = people.filter((person) => person.role === "Mitglied").length;
-
-  return (
-    <div className={phoneStyles.root} aria-busy={loading}>
-      <header className={phoneStyles.pageBanner} data-ui-slot="page-banner">
-        <div>
-          <span className={phoneStyles.bannerContext}>Arbeitsbereich · Abi 2026</span>
-          <h1>Mitglieder</h1>
-          <p>Personen und Rollen in eurem Arbeitsbereich.</p>
-        </div>
-        <button
-          type="button"
-          className={phoneStyles.primaryButton}
-          onClick={onAdd}
-          disabled={loading}
-          data-ui-slot="primary-action"
-        >
-          <Plus aria-hidden="true" />
-          Person hinzufügen
-        </button>
-      </header>
-
-      <section className={phoneStyles.listPanel} data-ui-slot="primary-panel">
-        <div className={phoneStyles.toolbar} data-ui-slot="toolbar">
-        <label className={phoneStyles.search}>
-          <Search aria-hidden="true" />
-          <span className="sr-only">Mitglieder suchen</span>
-          <input
-            value={query}
-            disabled={loading}
-            onChange={(event) => onQueryChange(event.target.value)}
-            placeholder="Name oder Rolle …"
-          />
-        </label>
-        </div>
-
-        <header className={phoneStyles.sectionHeader} data-ui-slot="list-header">
-          <h2>Mitglieder</h2>
-          <span>Abi 2026</span>
-        </header>
-        <div className={phoneStyles.people} data-ui-slot="list-body">
-          <LoadingCollection loading={loading} knownItemCount={people.length} emptyHeight="12rem" label="Mitglieder werden geladen…">
-            {people.length ? people.map((person) => (
-              <article className={phoneStyles.person} key={person.id}>
-                <span className={phoneStyles.avatar}>{person.initials}</span>
-                <span className={phoneStyles.identity}>
-                  <strong>{person.name}</strong>
-                  <span>
-                    {person.role}, {person.access}
-                  </span>
-                </span>
-                <span
-                  className={`${phoneStyles.status} ${person.status === "Aktiv" ? phoneStyles.active : ""}`}
-                >
-                  {person.status}
-                </span>
-              </article>
-            )) : <div className={phoneStyles.empty}>Keine Mitglieder gefunden.</div>}
-          </LoadingCollection>
-        </div>
-      </section>
-
-      <aside className={phoneStyles.supporting} data-ui-slot="secondary-panel">
-        <section className={phoneStyles.summary} aria-label="Mitgliederstatus" data-ui-slot="summary">
-          <div>
-            <span>Mitglieder</span>
-            <strong><LoadingText loading={loading}>{people.length}</LoadingText></strong>
-          </div>
-          <div>
-            <span>Aktiv</span>
-            <strong><LoadingText loading={loading}>{active}</LoadingText></strong>
-          </div>
-          <div>
-            <span>Administratoren</span>
-            <strong><LoadingText loading={loading}>{admins}</LoadingText></strong>
-          </div>
-        </section>
-
-        <section className={phoneStyles.roles} aria-label="Rollenübersicht">
-          <div className={phoneStyles.role}>
-            <strong>Admin</strong>
-            <b><LoadingText loading={loading}>{admins}</LoadingText></b>
-            <span>Vollzugriff</span>
-          </div>
-          <div className={phoneStyles.role}>
-            <strong>Supervisor</strong>
-            <b><LoadingText loading={loading}>{supervisors}</LoadingText></b>
-            <span>Finanzen</span>
-          </div>
-          <div className={phoneStyles.role}>
-            <strong>Mitglied</strong>
-            <b><LoadingText loading={loading}>{students}</LoadingText></b>
-            <span>Transparenz</span>
-          </div>
-        </section>
-      </aside>
-    </div>
-  );
-}
-
 export default function PeoplePage() {
-  const mode = usePresentationMode();
   const [people, setPeople] = useState<Person[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -169,7 +40,7 @@ export default function PeoplePage() {
   const [linkRole, setLinkRole] = useState<RoleInviteLink["role"]>("supervisor");
   const [message, setMessage] = useState("");
   const [loadError, setLoadError] = useState("");
-  const [openMenuId, setOpenMenuId] = useState<number | string | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<Person | null>(null);
   const [busyPersonId, setBusyPersonId] = useState<number | string | null>(null);
   const [linkSaving, setLinkSaving] = useState<"admin" | "supervisor" | null>(null);
   const [roleLinks, setRoleLinks] = useState<Partial<Record<RoleInviteLink["role"], RoleInviteLink>>>({});
@@ -222,22 +93,6 @@ export default function PeoplePage() {
     setMessage("");
   }
 
-  useEffect(() => {
-    if (openMenuId === null) return;
-
-    function closeMenu(event: KeyboardEvent | PointerEvent) {
-      if (event instanceof KeyboardEvent && event.key !== "Escape") return;
-      setOpenMenuId(null);
-    }
-
-    document.addEventListener("keydown", closeMenu);
-    document.addEventListener("pointerdown", closeMenu);
-    return () => {
-      document.removeEventListener("keydown", closeMenu);
-      document.removeEventListener("pointerdown", closeMenu);
-    };
-  }, [openMenuId]);
-
   async function cycleRole(personId: number | string) {
     if (busyPersonId !== null || typeof personId !== "string") return;
     const selected = people.find((person) => person.id === personId);
@@ -253,12 +108,11 @@ export default function PeoplePage() {
       });
       if (!result.ok) {
         setMessage("Die Rolle konnte nicht aktualisiert werden.");
-        setOpenMenuId(null);
         return;
       }
       } catch {
         setMessage("Die Rolle konnte nicht aktualisiert werden.");
-        setOpenMenuId(null);
+        return;
       } finally {
         setBusyPersonId(null);
       }
@@ -278,7 +132,6 @@ export default function PeoplePage() {
       }),
     );
     setMessage("Rolle aktualisiert.");
-    setOpenMenuId(null);
   }
 
   async function handleRemovePerson(personId: number | string) {
@@ -295,15 +148,12 @@ export default function PeoplePage() {
             ? "Der letzte Administrator kann nicht entfernt werden."
             : "Die Person konnte nicht entfernt werden.",
         );
-        setOpenMenuId(null);
         return;
       }
       setPeople((current) => current.filter((entry) => entry.id !== personId));
       setMessage("Person entfernt.");
-      setOpenMenuId(null);
     } catch {
       setMessage("Die Person konnte nicht entfernt werden.");
-      setOpenMenuId(null);
     } finally {
       setBusyPersonId(null);
     }
@@ -363,362 +213,152 @@ export default function PeoplePage() {
     setLinkSaving(null);
   }
 
+  const link = roleLinks[linkRole];
+
   return (
-    <section className={mode === "phone" ? phoneStyles.pageShell : styles.page} aria-busy={loading}>
+    <Page
+      title="Personen"
+      eyebrow="Abi 2026"
+      aria-busy={loading}
+      actions={
+        <Button variant="primary" onClick={openInviteModal} disabled={loading}>
+          <Plus aria-hidden="true" /> Person einladen
+        </Button>
+      }
+    >
       <LoadingStatus loading={loading} label="Mitglieder werden geladen…" />
-      {loadError ? <InlineError message={loadError} /> : null}
-      {mode === "phone" ? (
-        <PhonePeopleView
-          loading={loading}
-          people={filteredPeople}
-          query={query}
-          onQueryChange={setQuery}
-          onAdd={openInviteModal}
-        />
-      ) : (
-        <>
-          <header className={styles.pageBanner} data-ui-slot="page-banner">
-            <div>
-              <span className={styles.bannerContext}>Arbeitsbereich · Abi 2026</span>
-              <h1>Mitglieder</h1>
-              <p>Personen und Rollen in eurem Arbeitsbereich.</p>
-            </div>
-            <button
-              type="button"
-              className={styles.primaryButton}
-              onClick={openInviteModal}
+      {loadError ? <Alert tone="danger">{loadError}</Alert> : null}
+      {message && !modalOpen ? <Alert>{message}</Alert> : null}
+
+      <div className="ui-split">
+        <div className="ui-stack">
+          <label className="ui-input-wrap">
+            <Search aria-hidden="true" />
+            <input
+              className="ui-input"
+              type="search"
+              aria-label="Mitglieder suchen"
+              placeholder="Name oder Rolle suchen …"
+              value={query}
               disabled={loading}
-              data-ui-slot="primary-action"
-            >
-              <Plus aria-hidden="true" />
-              Person hinzufügen
-            </button>
-          </header>
-
-          <div className={styles.contentGrid} data-ui-slot="content">
-            <article className={styles.peoplePanel} data-ui-slot="primary-panel">
-              <div className={styles.searchBar}>
-                <Search aria-hidden="true" />
-                <label className="sr-only" htmlFor="people-search">
-                  Mitglieder suchen
-                </label>
-                <input
-                  id="people-search"
-                  value={query}
-                  disabled={loading}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Nach Name oder Rolle suchen …"
-                />
-              </div>
-              <div className={styles.peopleList} data-ui-slot="list-body">
-                <LoadingCollection loading={loading} knownItemCount={people.length} emptyHeight="16rem" label="Mitglieder werden geladen…">
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          <Card flush clip>
+            <LoadingCollection loading={loading} knownItemCount={people.length} label="Mitglieder werden geladen…">
+              {filteredPeople.length ? (
+                <List>
                   {filteredPeople.map((person) => (
-                    <div className={styles.personRow} key={person.id}>
-                      <span className={styles.avatar}>{person.initials}</span>
-                      <div className={styles.personIdentity}>
-                        <strong>{person.name}</strong>
-                        <span>{person.role}</span>
-                      </div>
-                      <span className={styles.access}>{person.access}</span>
-                      <span
-                        className={
-                          person.status === "Aktiv"
-                            ? styles.activeStatus
-                            : styles.pendingStatus
-                        }
-                      >
-                        {person.status === "Aktiv" ? (
-                          <Check aria-hidden="true" />
-                        ) : null}
-                        {person.status}
-                      </span>
-                      <button
-                        type="button"
-                        className={styles.moreButton}
-                        aria-label={`${person.name} Optionen`}
-                        aria-haspopup="menu"
-                        aria-expanded={openMenuId === person.id}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setOpenMenuId((current) =>
-                            current === person.id ? null : person.id,
-                          );
-                        }}
-                      >
-                        <MoreHorizontal aria-hidden="true" />
-                      </button>
-                      {openMenuId === person.id ? (
-                        <div
-                          className={styles.personMenu}
-                          role="menu"
-                          aria-label={`${person.name} verwalten`}
-                          onPointerDown={(event) => event.stopPropagation()}
-                        >
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => cycleRole(person.id)}
-                          disabled={busyPersonId === person.id}
+                    <Row
+                      key={person.id}
+                      leading={<Tile>{person.initials}</Tile>}
+                      title={person.name}
+                      subtitle={`${person.role} · ${person.access}`}
+                      trailing={person.status === "Aktiv" ? undefined : <Status tone="warning">{person.status}</Status>}
+                      actions={
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            render={<button type="button" className="ui-btn" data-variant="ghost" data-size="sm" data-icon="true" aria-label={`${person.name} Optionen`} />}
                           >
-                            Rolle wechseln
-                          </button>
-                          <button
-                            type="button"
-                            role="menuitem"
-                            className={styles.destructiveMenuItem}
-                            onClick={() => void handleRemovePerson(person.id)}
-                            disabled={busyPersonId === person.id}
-                          >
-                            Person entfernen
-                          </button>
-                        </div>
-                      ) : null}
-                    </div>
+                            <MoreVertical aria-hidden="true" />
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem disabled={busyPersonId === person.id} onClick={() => { void cycleRole(person.id); }}>
+                              <ShieldCheck aria-hidden="true" />
+                              {person.role === "Administrator" ? "Zu Supervisor machen" : "Zum Administrator machen"}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem variant="destructive" disabled={busyPersonId === person.id} onClick={() => setRemoveTarget(person)}>
+                              <UserMinus aria-hidden="true" />
+                              Person entfernen
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      }
+                    />
                   ))}
-                </LoadingCollection>
-              </div>
-              {!loading && !filteredPeople.length ? (
-                <div className={styles.emptyState}>
-                  Keine Mitglieder gefunden.
-                </div>
-              ) : null}
-            </article>
+                </List>
+              ) : (
+                <EmptyState icon={<Search />} title="Keine Mitglieder gefunden" />
+              )}
+            </LoadingCollection>
+          </Card>
+        </div>
 
-            <aside className={styles.sideColumn} data-ui-slot="secondary-panel">
-              <div className={styles.summaryGrid} data-ui-slot="summary">
-                <article className={styles.summaryCard}>
-                  <span className={styles.summaryIcon}>
-                    <Users aria-hidden="true" />
-                  </span>
-                  <div>
-                    <span>Mitglieder</span>
-                    <strong><LoadingText loading={loading}>{people.length}</LoadingText></strong>
-                  </div>
-                </article>
-                <article className={`${styles.summaryCard} ${styles.greenCard}`}>
-                  <span className={styles.summaryIcon}>
-                    <Check aria-hidden="true" />
-                  </span>
-                  <div>
-                    <span>Aktiv</span>
-                    <strong><LoadingText loading={loading}>
-                      {people.filter((person) => person.status === "Aktiv").length}
-                    </LoadingText></strong>
-                  </div>
-                </article>
-                <article className={`${styles.summaryCard} ${styles.violetCard}`}>
-                  <span className={styles.summaryIcon}>
-                    <ShieldCheck aria-hidden="true" />
-                  </span>
-                  <div>
-                    <span>Administratoren</span>
-                    <strong><LoadingText loading={loading}>
-                      {
-                        people.filter((person) => person.role === "Administrator")
-                          .length
-                      }
-                    </LoadingText></strong>
-                  </div>
-                </article>
-              </div>
-              <article className={styles.rolePanel}>
-                <header className={styles.panelHeader}>
-                  <div>
-                    <h2>Rollen</h2>
-                    <p>Übersicht der Berechtigungen.</p>
-                  </div>
-                  <ShieldCheck aria-hidden="true" />
-                </header>
-                <div className={styles.roleList}>
-                  <div>
-                    <span className={`${styles.roleIcon} ${styles.admin}`}>
-                      <ShieldCheck aria-hidden="true" />
-                    </span>
-                    <span>
-                      <strong>Administrator</strong>
-                      <small>Vollzugriff auf alles</small>
-                    </span>
-                    <b>
-                      {
-                        people.filter(
-                          (person) => person.role === "Administrator",
-                        ).length
-                      }
-                    </b>
-                  </div>
-                  <div>
-                    <span className={`${styles.roleIcon} ${styles.treasurer}`}>
-                      <CircleUserRound aria-hidden="true" />
-                    </span>
-                    <span>
-                      <strong>Supervisor</strong>
-                      <small>Finanzen verwalten</small>
-                    </span>
-                    <b>
-                      {
-                        people.filter((person) => person.role === "Supervisor").length
-                      }
-                    </b>
-                  </div>
-                  <div>
-                    <span className={styles.roleIcon}>
-                      <Users aria-hidden="true" />
-                    </span>
-                    <span>
-                      <strong>Mitglied</strong>
-                      <small>Transparenz</small>
-                    </span>
-                    <b>
-                      {
-                        people.filter((person) => person.role === "Mitglied").length
-                      }
-                    </b>
-                  </div>
-                </div>
-              </article>
-              <article className={styles.inviteLinksPanel}>
-                <header className={styles.panelHeader}>
-                  <div>
-                    <h2>Einladungslinks</h2>
-                    <p>Teile einen Link, ohne E-Mail-Adressen zu sammeln.</p>
-                  </div>
-                  <Link2 aria-hidden="true" />
-                </header>
-                <div className={styles.inviteLinkList}>
-                  {(["supervisor", "admin"] as const).map((role) => {
-                    const link = roleLinks[role];
-                    return (
-                      <div className={styles.inviteLinkCard} key={role}>
-                        <span className={styles.inviteLinkIcon}><Link2 aria-hidden="true" /></span>
-                        <div>
-                          <strong>{role === "admin" ? "Admin-Link" : "Supervisor-Link"}</strong>
-                          <small>{role === "admin" ? "Vollzugriff auf Arbeitsbereich und Einstellungen." : "Finanzen verwalten und Berichte prüfen."}</small>
-                          {link ? <code>{link.url}</code> : null}
-                        </div>
-                        <div className={styles.inviteLinkActions}>
-                          {link ? (
-                            <>
-                              <button type="button" onClick={() => void copyRoleLink(role)} aria-label={`${role} Link kopieren`}><Copy aria-hidden="true" /> Kopieren</button>
-                              <button type="button" onClick={() => void shareRoleLink(role)} aria-label={`${role} Link teilen`}><Share2 aria-hidden="true" /> Teilen</button>
-                              <button type="button" onClick={() => void revokeRoleLink(role)} disabled={linkSaving !== null} aria-label={`${role} Link widerrufen`}><Trash2 aria-hidden="true" /> Widerrufen</button>
-                            </>
-                          ) : (
-                            <button type="button" onClick={() => void generateRoleLink(role)} disabled={linkSaving !== null} aria-busy={linkSaving === role}>
-                              {linkSaving === role ? "Erstelle …" : "Link erstellen"}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </article>
-              <article className={styles.activityPanel}>
-                <header className={styles.panelHeader}>
-                  <div>
-                    <h2>Arbeitsbereich</h2>
-                    <p>Abi 2026</p>
-                  </div>
-                  <CircleUserRound aria-hidden="true" />
-                </header>
-                <div className={styles.activityBody}>
-                  <div>
-                    <strong>Gemeinsam organisiert</strong>
-                    <span>
-                      Alle Mitglieder arbeiten im selben Finanzbereich.
-                    </span>
-                  </div>
-                  <div className={styles.activityStat}>
-                    <span>Letzte Aktivität</span>
-                    <strong>Keine Aktivität verfügbar</strong>
-                  </div>
-                  <p aria-live="polite">{message || "\u00a0"}</p>
-                </div>
-              </article>
-            </aside>
-          </div>
-        </>
-      )}
+        <Card title="Rollen">
+          <Facts
+            items={ROLES.map((entry) => ({
+              label: (
+                <span className="ui-role">
+                  <b>{entry.role}</b>
+                  <span>{entry.access}</span>
+                </span>
+              ),
+              value: loading ? "…" : people.filter((person) => person.role === entry.role).length,
+            }))}
+          />
+        </Card>
+      </div>
 
       {modalOpen ? (
-        <Dialog
-          label="Einladungslink erstellen"
-          onClose={closeModal}
-          overlayClassName={styles.overlay}
-          dialogClassName={`${styles.modal} ${mode === "phone" ? phoneStyles.phoneDialog : ""}`}
-        >
-          <div>
-            <header className={styles.modalHeader}>
-              <div>
-                <h2>Einladungslink erstellen</h2>
-                <p>Teile einen rollenspezifischen Link. Die Person meldet sich über Clerk an, ohne dass du ihre E-Mail-Adresse siehst.</p>
-              </div>
-              <DialogCloseButton
-                className={styles.closeButton}
-                aria-label="Dialog schließen"
-              >
-                ×
-              </DialogCloseButton>
-            </header>
-            <div className={styles.modalBody}>
-              <label className={styles.formField}>
-                <span>Rolle</span>
-                <select
-                  value={linkRole}
-                  onChange={(event) => setLinkRole(event.target.value as RoleInviteLink["role"])}
-                >
-                  <option value="supervisor">Supervisor</option>
-                  <option value="admin">Administrator</option>
-                </select>
-              </label>
-              {roleLinks[linkRole] ? (
-                <div className={styles.formMessage} role="status">
-                  <strong>Link bereit</strong>
-                  <code>{roleLinks[linkRole]?.url}</code>
-                  <small>Läuft ab am {new Date(roleLinks[linkRole]!.expiresAt).toLocaleDateString("de-DE")}.</small>
-                </div>
-              ) : <p className={styles.formMessage}>Links laufen automatisch ab und können nicht über die serverseitige Grenze hinaus verwendet werden.</p>}
-              {message ? <p className={styles.formMessage} role="status">{message}</p> : null}
-            </div>
-            <footer className={styles.modalFooter}>
-              <DialogCloseButton
-                className={styles.secondaryButton}
-              >
-                Abbrechen
-              </DialogCloseButton>
-              {roleLinks[linkRole] ? (
-                <>
-                  <button
-                    type="button"
-                    className={styles.secondaryButton}
-                    onClick={() => void revokeRoleLink(linkRole)}
-                    disabled={linkSaving !== null}
-                  >
-                    <Trash2 aria-hidden="true" /> Widerrufen
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.primaryButton}
-                    onClick={() => void shareRoleLink(linkRole)}
-                  >
-                    <Share2 aria-hidden="true" /> Link teilen
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  className={styles.primaryButton}
-                  onClick={() => void generateRoleLink(linkRole)}
-                  disabled={linkSaving !== null}
-                  aria-busy={linkSaving === linkRole}
-                >
+        <Dialog label="Einladungslink erstellen" onClose={closeModal}>
+          <ModalHeader title="Person einladen" description="Teile einen Link zur Rolle. Eine E-Mail-Adresse brauchst du dafür nicht." />
+          <ModalBody className="ui-form">
+            <Tabs
+              label="Rolle"
+              value={linkRole}
+              onChange={(value) => { setLinkRole(value); setMessage(""); }}
+              items={[
+                { value: "supervisor", label: "Supervisor" },
+                { value: "admin", label: "Administrator" },
+              ]}
+            />
+            <p className="ui-muted">
+              {linkRole === "admin" ? "Vollzugriff auf Arbeitsbereich und Einstellungen." : "Finanzen verwalten und Berichte prüfen."}
+            </p>
+            {link ? (
+              <Field label="Einladungslink" hint={`Läuft ab am ${new Date(link.expiresAt).toLocaleDateString("de-DE")}.`}>
+                <input className="ui-input" readOnly value={link.url} onFocus={(event) => event.target.select()} />
+              </Field>
+            ) : null}
+            {message ? <Alert>{message}</Alert> : null}
+          </ModalBody>
+          <ModalFooter>
+            {link ? (
+              <>
+                <Button variant="danger" data-push="start" onClick={() => { void revokeRoleLink(linkRole); }} disabled={linkSaving !== null}>
+                  <Trash2 aria-hidden="true" /> Widerrufen
+                </Button>
+                <Button onClick={() => { void copyRoleLink(linkRole); }}>
+                  <Copy aria-hidden="true" /> Kopieren
+                </Button>
+                <Button variant="primary" onClick={() => { void shareRoleLink(linkRole); }}>
+                  <Share2 aria-hidden="true" /> Teilen
+                </Button>
+              </>
+            ) : (
+              <>
+                <ModalCancel />
+                <Button variant="primary" onClick={() => { void generateRoleLink(linkRole); }} disabled={linkSaving !== null} aria-busy={linkSaving === linkRole}>
                   {linkSaving === linkRole ? "Wird erstellt …" : "Link erstellen"}
-                </button>
-              )}
-            </footer>
-          </div>
+                </Button>
+              </>
+            )}
+          </ModalFooter>
         </Dialog>
       ) : null}
-    </section>
+
+      {removeTarget ? (
+        <Dialog label="Person entfernen" size="sm" onClose={() => setRemoveTarget(null)}>
+          <ModalHeader title="Person entfernen?" description={`${removeTarget.name} verliert den Zugriff auf diesen Arbeitsbereich.`} />
+          <ModalFooter>
+            <ModalCancel />
+            <Button variant="danger" onClick={() => { const target = removeTarget; setRemoveTarget(null); void handleRemovePerson(target.id); }}>
+              Entfernen
+            </Button>
+          </ModalFooter>
+        </Dialog>
+      ) : null}
+    </Page>
   );
 }

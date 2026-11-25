@@ -1,21 +1,12 @@
 "use client";
 
-import {
-  ArrowDownRight,
-  ArrowUpRight,
-  CircleAlert,
-  CircleCheck,
-  Clock,
-  Landmark,
-  RefreshCw,
-  Unplug,
-} from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Landmark, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   disconnectBankConnection,
   reviewBankTransaction,
 } from "@/features/accounts/actions/bank-data";
-import styles from "./BankConnectionsDashboard.module.css";
+import { Alert, Button, Card, EmptyState, Field, List, Page, Row, Section, SkeletonRows, Status, Tile, type Tone } from "@/components/kit";
 
 type BankConnection = {
   id: string;
@@ -91,14 +82,12 @@ function formatDate(value: string | null) {
   return new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
 
-function statusLabel(status: string) {
-  if (status === "active") return { label: "Verbunden", Icon: CircleCheck, className: styles.statusSuccess };
-  if (status === "pending") return { label: "Einrichtung läuft", Icon: Clock, className: styles.statusPending };
-  if (status === "needs_reauthorization" || status === "expired") {
-    return { label: "Freigabe erneuern", Icon: CircleAlert, className: styles.statusWarning };
-  }
-  if (status === "failed") return { label: "Einrichtung fehlgeschlagen", Icon: CircleAlert, className: styles.statusWarning };
-  return { label: "Getrennt", Icon: Unplug, className: styles.statusNeutral };
+function statusLabel(status: string): { label: string; tone?: Tone } {
+  if (status === "active") return { label: "Verbunden", tone: "success" };
+  if (status === "pending") return { label: "Einrichtung läuft", tone: "warning" };
+  if (status === "needs_reauthorization" || status === "expired") return { label: "Freigabe erneuern", tone: "warning" };
+  if (status === "failed") return { label: "Einrichtung fehlgeschlagen", tone: "danger" };
+  return { label: "Getrennt" };
 }
 
 async function readJson(response: Response) {
@@ -276,172 +265,154 @@ export function BankConnectionsDashboard({ enabled }: { enabled: boolean }) {
     }
   }
 
+  const eyebrow = "Nur für Administratoren und Supervisoren";
+  const description = "Umsätze kommen als Vorschläge an. Nichts wird automatisch gebucht.";
+
   if (!enabled) {
     return (
-      <section className={styles.root}>
-        <header className={styles.pageHeader}>
-          <div className={styles.headingIcon}><Landmark aria-hidden="true" /></div>
-          <div className={styles.headingText}>
-            <h1>Bankverbindungen</h1>
-            <p>Kontostände und Umsätze sicher einsehen.</p>
-          </div>
-        </header>
-        <div className={styles.noticeCard} role="status">
-          <CircleAlert aria-hidden="true" />
-          <div><strong>Bankdaten sind derzeit nicht freigeschaltet.</strong><p>Die Funktion wird erst nach der Einrichtung aktiviert.</p></div>
-        </div>
-      </section>
+      <Page title="Bankverbindungen" eyebrow={eyebrow} width="narrow">
+        <Card>
+          <EmptyState
+            icon={<Landmark />}
+            title="Bankdaten sind nicht freigeschaltet"
+            description="Die Funktion ist erst nach der Einrichtung auf dem Server verfügbar."
+          />
+        </Card>
+      </Page>
     );
   }
 
   return (
-    <section className={styles.root} aria-busy={loading}>
-      <header className={styles.pageHeader}>
-        <div className={styles.headingIcon}><Landmark aria-hidden="true" /></div>
-        <div className={styles.headingText}>
-          <h1>Bankverbindungen</h1>
-          <p>Kontostände und Umsätze sicher einsehen.</p>
-        </div>
-        <button className={styles.primaryButton} type="button" onClick={openConnectionForm} disabled={loading || loadingBanks}>
-          <Landmark aria-hidden="true" />
-          <span>Bankkonto verbinden</span>
-        </button>
-      </header>
+    <Page
+      title="Bankverbindungen"
+      eyebrow={eyebrow}
+      description={description}
+      width="narrow"
+      aria-busy={loading}
+      actions={
+        <Button variant="primary" onClick={openConnectionForm} disabled={loading || loadingBanks}>
+          <Landmark aria-hidden="true" /> Bankkonto verbinden
+        </Button>
+      }
+    >
+      {error ? <Alert tone="danger">{error}</Alert> : null}
+      {notice ? <Alert tone="success">{notice}</Alert> : null}
 
-      <div className={styles.pageToolbar} data-ui-slot="toolbar">
-        <p className={styles.intro}>Nur Administratoren und Supervisoren sehen diese Daten. Umsätze werden nicht automatisch gebucht.</p>
-      </div>
-      {error && <div className={styles.errorNotice} role="alert"><CircleAlert aria-hidden="true" /><span>{error}</span></div>}
-      {notice && <div className={styles.successNotice} role="status"><CircleCheck aria-hidden="true" /><span>{notice}</span></div>}
-
-      <div className={styles.connectionLayout} data-ui-slot="content">
-        <div className={styles.connectionMain}>
-      {connectOpen && (
-        <section className={styles.connectPanel} aria-labelledby="connect-title" aria-busy={loadingBanks || connecting}>
-          <div className={styles.panelHeader}>
-            <div><h2 id="connect-title">Bank auswählen</h2><p>Die Freigabe erfolgt direkt bei deiner Bank.</p></div>
-            <button className={styles.secondaryButton} type="button" onClick={() => setConnectOpen(false)} disabled={connecting}>Schließen</button>
-          </div>
+      {connectOpen ? (
+        <Card title="Bank auswählen" description="Die Freigabe erfolgt direkt bei deiner Bank." aria-busy={loadingBanks || connecting}>
           {loadingBanks ? (
-            <p className={styles.loadingText} role="status">Bankenliste wird geladen.</p>
+            <p className="ui-inline-loading" role="status"><span className="ui-spinner" aria-hidden="true" /> Bankenliste wird geladen.</p>
           ) : banks.length === 0 ? (
-            <p className={styles.emptyText}>Für Deutschland sind derzeit keine Banken verfügbar.</p>
+            <p className="ui-muted">Für Deutschland sind derzeit keine Banken verfügbar.</p>
           ) : (
-            <div className={styles.connectForm}>
-              <label className={styles.selectLabel} htmlFor="bank-institution">Bank oder Sparkasse</label>
-              <select id="bank-institution" value={selectedBank} onChange={(event) => setSelectedBank(event.target.value)} disabled={connecting}>
-                <option value="">Bitte auswählen</option>
-                {banks.map((bank) => <option key={`${bank.country}-${bank.name}`} value={bank.name}>{bank.name}</option>)}
-              </select>
-              <p className={styles.helperText}>Du wirst zur sicheren Freigabe auf die Website deiner Bank weitergeleitet.</p>
-              <div className={styles.buttonRow}>
-                <button className={styles.primaryButton} type="button" onClick={startConsent} disabled={!selectedBank || connecting}>
-                  {connecting ? <RefreshCw aria-hidden="true" className={styles.spin} /> : <Landmark aria-hidden="true" />}
-                  <span>{connecting ? "Weiterleitung wird vorbereitet" : "Zur Bank weiter"}</span>
-                </button>
-                <button className={styles.secondaryButton} type="button" onClick={() => setConnectOpen(false)} disabled={connecting}>Abbrechen</button>
+            <div className="ui-form">
+              <Field label="Bank oder Sparkasse" hint="Du wirst zur sicheren Freigabe auf die Website deiner Bank weitergeleitet.">
+                <select className="ui-input ui-input-on-card" value={selectedBank} onChange={(event) => setSelectedBank(event.target.value)} disabled={connecting}>
+                  <option value="">Bitte auswählen</option>
+                  {banks.map((bank) => <option key={`${bank.country}-${bank.name}`} value={bank.name}>{bank.name}</option>)}
+                </select>
+              </Field>
+              <div className="ui-page-actions">
+                <Button variant="primary" onClick={startConsent} disabled={!selectedBank || connecting}>
+                  {connecting ? "Weiterleitung wird vorbereitet" : "Zur Bank weiter"}
+                </Button>
+                <Button variant="ghost" onClick={() => setConnectOpen(false)} disabled={connecting}>Abbrechen</Button>
               </div>
             </div>
           )}
-        </section>
-      )}
+        </Card>
+      ) : null}
 
       {loading ? (
-        <div className={styles.emptyCard} role="status"><RefreshCw aria-hidden="true" className={styles.spin} /><span>Bankverbindungen werden geladen.</span></div>
+        <Card flush><SkeletonRows rows={3} label="Bankverbindungen werden geladen." /></Card>
       ) : snapshot.connections.length === 0 ? (
-        <div className={styles.emptyCard}>
-          <div className={styles.emptyIcon}><Landmark aria-hidden="true" /></div>
-          <h2>Noch keine Bankverbindung</h2>
-          <p>Verbinde ein Konto, um Kontostände und Umsätze als Vorschläge abzurufen.</p>
-          <button className={styles.secondaryButton} type="button" onClick={openConnectionForm} disabled={loadingBanks}>Bankkonto verbinden</button>
-        </div>
+        !connectOpen ? (
+          <Card>
+            <EmptyState
+              icon={<Landmark />}
+              title="Noch keine Bankverbindung"
+              description="Verbinde ein Konto, um Kontostände und Umsätze als Vorschläge abzurufen."
+              action={<Button onClick={openConnectionForm} disabled={loadingBanks}>Bankkonto verbinden</Button>}
+            />
+          </Card>
+        ) : null
       ) : (
-        <div className={styles.connectionList}>
-          {snapshot.connections.map((connection) => {
-            const status = statusLabel(connection.status);
-            const StatusIcon = status.Icon;
-            const accounts = accountsByConnection.get(connection.id) ?? [];
-            const busy = busyConnection === connection.id;
-            return (
-              <article className={styles.connectionCard} key={connection.id}>
-                <header className={styles.connectionHeader}>
-                  <div className={styles.bankIdentity}>
-                    <div className={styles.bankIcon}><Landmark aria-hidden="true" /></div>
-                    <div><h2>{connection.institution_name || "Bankverbindung"}</h2><span className={`${styles.status} ${status.className}`}><StatusIcon aria-hidden="true" />{status.label}</span></div>
-                  </div>
-                  <div className={styles.connectionActions}>
-                    {connection.status === "active" && <button className={styles.secondaryButton} type="button" onClick={() => syncConnection(connection.id)} disabled={busy}>
-                      <RefreshCw aria-hidden="true" className={busy ? styles.spin : undefined} /><span>{busy ? "Aktualisiere" : "Jetzt synchronisieren"}</span>
-                    </button>}
-                    {connection.status !== "disconnected" && connection.status !== "revoked" && <button className={styles.dangerButton} type="button" onClick={() => disconnect(connection.id)} disabled={busy}>
-                      <Unplug aria-hidden="true" /><span>Trennen</span>
-                    </button>}
-                  </div>
-                </header>
-
-                {accounts.length === 0 ? (
-                  <p className={styles.emptyText}>Für diese Verbindung wurden noch keine Konten abgerufen.</p>
-                ) : (
-                  <div className={styles.accountList}>
-                    {accounts.map((account) => {
-                      const lastUpdated = account.last_synced_at || connection.last_succeeded_at;
-                      return (
-                        <section className={styles.accountCard} key={account.id}>
-                          <div className={styles.accountMain}>
-                            <div><h3>{account.display_name}</h3><p>{account.iban_masked || "IBAN verborgen"}</p></div>
-                            <strong className={styles.balance}>{formatMoney(account.balance_minor, account.currency)}</strong>
-                          </div>
-                          <p className={styles.accountMeta}>Zuletzt aktualisiert: {formatDate(lastUpdated)}</p>
-                        </section>
-                      );
-                    })}
-                  </div>
-                )}
-              </article>
-            );
-          })}
-        </div>
+        snapshot.connections.map((connection) => {
+          const status = statusLabel(connection.status);
+          const accounts = accountsByConnection.get(connection.id) ?? [];
+          const busy = busyConnection === connection.id;
+          return (
+            <Card
+              key={connection.id}
+              title={connection.institution_name || "Bankverbindung"}
+              description={<Status tone={status.tone}>{status.label}</Status>}
+              flush
+              clip
+              actions={
+                <>
+                  {connection.status === "active" ? (
+                    <Button size="sm" onClick={() => syncConnection(connection.id)} disabled={busy}>
+                      <RefreshCw aria-hidden="true" /> {busy ? "Aktualisiere" : "Synchronisieren"}
+                    </Button>
+                  ) : null}
+                  {connection.status !== "disconnected" && connection.status !== "revoked" ? (
+                    <Button size="sm" variant="danger" onClick={() => disconnect(connection.id)} disabled={busy}>Trennen</Button>
+                  ) : null}
+                </>
+              }
+            >
+              {accounts.length === 0 ? (
+                <EmptyState size="sm" title="Noch keine Konten abgerufen" />
+              ) : (
+                <List>
+                  {accounts.map((account) => (
+                    <Row
+                      key={account.id}
+                      leading={<Tile><Landmark /></Tile>}
+                      title={account.display_name}
+                      subtitle={`${account.iban_masked || "IBAN verborgen"} · Stand: ${formatDate(account.last_synced_at || connection.last_succeeded_at)}`}
+                      trailing={<span className="ui-amount">{formatMoney(account.balance_minor, account.currency)}</span>}
+                    />
+                  ))}
+                </List>
+              )}
+            </Card>
+          );
+        })
       )}
-        </div>
 
-        <aside className={styles.connectionRail} data-ui-slot="summary">
-      <section className={styles.suggestions} aria-labelledby="suggestions-title">
-        <div className={styles.sectionHeader}>
-          <div><h2 id="suggestions-title">Buchungsvorschläge</h2><p>Prüfe jeden Umsatz, bevor du ihn manuell übernimmst.</p></div>
-          <span className={styles.countBadge}>{snapshot.suggestions.length} offen</span>
-        </div>
-        <p className={styles.suggestionNotice}>Eine Freigabe erstellt keine Buchung im Kassenbuch. Sie dokumentiert nur die Prüfung.</p>
-        {snapshot.suggestions.length === 0 ? (
-          <div className={styles.suggestionEmpty}>Zurzeit gibt es keine offenen Buchungsvorschläge.</div>
-        ) : (
-          <ul className={styles.suggestionList}>
-            {snapshot.suggestions.map((suggestion) => {
-              const account = accountById.get(suggestion.bank_account_id);
-              const outgoing = Number(suggestion.amount_minor) < 0;
-              const busy = busyTransaction === suggestion.id;
-              return (
-                <li className={styles.suggestionCard} key={suggestion.id}>
-                  <div className={styles.suggestionIcon} aria-hidden="true">{outgoing ? <ArrowUpRight /> : <ArrowDownRight />}</div>
-                  <div className={styles.suggestionDetails}>
-                    <strong>{suggestion.counterparty || suggestion.description || "Bankumsatz"}</strong>
-                    <span>{suggestion.description}</span>
-                    <small>{formatDate(suggestion.booked_at)}{account ? ` · ${account.display_name}` : ""}</small>
-                  </div>
-                  <strong className={styles.suggestionAmount}>{formatMoney(suggestion.amount_minor, suggestion.currency)}</strong>
-                  <div className={styles.suggestionActions}>
-                    <button className={styles.secondaryButton} type="button" onClick={() => reviewSuggestion(suggestion.id, "approve")} disabled={busy}>
-                      <CircleCheck aria-hidden="true" /><span>Freigeben</span>
-                    </button>
-                    <button className={styles.textButton} type="button" onClick={() => reviewSuggestion(suggestion.id, "dismiss")} disabled={busy}>Verwerfen</button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-        </aside>
-      </div>
-    </section>
+      <Section title="Buchungsvorschläge" count={snapshot.suggestions.length ? `${snapshot.suggestions.length} offen` : undefined}>
+        <Card flush clip>
+          {snapshot.suggestions.length === 0 ? (
+            <EmptyState size="sm" title="Keine offenen Vorschläge" />
+          ) : (
+            <List>
+              {snapshot.suggestions.map((suggestion) => {
+                const account = accountById.get(suggestion.bank_account_id);
+                const outgoing = Number(suggestion.amount_minor) < 0;
+                const busy = busyTransaction === suggestion.id;
+                return (
+                  <Row
+                    key={suggestion.id}
+                    className="ui-row-wrap"
+                    leading={<Tile>{outgoing ? <ArrowUpRight /> : <ArrowDownLeft />}</Tile>}
+                    title={suggestion.counterparty || suggestion.description || "Bankumsatz"}
+                    subtitle={`${formatDate(suggestion.booked_at)}${account ? ` · ${account.display_name}` : ""} · ${suggestion.description}`}
+                    trailing={<span className="ui-amount">{formatMoney(suggestion.amount_minor, suggestion.currency)}</span>}
+                    actions={
+                      <>
+                        <Button size="sm" onClick={() => reviewSuggestion(suggestion.id, "approve")} disabled={busy}>Freigeben</Button>
+                        <Button size="sm" variant="ghost" onClick={() => reviewSuggestion(suggestion.id, "dismiss")} disabled={busy}>Verwerfen</Button>
+                      </>
+                    }
+                  />
+                );
+              })}
+            </List>
+          )}
+        </Card>
+        <p className="ui-label-muted">Eine Freigabe erstellt keine Buchung im Kassenbuch. Sie dokumentiert nur die Prüfung.</p>
+      </Section>
+    </Page>
   );
 }

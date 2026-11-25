@@ -1,41 +1,34 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
+import { ArrowDownLeft, ArrowUpRight, Filter, Plus, ReceiptText, Search } from "lucide-react";
 import {
-  ArrowDown,
-  ArrowUp,
-  CalendarDays,
-  ChevronsUpDown,
-  HandCoins,
-  Equal,
-  FileText,
-  Filter,
-  Paperclip,
-  Plus,
-  Search,
-  TrendingDown,
-  TrendingUp,
-  UserRound,
-  X,
-} from "lucide-react";
-import styles from "./transactions.module.css";
-import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
-import {
-  FieldDropdown,
-  type FieldDropdownOption,
-} from "@/components/ui/field-dropdown";
+  Alert,
+  Button,
+  Card,
+  EmptyState,
+  Facts,
+  Field,
+  List,
+  Metric,
+  Metrics,
+  ModalBody,
+  ModalCancel,
+  ModalFooter,
+  ModalHeader,
+  Page,
+  Row,
+  Section,
+  SkeletonRows,
+  Status,
+  Tabs,
+  Tile,
+  type Tone,
+} from "@/components/kit";
+import { Dialog } from "@/components/ui/dialog";
 import { Pagination } from "@/components/ui/pagination";
-import {
-  LoadingCollection,
-  LoadingStatus,
-  LoadingText,
-} from "@/components/ui/loading-state";
-import { EmptyState } from "@/components/ui/empty-state";
-import { useResponsivePageSize } from "@/hooks/use-responsive-page-size";
-import { useFittedRowCount } from "@/hooks/use-fitted-row-count";
-import { usePresentationMode } from "@/hooks/use-presentation-mode";
-import phoneStyles from "./transactions-phone.module.css";
+import { LoadingStatus, LoadingText } from "@/components/ui/loading-state";
 import { getDashboardSnapshot } from "@/features/finance/actions/queries";
 import { createManualTransactionFromUi } from "@/features/finance/actions/manual-ui";
 import { archiveTransaction as archiveTransactionAction, correctTransactionFromUi } from "@/features/finance/actions/corrections";
@@ -43,9 +36,13 @@ import { cachedFinanceQuery, getFinanceCacheState, invalidateFinanceQuery, subsc
 import { RowActionMenu } from "@/components/ui/row-actions";
 import { createReceiptDownloadUrl, reviewReceipt } from "@/features/receipts/actions/receipts";
 import { ReceiptReviewDialog, type ReceiptReviewDecision, type ReceiptReviewDialogReceipt } from "@/components/receipts/ReceiptReviewDialog";
+import { formatEuro } from "@/lib/ledger/format";
+import { groupByDay } from "@/lib/ledger/group";
+
+const PAGE_SIZE = 25;
+const CATEGORIES = ["Material", "Sonstiges", "Veranstaltung"] as const;
 
 type Category = "Material" | "Sonstiges" | "Veranstaltung";
-type FilterType = "Einnahmen" | "Ausgaben";
 type ReceiptFilter = "Alle" | "Vorhanden" | "Fehlt";
 type ReviewFilter = "Alle" | "Geprüft" | "Zu prüfen" | "Ungültig";
 type AccountFilter = string;
@@ -63,8 +60,6 @@ type Transaction = {
   createdAt: string;
   account: AccountFilter;
   walletId: string | null;
-  tone: "violet" | "green" | "orange";
-  icon: typeof FileText;
   type: "income" | "expense" | "transfer";
   createdBy: string | null;
   canEdit: boolean;
@@ -92,9 +87,6 @@ type ServerTransaction = {
   canDelete: boolean;
 };
 
-/* The least height a table row needs, so a fixed-height table never cuts its last row. */
-const TABLE_ROW_MIN_REM = 4;
-
 function mapTransaction(item: ServerTransaction): Transaction {
   return {
     id: item.id,
@@ -110,8 +102,6 @@ function mapTransaction(item: ServerTransaction): Transaction {
     createdAt: item.createdAt,
     account: item.account,
     walletId: item.walletId,
-    tone: item.type === "income" ? "green" : item.type === "expense" ? "violet" : "orange",
-    icon: item.type === "income" ? HandCoins : item.type === "expense" ? FileText : Equal,
     type: item.type,
     createdBy: item.createdBy,
     canEdit: item.canEdit,
@@ -130,8 +120,10 @@ const fromIso = (value: string) => {
 };
 const displayDate = (date: Date) =>
   `${String(date.getDate()).padStart(2, "0")}.${String(date.getMonth() + 1).padStart(2, "0")}.${date.getFullYear()}`;
-const displayAmount = (amount: number) =>
-  `${amount >= 0 ? "+" : "-"}${Math.abs(amount).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+const toCents = (amount: number) => Math.round(amount * 100);
+const euro = (amount: number) => formatEuro(toCents(amount));
+const signedEuro = (amount: number) => formatEuro(toCents(amount), { sign: "always" });
+const reviewTone = (status: string): Tone => (status === "Geprüft" ? "success" : status === "Ungültig" ? "danger" : "warning");
 
 type TrendDirection = "positive" | "negative" | "neutral";
 type Trend = { label: string; direction: TrendDirection };
@@ -185,276 +177,7 @@ function calculateTrends(items: Transaction[]): { income: Trend; expense: Trend;
   };
 }
 
-function TrendIndicator({ trend, loading }: { trend: Trend; loading: boolean }) {
-  const Icon = trend.direction === "negative"
-    ? TrendingDown
-    : trend.direction === "neutral"
-      ? Equal
-      : TrendingUp;
-  return (
-    <span className={`${styles.trend} ${styles[trend.direction]}`}>
-      <Icon aria-hidden="true" />
-      <LoadingText loading={loading}>{trend.label}</LoadingText>
-    </span>
-  );
-}
-
-function Overlay({
-  children,
-  onClose,
-  label,
-  className,
-}: {
-  children: React.ReactNode;
-  onClose: () => void;
-  label: string;
-  className?: string;
-}) {
-  return (
-    <Dialog
-      label={label}
-      onClose={onClose}
-      overlayClassName={styles.overlay}
-      dialogClassName={`${styles.modal} ${className ?? ""}`}
-    >
-      {children}
-    </Dialog>
-  );
-}
-
-function StyledDropdown({
-  ariaLabel,
-  label,
-  value,
-  options,
-  onChange,
-  className = "",
-  placement = "bottom",
-}: {
-  ariaLabel: string;
-  label?: string;
-  value: string;
-  options: readonly { value: string; label: string }[];
-  onChange: (value: string) => void;
-  className?: string;
-  placement?: "bottom" | "top";
-}) {
-  return (
-    <FieldDropdown
-      ariaLabel={ariaLabel}
-      label={label}
-      value={value}
-      options={options as readonly FieldDropdownOption[]}
-      onChange={onChange}
-      className={className}
-      placement={placement}
-    />
-  );
-}
-
-function CashRegisterCombobox({
-  value,
-  options,
-  onChange,
-}: {
-  value: string;
-  options: Array<{ id: string; name: string }>;
-  onChange: (value: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const selected = options.find((option) => option.id === value);
-  const filtered = options.filter((option) => option.name.toLowerCase().includes(query.trim().toLowerCase()));
-  return (
-    <div className={styles.formField}>
-      <span>Kasse</span>
-      <div className={styles.cashRegisterCombobox}>
-        <button type="button" className={styles.cashRegisterTrigger} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
-          <span>{selected?.name ?? "Kasse auswählen"}</span>
-          <ChevronsUpDown aria-hidden="true" />
-        </button>
-        {open ? (
-          <div className={styles.cashRegisterMenu}>
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Kasse suchen …" aria-label="Kassen suchen" />
-            <div role="listbox" aria-label="Kassen">
-              {filtered.length ? filtered.map((option) => (
-                <button type="button" role="option" aria-selected={option.id === value} key={option.id} onClick={() => { onChange(option.id); setOpen(false); setQuery(""); }}>
-                  {option.name}
-                </button>
-              )) : <span className={styles.cashRegisterEmpty}>Keine Kasse gefunden.</span>}
-            </div>
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-function PhoneTransactionsView({
-  loading,
-  transactions,
-  query,
-  onQueryChange,
-  activeFilterCount,
-  totalIncome,
-  totalExpense,
-  netBalance,
-  page,
-  pageCount,
-  rangeStart,
-  rangeEnd,
-  totalResults,
-  onPageChange,
-  onOpenFilters,
-  onSelect,
-  onEdit,
-  onDelete,
-  onReceipt,
-}: {
-  loading: boolean;
-  transactions: Transaction[];
-  query: string;
-  onQueryChange: (value: string) => void;
-  activeFilterCount: number;
-  totalIncome: number;
-  totalExpense: number;
-  netBalance: number;
-  page: number;
-  pageCount: number;
-  rangeStart: number;
-  rangeEnd: number;
-  totalResults: number;
-  onPageChange: (page: number) => void;
-  onOpenFilters: () => void;
-  onSelect: (transaction: Transaction) => void;
-  onEdit: (transaction: Transaction) => void;
-  onDelete: (transaction: Transaction) => void;
-  onReceipt: (transaction: Transaction) => void;
-}) {
-  return (
-    <div className={phoneStyles.root} aria-busy={loading}>
-      <div className={phoneStyles.toolbar} data-ui-slot="toolbar">
-        <label className={phoneStyles.search}>
-          <Search aria-hidden="true" />
-          <span className="sr-only">Transaktionen durchsuchen</span>
-          <input
-            value={query}
-            disabled={loading}
-            onChange={(event) => onQueryChange(event.target.value)}
-            placeholder="Transaktionen durchsuchen …"
-          />
-        </label>
-        <button
-          type="button"
-          className={phoneStyles.filterButton}
-          onClick={onOpenFilters}
-          disabled={loading}
-          aria-label="Transaktionen filtern"
-        >
-          <Filter aria-hidden="true" />
-          {activeFilterCount ? (
-            <span className={phoneStyles.filterCount}>{activeFilterCount}</span>
-          ) : null}
-        </button>
-      </div>
-
-      <section className={phoneStyles.mainPanel} data-ui-slot="content">
-        <header className={phoneStyles.listHeader} data-ui-slot="list-header">
-          <span><LoadingText loading={loading}>{totalResults} Einträge</LoadingText></span>
-        </header>
-
-        <div data-ui-slot="list-body">
-        {loading ? (
-          <LoadingCollection loading knownItemCount={transactions.length} emptyHeight="12rem" label="Transaktionen werden geladen…">
-            <div className={phoneStyles.rows} />
-          </LoadingCollection>
-        ) : transactions.length ? (
-          <div className={phoneStyles.rows}>
-            {transactions.map((transaction) => (
-              <article
-                className={phoneStyles.row}
-                key={transaction.id}
-              >
-                <button
-                  type="button"
-                  className={phoneStyles.rowOpen}
-                  onClick={() => onSelect(transaction)}
-                >
-                      <span className={phoneStyles.rowMain}>
-                        <strong>{transaction.title}</strong>
-                        {transaction.createdByName ? <small className={phoneStyles.createdBy}><UserRound aria-hidden="true" /> Erstellt von {transaction.createdByName}</small> : null}
-                    <span className={phoneStyles.rowMeta}>
-                      <span>{transaction.category}</span>
-                      <span className={transaction.receipt ? `${phoneStyles.receiptStatus} ${transaction.reviewStatus === "Geprüft" ? phoneStyles.receiptStatusApproved : transaction.reviewStatus === "Ungültig" ? phoneStyles.receiptStatusRejected : ""}` : undefined}>
-                        {transaction.receipt ? transaction.reviewStatus : "Ohne Beleg"}
-                      </span>
-                    </span>
-                  </span>
-                  <span className={phoneStyles.rowSide}>
-                    <b
-                      className={
-                        transaction.amount >= 0
-                          ? phoneStyles.positive
-                          : phoneStyles.negative
-                      }
-                    >
-                      {displayAmount(transaction.amount)}
-                    </b>
-                    <small>{transaction.date}</small>
-                  </span>
-                </button>
-                <div className={phoneStyles.rowAction}>
-                  <RowActionMenu
-                    label={transaction.title}
-                    canEdit={transaction.canEdit}
-                    canDelete={transaction.canDelete}
-                    onEdit={() => onEdit(transaction)}
-                    onDelete={() => onDelete(transaction)}
-                    onReceipt={transaction.receiptId ? () => onReceipt(transaction) : undefined}
-                    receiptLabel={transaction.receiptId ? transaction.reviewStatus === "Zu prüfen" ? "Beleg prüfen" : "Beleg ansehen" : undefined}
-                  />
-                </div>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <div className={phoneStyles.empty}>Keine Transaktionen gefunden.</div>
-        )}
-        </div>
-
-        <footer className={phoneStyles.footer} data-ui-slot="footer">
-          <span>
-            <LoadingText loading={loading}>{rangeStart}-{rangeEnd} von {totalResults}</LoadingText>
-          </span>
-          <Pagination
-            page={page}
-            pageCount={pageCount}
-            onPageChange={loading ? () => undefined : onPageChange}
-          />
-        </footer>
-      </section>
-
-      <aside className={phoneStyles.sideRail} aria-label="Transaktionsübersicht" data-ui-slot="summary">
-        <article className={phoneStyles.summaryCard}>
-          <span>Einnahmen</span>
-          <strong className={phoneStyles.positive}><LoadingText loading={loading}>{displayAmount(totalIncome).replace("+", "")}</LoadingText></strong>
-        </article>
-        <article className={phoneStyles.summaryCard}>
-          <span>Ausgaben</span>
-          <strong className={phoneStyles.negative}><LoadingText loading={loading}>-{displayAmount(totalExpense).replace("+", "").replace("-", "")}</LoadingText></strong>
-        </article>
-        <article className={phoneStyles.summaryCard}>
-          <span>Netto</span>
-          <strong><LoadingText loading={loading}>{displayAmount(netBalance)}</LoadingText></strong>
-          {!totalIncome && !totalExpense ? <small>Keine Bewegungen</small> : null}
-        </article>
-      </aside>
-    </div>
-  );
-}
-
 export default function TransactionsPage() {
-  const mode = usePresentationMode();
   const { userId, orgId } = useAuth();
   const cacheScope = `${orgId ?? "no-org"}:${userId ?? "anonymous"}`;
   type DashboardResult = Awaited<ReturnType<typeof getDashboardSnapshot>>;
@@ -505,20 +228,12 @@ export default function TransactionsPage() {
   const [type, setType] = useState<"Alle" | "Einnahmen" | "Ausgaben">("Alle");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
-  const [draftCategory, setDraftCategory] = useState<"Alle" | Category>("Alle");
-  const [draftType, setDraftType] = useState<"Alle" | "Einnahmen" | "Ausgaben">(
-    "Alle",
-  );
   const [draftStart, setDraftStart] = useState("");
   const [draftEnd, setDraftEnd] = useState("");
-  const [selectedCategories, setSelectedCategories] = useState<Category[]>([]);
-  const [selectedTypes, setSelectedTypes] = useState<FilterType[]>([]);
   const [minAmount, setMinAmount] = useState("");
   const [maxAmount, setMaxAmount] = useState("");
   const [receiptFilter, setReceiptFilter] = useState<ReceiptFilter>("Alle");
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("Alle");
-  const [draftCategories, setDraftCategories] = useState<Category[]>([]);
-  const [draftTypes, setDraftTypes] = useState<FilterType[]>([]);
   const [draftMinAmount, setDraftMinAmount] = useState("");
   const [draftMaxAmount, setDraftMaxAmount] = useState("");
   const [draftReceiptFilter, setDraftReceiptFilter] =
@@ -526,7 +241,6 @@ export default function TransactionsPage() {
   const [draftReviewFilter, setDraftReviewFilter] =
     useState<ReviewFilter>("Alle");
   const [filterOpen, setFilterOpen] = useState(false);
-  const [dateOpen, setDateOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [selected, setSelected] = useState<Transaction | null>(null);
   const [editing, setEditing] = useState<Transaction | null>(null);
@@ -534,13 +248,6 @@ export default function TransactionsPage() {
   const [archiveReason, setArchiveReason] = useState("");
   const [actionError, setActionError] = useState("");
   const [page, setPage] = useState(1);
-  const responsivePageSize = useResponsivePageSize({
-    defaultSize: 10,
-    landscapeSize: 6,
-    wideSize: 10,
-  });
-  const rowsRef = useRef<HTMLDivElement>(null);
-  const { rows: pageSize, fitted: rowsFitted } = useFittedRowCount(rowsRef, responsivePageSize, mode, TABLE_ROW_MIN_REM);
   const [newTitle, setNewTitle] = useState("");
   const [newAmount, setNewAmount] = useState("");
   const [newCategory, setNewCategory] = useState<Category>("Sonstiges");
@@ -566,12 +273,6 @@ export default function TransactionsPage() {
             (category === "Alle" || item.category === category) &&
             (type === "Alle" ||
               (type === "Einnahmen" ? item.amount >= 0 : item.amount < 0)) &&
-            (!selectedCategories.length ||
-              selectedCategories.includes(item.category)) &&
-            (!selectedTypes.length ||
-              selectedTypes.includes(
-                item.amount >= 0 ? "Einnahmen" : "Ausgaben",
-              )) &&
             (!start || date >= fromIso(start)) &&
             (!end || date <= fromIso(end)) &&
             (!minAmount ||
@@ -597,21 +298,19 @@ export default function TransactionsPage() {
       query,
       receiptFilter,
       reviewFilter,
-      selectedCategories,
-      selectedTypes,
       start,
       type,
     ],
   );
 
-  const pages = Math.max(1, Math.ceil(results.length / pageSize));
+  const pages = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
   const currentPage = Math.min(page, pages);
   const visible = results.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize,
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
   );
-  const rangeStart = results.length ? (currentPage - 1) * pageSize + 1 : 0;
-  const rangeEnd = Math.min(currentPage * pageSize, results.length);
+  const rangeStart = results.length ? (currentPage - 1) * PAGE_SIZE + 1 : 0;
+  const rangeEnd = Math.min(currentPage * PAGE_SIZE, results.length);
   const totalIncome = items
     .filter((item) => item.amount >= 0)
     .reduce((sum, item) => sum + item.amount, 0);
@@ -624,13 +323,12 @@ export default function TransactionsPage() {
     query.trim() ? 1 : 0,
     category !== "Alle" ? 1 : 0,
     type !== "Alle" ? 1 : 0,
-    selectedCategories.length ? 1 : 0,
-    selectedTypes.length ? 1 : 0,
     start || end ? 1 : 0,
     minAmount || maxAmount ? 1 : 0,
     receiptFilter !== "Alle" ? 1 : 0,
     reviewFilter !== "Alle" ? 1 : 0,
   ].reduce((sum, value) => sum + value, 0);
+  const dialogFilterCount = [start || end, minAmount || maxAmount, receiptFilter !== "Alle", reviewFilter !== "Alle"].filter(Boolean).length;
 
   function resetFilters() {
     setQuery("");
@@ -638,18 +336,12 @@ export default function TransactionsPage() {
     setType("Alle");
     setStart("");
     setEnd("");
-    setDraftCategory("Alle");
-    setDraftType("Alle");
     setDraftStart("");
     setDraftEnd("");
-    setSelectedCategories([]);
-    setSelectedTypes([]);
     setMinAmount("");
     setMaxAmount("");
     setReceiptFilter("Alle");
     setReviewFilter("Alle");
-    setDraftCategories([]);
-    setDraftTypes([]);
     setDraftMinAmount("");
     setDraftMaxAmount("");
     setDraftReceiptFilter("Alle");
@@ -657,12 +349,8 @@ export default function TransactionsPage() {
     setPage(1);
   }
   function openFilters() {
-    setDraftCategory(category);
-    setDraftType(type);
     setDraftStart(start);
     setDraftEnd(end);
-    setDraftCategories(selectedCategories);
-    setDraftTypes(selectedTypes);
     setDraftMinAmount(minAmount);
     setDraftMaxAmount(maxAmount);
     setDraftReceiptFilter(receiptFilter);
@@ -670,33 +358,14 @@ export default function TransactionsPage() {
     setFilterOpen(true);
   }
   function applyFilters() {
-    setCategory(draftCategory);
-    setType(draftType);
     setStart(draftStart);
     setEnd(draftEnd);
-    setSelectedCategories(draftCategories);
-    setSelectedTypes(draftTypes);
     setMinAmount(draftMinAmount);
     setMaxAmount(draftMaxAmount);
     setReceiptFilter(draftReceiptFilter);
     setReviewFilter(draftReviewFilter);
     setPage(1);
     setFilterOpen(false);
-    setDateOpen(false);
-  }
-  function toggleDraftCategory(value: Category) {
-    setDraftCategories((current) =>
-      current.includes(value)
-        ? current.filter((item) => item !== value)
-        : [...current, value],
-    );
-  }
-  function toggleDraftType(value: FilterType) {
-    setDraftTypes((current) =>
-      current.includes(value)
-        ? current.filter((item) => item !== value)
-        : [...current, value],
-    );
   }
 
   const loading = transactionsLoading || walletLoading;
@@ -769,8 +438,6 @@ export default function TransactionsPage() {
         createdAt: new Date().toISOString(),
         account: selectedCashRegister?.name ?? "Nicht zugeordnet",
         walletId: selectedCashRegisterId,
-        tone: newType === "Einnahme" ? "green" : "violet",
-        icon: newType === "Einnahme" ? HandCoins : FileText,
         type: newType === "Einnahme" ? "income" : "expense",
         createdBy: null,
         canEdit: true,
@@ -885,639 +552,259 @@ export default function TransactionsPage() {
     }
   }
 
-  const dateLabel =
-    start || end
-      ? `${start ? displayDate(fromIso(start)) : "Offen"} – ${end ? displayDate(fromIso(end)) : "Heute"}`
-      : "Zeitraum auswählen";
+  const dayGroups = groupByDay(visible, (item) => parseDate(item.date));
+  const canCreate = !loading && Boolean(selectedCashRegisterId) && !loadError;
+  const openCreate = () => { setEditing(null); setFormError(""); setNewTitle(""); setNewAmount(""); setAddOpen(true); };
+  const trendDetail = (trend: Trend) => (trend.label === "—" ? undefined : `${trend.label} zum Vormonat`);
 
   return (
-    <section
-      className={
-        mode === "phone"
-          ? phoneStyles.pageShell
-          : mode === "tablet"
-            ? `${styles.page} ${styles.tabletPage}`
-            : styles.page
-      }
+    <Page
+      title="Transaktionen"
+      eyebrow="Abi 2026"
       aria-busy={loading}
+      actions={
+        <Button variant="primary" onClick={openCreate} disabled={!canCreate}>
+          <Plus aria-hidden="true" /> Transaktion erfassen
+        </Button>
+      }
     >
       <LoadingStatus loading={loading} label="Transaktionen werden geladen…" />
       {refreshing && !loading ? <span className="sr-only" role="status">Transaktionen werden aktualisiert…</span> : null}
-      {loadError ? <p className={styles.alert} role="alert">{loadError}</p> : null}
-      <header className={styles.pageBanner} data-ui-slot="page-header">
-        <div className={styles.bannerCopy}>
-          <h1>Transaktionen</h1>
-          <p>Alle Transaktionen</p>
-          {mode !== "phone" ? (
-            <span className={styles.bannerContext}><LoadingText loading={loading}>{activeFilterCount} aktive Filter</LoadingText></span>
-          ) : null}
-        </div>
-        <button
-          type="button"
-          className={styles.primaryButton}
-          onClick={() => { setEditing(null); setFormError(""); setAddOpen(true); }}
-          disabled={loading || !selectedCashRegisterId || Boolean(loadError)}
-          data-ui-slot="primary-action"
-        >
-          <Plus />
-          Transaktion hinzufügen
-        </button>
-      </header>
-      {mode === "phone" ? (
-        <PhoneTransactionsView
-          loading={loading}
-          transactions={visible}
-          query={query}
-          onQueryChange={(value) => {
-            setQuery(value);
-            setPage(1);
-          }}
-          activeFilterCount={activeFilterCount}
-          totalIncome={totalIncome}
-          totalExpense={totalExpense}
-          netBalance={netBalance}
-          page={currentPage}
-          pageCount={pages}
-          rangeStart={rangeStart}
-          rangeEnd={rangeEnd}
-          totalResults={results.length}
-          onPageChange={setPage}
-          onOpenFilters={openFilters}
-          onSelect={setSelected}
-          onEdit={openEdit}
-          onDelete={openArchive}
-          onReceipt={(transaction) => { void openReceiptReview(transaction); }}
+      {loadError ? <Alert tone="danger">{loadError}</Alert> : null}
+
+      <Metrics aria-label="Summen aller Buchungen">
+        <Metric label="Einnahmen" value={<LoadingText loading={loading}>{euro(totalIncome)}</LoadingText>} detail={trendDetail(trends.income)} />
+        <Metric label="Ausgaben" value={<LoadingText loading={loading}>{euro(totalExpense)}</LoadingText>} detail={trendDetail(trends.expense)} />
+        <Metric label="Saldo" value={<LoadingText loading={loading}>{euro(netBalance)}</LoadingText>} detail={trendDetail(trends.net)} />
+      </Metrics>
+
+      <div className="ui-toolbar">
+        <label className="ui-input-wrap">
+          <Search aria-hidden="true" />
+          <input
+            className="ui-input"
+            type="search"
+            aria-label="Transaktionen durchsuchen"
+            placeholder="Transaktionen durchsuchen …"
+            value={query}
+            disabled={loading}
+            onChange={(event) => { setQuery(event.target.value); setPage(1); }}
+          />
+        </label>
+        <Tabs
+          label="Typ"
+          value={type}
+          onChange={(value) => { setType(value); setPage(1); }}
+          items={[
+            { value: "Alle", label: "Alle" },
+            { value: "Einnahmen", label: "Einnahmen" },
+            { value: "Ausgaben", label: "Ausgaben" },
+          ]}
         />
+        <select
+          className="ui-input"
+          aria-label="Kategorie"
+          value={category}
+          onChange={(event) => { setCategory(event.target.value as typeof category); setPage(1); }}
+        >
+          <option value="Alle">Alle Kategorien</option>
+          {CATEGORIES.map((value) => <option key={value} value={value}>{value}</option>)}
+        </select>
+        <Button onClick={openFilters}>
+          <Filter aria-hidden="true" /> Filter{dialogFilterCount ? ` · ${dialogFilterCount}` : ""}
+        </Button>
+        {activeFilterCount ? <Button variant="ghost" onClick={resetFilters}>Zurücksetzen</Button> : null}
+      </div>
+
+      {loading && !items.length ? (
+        <Card flush><SkeletonRows rows={6} label="Transaktionen werden geladen…" /></Card>
+      ) : !visible.length ? (
+        <Card>
+          {items.length ? (
+            <EmptyState
+              icon={<Search />}
+              title="Keine Transaktionen gefunden"
+              description="Ändere die Suche oder setze die Filter zurück."
+              action={<Button onClick={resetFilters}>Filter zurücksetzen</Button>}
+            />
+          ) : (
+            <EmptyState
+              icon={<ReceiptText />}
+              title="Noch keine Transaktionen"
+              description="Die erste Einnahme oder Ausgabe erscheint hier."
+              action={<Button variant="primary" onClick={openCreate} disabled={!canCreate}>Transaktion erfassen</Button>}
+            />
+          )}
+        </Card>
       ) : (
-        <div className={styles.contentGrid}>
-          <article className={styles.listCard} data-ui-slot="content">
-            <div className={styles.filters} data-ui-slot="toolbar">
-              <label className={styles.searchField}>
-                <Search />
-                <span className="sr-only">Transaktionen durchsuchen</span>
-                <input
-                  value={query}
-                  disabled={loading}
-                  onChange={(event) => {
-                    setQuery(event.target.value);
-                    setPage(1);
-                  }}
-                  placeholder="Transaktionen durchsuchen …"
-                />
-              </label>
-              <StyledDropdown
-                ariaLabel="Kategorie auswählen"
-                value={category}
-                onChange={(value) => {
-                  setCategory(value as typeof category);
-                  setPage(1);
-                }}
-                className={styles.filterDropdown}
-                options={[
-                  { value: "Alle", label: "Alle Kategorien" },
-                  { value: "Material", label: "Material" },
-                  { value: "Sonstiges", label: "Sonstiges" },
-                  { value: "Veranstaltung", label: "Veranstaltung" },
-                ]}
-              />
-              <StyledDropdown
-                ariaLabel="Typ auswählen"
-                value={type}
-                onChange={(value) => {
-                  setType(value as typeof type);
-                  setPage(1);
-                }}
-                className={styles.filterDropdown}
-                options={[
-                  { value: "Alle", label: "Alle Typen" },
-                  { value: "Einnahmen", label: "Einnahmen" },
-                  { value: "Ausgaben", label: "Ausgaben" },
-                ]}
-              />
-              <button
-                type="button"
-                className={styles.controlButton}
-                onClick={() => {
-                  setDraftStart(start);
-                  setDraftEnd(end);
-                  setDateOpen(true);
-                }}
-              >
-                <span>{dateLabel}</span>
-                <CalendarDays />
-              </button>
-              <button
-                type="button"
-                className={styles.filterButton}
-                onClick={openFilters}
-              >
-                <Filter />
-                Filter
-              </button>
-            </div>
-
-            <div className={`${styles.tableWrap} ui-data-table`} data-ui-slot="list-body">
-              <div className={styles.tableHeader}>
-                <span>Transaktion</span>
-                <span>Kategorie</span>
-                <span>Datum</span>
-                <span>Betrag</span>
-                <span>Beleg</span>
-                <span>Status</span>
-                <span aria-hidden="true" />
-              </div>
-              <div
-                className={styles.rows}
-                ref={rowsRef}
-                style={rowsFitted ? ({ "--ui-fixed-table-rows": pageSize, "--ui-landscape-table-rows": pageSize } as CSSProperties) : undefined}
-              >
-                {loading ? (
-                  <LoadingCollection loading knownItemCount={items.length} emptyHeight="100%" label="Transaktionen werden geladen…">
-                    <div />
-                  </LoadingCollection>
-                ) : !visible.length ? (
-                  <EmptyState
-                    icon={<Search aria-hidden="true" />}
-                    title="Keine Transaktionen gefunden"
-                    description="Ändere die Suche oder setze die Filter zurück."
-                    action={<button type="button" className={styles.secondaryButton} onClick={resetFilters}>Filter zurücksetzen</button>}
+        dayGroups.map((group) => (
+          <Section key={group.key} title={group.label}>
+            <Card flush clip>
+              <List>
+                {group.items.map((transaction) => (
+                  <Row
+                    key={transaction.id}
+                    onClick={() => setSelected(transaction)}
+                    leading={<Tile>{transaction.amount >= 0 ? <ArrowDownLeft /> : <ArrowUpRight />}</Tile>}
+                    title={transaction.title}
+                    subtitle={[transaction.category, transaction.account, transaction.createdByName].filter(Boolean).join(" · ")}
+                    trailing={
+                      <>
+                        <span className="ui-amount" data-tone={transaction.amount >= 0 ? "in" : undefined}>{signedEuro(transaction.amount)}</span>
+                        {transaction.receipt
+                          ? <Status tone={reviewTone(transaction.reviewStatus)}>{transaction.reviewStatus}</Status>
+                          : <Status>Ohne Beleg</Status>}
+                      </>
+                    }
+                    actions={
+                      <RowActionMenu
+                        label={transaction.title}
+                        canEdit={transaction.canEdit}
+                        canDelete={transaction.canDelete}
+                        onEdit={() => openEdit(transaction)}
+                        onDelete={() => openArchive(transaction)}
+                        onReceipt={transaction.receiptId ? () => { void openReceiptReview(transaction); } : undefined}
+                        receiptLabel={transaction.receiptId ? transaction.reviewStatus === "Zu prüfen" ? "Beleg prüfen" : "Beleg ansehen" : undefined}
+                      />
+                    }
                   />
-                ) : visible.map((transaction) => {
-                  const Icon = transaction.icon;
-                  return (
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      className={styles.row}
-                      key={transaction.id}
-                      onClick={() => setSelected(transaction)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter" || event.key === " ") {
-                          event.preventDefault();
-                          setSelected(transaction);
-                        }
-                      }}
-                    >
-                      <span className={styles.transactionName}>
-                        <span className={styles.iconBubble}>
-                          <Icon />
-                        </span>
-                        <span className={styles.transactionIdentity}>
-                          <span>{transaction.title}</span>
-                          {transaction.createdByName ? <small><UserRound aria-hidden="true" /> Erstellt von {transaction.createdByName}</small> : null}
-                        </span>
-                      </span>
-                      <span data-label="Kategorie">
-                        <span className={`ui-badge ${styles.categoryTag}`}>
-                          {transaction.category}
-                        </span>
-                      </span>
-                      <span data-label="Datum" className={`ui-tabular ${styles.muted}`}>
-                        {transaction.date}
-                      </span>
-                      <span data-label="Betrag" className={`ui-tabular ${transaction.amount >= 0 ? styles.positive : styles.negative}`}>
-                        {displayAmount(transaction.amount)}
-                      </span>
-                      <span data-label="Beleg" className={styles.receipt}>
-                        {transaction.receipt ? <><Paperclip /><span>{transaction.receipt}</span></> : <span>—</span>}
-                      </span>
-                      <span data-label="Status" className={styles.receiptStatusCell}>
-                        {transaction.receipt ? (
-                          <span className={`${styles.receiptStatusTag} ${transaction.reviewStatus === "Geprüft" ? styles.receiptStatusApproved : transaction.reviewStatus === "Ungültig" ? styles.receiptStatusRejected : styles.receiptStatusPending}`}>
-                            {transaction.reviewStatus}
-                          </span>
-                        ) : <span>—</span>}
-                      </span>
-                      <span className={styles.actionCell}>
-                        <RowActionMenu
-                          label={transaction.title}
-                          canEdit={transaction.canEdit}
-                          canDelete={transaction.canDelete}
-                          onEdit={() => openEdit(transaction)}
-                          onDelete={() => openArchive(transaction)}
-                          onReceipt={transaction.receiptId ? () => { void openReceiptReview(transaction); } : undefined}
-                          receiptLabel={transaction.receiptId ? transaction.reviewStatus === "Zu prüfen" ? "Beleg prüfen" : "Beleg ansehen" : undefined}
-                        />
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <footer className={styles.pagination} data-ui-slot="footer">
-              <span>
-                <LoadingText loading={loading}>{rangeStart}–{rangeEnd} von {results.length}</LoadingText>
-              </span>
-              <Pagination
-                page={currentPage}
-                pageCount={pages}
-                onPageChange={loading ? () => undefined : setPage}
-                className={styles.pageButtons}
-              />
-            </footer>
-          </article>
-
-          <aside className={styles.sideRail} aria-label="Finanzübersicht" data-ui-slot="summary">
-            <div className={styles.kpiGrid}>
-            <article className={styles.kpiCard}>
-              <span className={`${styles.kpiIcon} ${styles.incomeIcon}`}>
-                <ArrowDown />
-              </span>
-              <div>
-                <span className={styles.kpiLabel}>Einnahmen</span>
-                <strong className={styles.incomeValue}>
-                  <LoadingText loading={loading}>{displayAmount(totalIncome).replace("+", "")}</LoadingText>
-                </strong>
-              </div>
-              <TrendIndicator trend={trends.income} loading={loading} />
-            </article>
-            <article className={styles.kpiCard}>
-              <span className={`${styles.kpiIcon} ${styles.expenseIcon}`}>
-                <ArrowUp />
-              </span>
-              <div>
-                <span className={styles.kpiLabel}>Ausgaben</span>
-                <strong className={styles.expenseValue}>
-                  <LoadingText loading={loading}>{displayAmount(totalExpense).replace("+", "")}</LoadingText>
-                </strong>
-              </div>
-              <TrendIndicator trend={trends.expense} loading={loading} />
-            </article>
-            <article className={styles.kpiCard}>
-              <span className={`${styles.kpiIcon} ${styles.netIcon}`}>
-                <Equal />
-              </span>
-              <div>
-                <span className={styles.kpiLabel}>Netto</span>
-                <strong><LoadingText loading={loading}>{displayAmount(netBalance)}</LoadingText></strong>
-              </div>
-              <TrendIndicator trend={trends.net} loading={loading} />
-            </article>
-          </div>
-          </aside>
-        </div>
+                ))}
+              </List>
+            </Card>
+          </Section>
+        ))
       )}
 
-      {dateOpen ? (
-        <Overlay
-          label="Zeitraum auswählen"
-          onClose={() => setDateOpen(false)}
-          className={mode === "phone" ? phoneStyles.phoneDialog : undefined}
-        >
-          <div className={styles.modalHeader}>
-            <div>
-              <h2>Zeitraum auswählen</h2>
-              <p>Lege den Zeitraum für die Transaktionsliste fest.</p>
-            </div>
-            <DialogCloseButton
-              className={styles.iconButton}
-              aria-label="Dialog schließen"
-            >
-              <X />
-            </DialogCloseButton>
-          </div>
-          <div className={styles.modalBody}>
-            <div className={styles.dateFields}>
-              <label className={styles.formField}>
-                <span>Von</span>
-                <input
-                  type="date"
-                  value={draftStart}
-                  onChange={(event) => setDraftStart(event.target.value)}
-                />
-              </label>
-              <label className={styles.formField}>
-                <span>Bis</span>
-                <input
-                  type="date"
-                  min={draftStart}
-                  value={draftEnd}
-                  onChange={(event) => setDraftEnd(event.target.value)}
-                />
-              </label>
-            </div>
-          </div>
-          <div className={styles.modalFooter}>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              onClick={() => {
-                setDraftStart("");
-                setDraftEnd("");
-              }}
-            >
-              Zurücksetzen
-            </button>
-            <div>
-              <DialogCloseButton
-                className={styles.secondaryButton}
-              >
-                Abbrechen
-              </DialogCloseButton>
-              <button
-                type="button"
-                className={styles.primaryButton}
-                onClick={applyFilters}
-              >
-                Übernehmen
-              </button>
-            </div>
-          </div>
-        </Overlay>
+      {results.length > PAGE_SIZE ? (
+        <div className="ui-pager">
+          <span>{rangeStart}–{rangeEnd} von {results.length}</span>
+          <Pagination page={currentPage} pageCount={pages} onPageChange={(next) => { setPage(next); window.scrollTo({ top: 0 }); }} />
+        </div>
       ) : null}
 
       {filterOpen ? (
-        <Overlay
-          className={`${styles.filterModal} ${mode === "phone" ? phoneStyles.phoneDialog : ""}`}
-          label="Transaktionen filtern"
-          onClose={() => setFilterOpen(false)}
-        >
-          <div className={styles.modalHeader}>
-            <div>
-              <h2>Transaktionen filtern</h2>
-              <p>
-                Wähle die Kriterien aus, nach denen du die Transaktionen
-                anzeigen möchtest.
-              </p>
+        <Dialog label="Transaktionen filtern" onClose={() => setFilterOpen(false)}>
+          <ModalHeader title="Filter" closeLabel="Filter schließen" />
+          <ModalBody className="ui-form">
+            <div className="ui-field-grid">
+              <Field label="Von">
+                <input className="ui-input" type="date" value={draftStart} onChange={(event) => setDraftStart(event.target.value)} />
+              </Field>
+              <Field label="Bis">
+                <input className="ui-input" type="date" min={draftStart} value={draftEnd} onChange={(event) => setDraftEnd(event.target.value)} />
+              </Field>
+              <Field label="Betrag ab">
+                <input className="ui-input" inputMode="decimal" placeholder="0,00" value={draftMinAmount} onChange={(event) => setDraftMinAmount(event.target.value)} />
+              </Field>
+              <Field label="Betrag bis">
+                <input className="ui-input" inputMode="decimal" placeholder="1000,00" value={draftMaxAmount} onChange={(event) => setDraftMaxAmount(event.target.value)} />
+              </Field>
             </div>
-            <DialogCloseButton
-              className={styles.iconButton}
-              aria-label="Filter schließen"
-            >
-              <X />
-            </DialogCloseButton>
-          </div>
-          <div className={`${styles.modalBody} ${styles.filterModalBody}`}>
-            <div className={styles.filterColumns}>
-              <fieldset className={styles.filterGroup}>
-                <legend>Kategorie</legend>
-                {(["Material", "Sonstiges", "Veranstaltung"] as Category[]).map(
-                  (value) => (
-                    <label className={styles.checkRow} key={value}>
-                      <input
-                        type="checkbox"
-                        checked={draftCategories.includes(value)}
-                        onChange={() => toggleDraftCategory(value)}
-                      />
-                      <span>{value}</span>
-                    </label>
-                  ),
-                )}
-              </fieldset>
-              <fieldset className={styles.filterGroup}>
-                <legend>Typ</legend>
-                {(["Einnahmen", "Ausgaben"] as FilterType[]).map((value) => (
-                  <label className={styles.checkRow} key={value}>
-                    <input
-                      type="checkbox"
-                      checked={draftTypes.includes(value)}
-                      onChange={() => toggleDraftType(value)}
-                    />
-                    <span>{value}</span>
-                  </label>
-                ))}
-              </fieldset>
+            <div className="ui-field">
+              <span className="ui-label">Beleg</span>
+              <Tabs label="Beleg" value={draftReceiptFilter} onChange={setDraftReceiptFilter} items={(["Alle", "Vorhanden", "Fehlt"] as const).map((value) => ({ value, label: value }))} />
             </div>
-            <div className={styles.modalSection}>
-              <span className={styles.modalSectionLabel}>Betrag</span>
-              <div className={styles.amountFields}>
-                <label className={styles.inlineField}>
-                  <span>Von</span>
-                  <input
-                    aria-label="Betrag von"
-                    inputMode="decimal"
-                    value={draftMinAmount}
-                    onChange={(event) => setDraftMinAmount(event.target.value)}
-                    placeholder="0,00 €"
-                  />
-                </label>
-                <label className={styles.inlineField}>
-                  <span>Bis</span>
-                  <input
-                    aria-label="Betrag bis"
-                    inputMode="decimal"
-                    value={draftMaxAmount}
-                    onChange={(event) => setDraftMaxAmount(event.target.value)}
-                    placeholder="1.000,00 €"
-                  />
-                </label>
-              </div>
+            <div className="ui-field">
+              <span className="ui-label">Prüfstatus</span>
+              <Tabs label="Prüfstatus" value={draftReviewFilter} onChange={setDraftReviewFilter} items={(["Alle", "Geprüft", "Zu prüfen", "Ungültig"] as const).map((value) => ({ value, label: value }))} />
             </div>
-            <div className={styles.filterColumns}>
-              <fieldset className={styles.filterGroup}>
-                <legend>Belegstatus</legend>
-                <div className={styles.segmented}>
-                  {(["Alle", "Vorhanden", "Fehlt"] as ReceiptFilter[]).map(
-                    (value) => (
-                      <button
-                        type="button"
-                        key={value}
-                        className={
-                          draftReceiptFilter === value
-                            ? styles.segmentActive
-                            : ""
-                        }
-                        aria-pressed={draftReceiptFilter === value}
-                        onClick={() => setDraftReceiptFilter(value)}
-                      >
-                        {value}
-                      </button>
-                    ),
-                  )}
-                </div>
-              </fieldset>
-              <fieldset className={styles.filterGroup}>
-                <legend>Prüfstatus</legend>
-                <div className={styles.segmented}>
-                  {(["Alle", "Geprüft", "Zu prüfen", "Ungültig"] as ReviewFilter[]).map(
-                    (value) => (
-                      <button
-                        type="button"
-                        key={value}
-                        className={
-                          draftReviewFilter === value
-                            ? styles.segmentActive
-                            : ""
-                        }
-                        aria-pressed={draftReviewFilter === value}
-                        onClick={() => setDraftReviewFilter(value)}
-                      >
-                        {value}
-                      </button>
-                    ),
-                  )}
-                </div>
-              </fieldset>
-            </div>
-
-          </div>
-          <div className={styles.modalFooter}>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              onClick={() => {
-                resetFilters();
-                setFilterOpen(false);
-              }}
-            >
-              Zurücksetzen
-            </button>
-            <div>
-              <DialogCloseButton
-                className={styles.secondaryButton}
-              >
-                Abbrechen
-              </DialogCloseButton>
-              <button
-                type="button"
-                className={styles.primaryButton}
-                onClick={applyFilters}
-              >
-                Filter anwenden
-              </button>
-            </div>
-          </div>
-        </Overlay>
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="ghost" data-push="start" onClick={() => { resetFilters(); setFilterOpen(false); }}>Zurücksetzen</Button>
+            <ModalCancel />
+            <Button variant="primary" onClick={applyFilters}>Filter anwenden</Button>
+          </ModalFooter>
+        </Dialog>
       ) : null}
 
       {addOpen ? (
-        <Overlay
-          label={editing ? "Transaktion bearbeiten" : "Transaktion hinzufügen"}
-          onClose={closeTransactionModal}
-          className={mode === "phone" ? phoneStyles.phoneDialog : undefined}
-        >
-          <div className={styles.modalHeader}>
-            <div>
-              <h2>{editing ? "Transaktion bearbeiten" : "Transaktion hinzufügen"}</h2>
-              <p>{editing ? "Die Änderung wird als Korrektur im Kassenbuch festgehalten." : "Erfasse eine neue Einnahme oder Ausgabe."}</p>
-            </div>
-            <DialogCloseButton
-              className={styles.iconButton}
-              disabled={saving}
-              aria-label="Dialog schließen"
-            >
-              <X />
-            </DialogCloseButton>
-          </div>
-          <div className={styles.modalBody}>
-            <label className={styles.formField}>
-              <span>Bezeichnung</span>
-              <input
-                value={newTitle}
-                onChange={(event) => setNewTitle(event.target.value)}
-                placeholder="z. B. Sponsoring Schule"
-              />
-            </label>
-            <div className={editing ? styles.editWalletNote : undefined}>
-              <CashRegisterCombobox value={editing?.walletId ?? selectedCashRegisterId} options={cashRegisters} onChange={setSelectedCashRegisterId} />
-              {editing ? <small>Die Kasse einer gebuchten Transaktion kann nicht geändert werden.</small> : null}
-            </div>
-            <div className={styles.dateFields}>
-              <StyledDropdown
-                ariaLabel="Typ auswählen"
-                label="Typ"
-                value={newType}
-                onChange={(value) => setNewType(value as typeof newType)}
-                className={styles.formDropdown}
-                options={[
-                  { value: "Einnahme", label: "Einnahme" },
-                  { value: "Ausgabe", label: "Ausgabe" },
-                ]}
-              />
-              <StyledDropdown
-                ariaLabel="Kategorie auswählen"
-                label="Kategorie"
-                value={newCategory}
-                onChange={(value) => setNewCategory(value as Category)}
-                className={styles.formDropdown}
-                options={[
-                  { value: "Material", label: "Material" },
-                  { value: "Sonstiges", label: "Sonstiges" },
-                  { value: "Veranstaltung", label: "Veranstaltung" },
-                ]}
-              />
-            </div>
-            <label className={styles.formField}>
-              <span>Betrag</span>
-              <input
-                inputMode="decimal"
-                value={newAmount}
-                onChange={(event) => setNewAmount(event.target.value)}
-                placeholder="0,00"
-              />
-            </label>
-            {editing ? (
-              <label className={styles.formField}>
-                <span>Grund der Korrektur</span>
-                <textarea
-                  value={correctionReason}
-                  onChange={(event) => setCorrectionReason(event.target.value)}
-                  placeholder="z. B. Betrag auf dem Beleg war falsch"
-                  rows={3}
-                />
-              </label>
-            ) : null}
-          </div>
-          {formError ? <p className={`${styles.alert} ${styles.modalAlert}`} role="alert">{formError}</p> : null}
-          <div className={styles.modalFooter}>
-            <span />
-            <div>
-              <DialogCloseButton
-                className={styles.secondaryButton}
-                disabled={saving}
-              >
-                Abbrechen
-              </DialogCloseButton>
-              <button
-                type="button"
-                className={styles.primaryButton}
-                onClick={addTransaction}
-                disabled={saving}
-                aria-busy={saving}
-              >
+        <Dialog label={editing ? "Transaktion bearbeiten" : "Transaktion erfassen"} onClose={closeTransactionModal}>
+          <ModalHeader
+            title={editing ? "Transaktion bearbeiten" : "Transaktion erfassen"}
+            description={editing ? "Die Änderung wird als Korrektur im Kassenbuch festgehalten." : undefined}
+            closeDisabled={saving}
+          />
+          <form onSubmit={(event) => { event.preventDefault(); void addTransaction(); }} noValidate>
+            <ModalBody className="ui-form">
+              <Tabs label="Typ" value={newType} onChange={setNewType} items={[{ value: "Einnahme", label: "Einnahme" }, { value: "Ausgabe", label: "Ausgabe" }]} />
+              <Field label="Betrag">
+                <span className="ui-input-wrap">
+                  <input className="ui-input" data-size="xl" inputMode="decimal" placeholder="0,00" value={newAmount} onChange={(event) => setNewAmount(event.target.value)} />
+                  <span className="ui-input-suffix" aria-hidden="true">€</span>
+                </span>
+              </Field>
+              <Field label="Bezeichnung">
+                <input className="ui-input" placeholder="z. B. Sponsoring Schule" value={newTitle} onChange={(event) => setNewTitle(event.target.value)} />
+              </Field>
+              <div className="ui-field-grid">
+                <Field
+                  label="Kasse"
+                  span={newType === "Einnahme" ? 2 : undefined}
+                  hint={editing ? "Die Kasse einer gebuchten Transaktion kann nicht geändert werden." : undefined}
+                >
+                  <select
+                    className="ui-input"
+                    value={editing?.walletId ?? selectedCashRegisterId}
+                    disabled={Boolean(editing)}
+                    onChange={(event) => setSelectedCashRegisterId(event.target.value)}
+                  >
+                    {cashRegisters.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
+                  </select>
+                </Field>
+                {/* Income is always booked as sales, so only expenses ask for a category. */}
+                {newType === "Ausgabe" ? (
+                  <Field label="Kategorie">
+                    <select className="ui-input" value={newCategory} onChange={(event) => setNewCategory(event.target.value as Category)}>
+                      {CATEGORIES.map((value) => <option key={value} value={value}>{value}</option>)}
+                    </select>
+                  </Field>
+                ) : null}
+              </div>
+              {editing ? (
+                <Field label="Grund der Korrektur">
+                  <textarea className="ui-input" rows={3} placeholder="z. B. Betrag auf dem Beleg war falsch" value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} />
+                </Field>
+              ) : null}
+              {formError ? <Alert tone="danger">{formError}</Alert> : null}
+            </ModalBody>
+            <ModalFooter>
+              <ModalCancel disabled={saving} />
+              <Button type="submit" variant="primary" disabled={saving} aria-busy={saving}>
                 {saving ? "Wird gespeichert …" : editing ? "Korrektur speichern" : "Hinzufügen"}
-              </button>
-            </div>
-          </div>
-        </Overlay>
+              </Button>
+            </ModalFooter>
+          </form>
+        </Dialog>
       ) : null}
 
       {selected ? (
-        <Overlay
-          label="Transaktionsdetails"
-          onClose={() => setSelected(null)}
-          className={mode === "phone" ? phoneStyles.phoneDialog : undefined}
-        >
-          <div className={styles.modalHeader}>
-            <div>
-              <h2>{selected.title}</h2>
-              <p>Transaktionsdetails</p>
-            </div>
-            <DialogCloseButton
-              className={styles.iconButton}
-              aria-label="Details schließen"
-            >
-              <X />
-            </DialogCloseButton>
-          </div>
-          <div className={styles.detailGrid}>
-            <span>Kategorie</span>
-            <strong>{selected.category}</strong>
-            <span>Datum</span>
-            <strong>{selected.date}</strong>
-            <span>Betrag</span>
-            <strong
-              className={
-                selected.amount >= 0 ? styles.positive : styles.negative
-              }
-            >
-              {displayAmount(selected.amount)}
-            </strong>
-            <span>Beleg</span>
-            <strong>{selected.receipt ?? "Kein Beleg"}</strong>
-          </div>
-        </Overlay>
+        <Dialog label="Transaktionsdetails" onClose={() => setSelected(null)}>
+          <ModalHeader title={selected.title} closeLabel="Details schließen" />
+          <ModalBody>
+            <div className="ui-hero-value" data-size="modal">{signedEuro(selected.amount)}</div>
+            <Facts
+              items={[
+                { label: "Datum", value: selected.date },
+                { label: "Kategorie", value: selected.category },
+                { label: "Kasse", value: selected.account },
+                ...(selected.createdByName ? [{ label: "Erfasst von", value: selected.createdByName }] : []),
+                { label: "Beleg", value: selected.receipt ?? "Kein Beleg" },
+                ...(selected.receipt ? [{ label: "Prüfstatus", value: <Status tone={reviewTone(selected.reviewStatus)}>{selected.reviewStatus}</Status> }] : []),
+              ]}
+            />
+          </ModalBody>
+          {selected.canDelete || selected.canEdit || selected.receiptId ? (
+            <ModalFooter>
+              {selected.canDelete ? <Button variant="danger" data-push="start" onClick={() => openArchive(selected)}>Löschen</Button> : null}
+              {selected.receiptId ? (
+                <Button onClick={() => { const target = selected; setSelected(null); void openReceiptReview(target); }}>
+                  {selected.reviewStatus === "Zu prüfen" ? "Beleg prüfen" : "Beleg ansehen"}
+                </Button>
+              ) : null}
+              {selected.canEdit ? <Button variant="primary" onClick={() => openEdit(selected)}>Bearbeiten</Button> : null}
+            </ModalFooter>
+          ) : null}
+        </Dialog>
       ) : null}
 
       {receiptReviewTarget ? (
@@ -1534,34 +821,22 @@ export default function TransactionsPage() {
       ) : null}
 
       {archiveTarget ? (
-        <Overlay
-          label="Transaktion archivieren"
-          onClose={() => { if (!saving) setArchiveTarget(null); }}
-          className={mode === "phone" ? phoneStyles.phoneDialog : undefined}
-        >
-          <div className={styles.modalHeader}>
-            <div>
-              <h2>Transaktion archivieren?</h2>
-              <p>Die Buchung bleibt im Prüfprotokoll erhalten und wird aus den aktiven Summen entfernt.</p>
-            </div>
-            <DialogCloseButton className={styles.iconButton} disabled={saving} aria-label="Dialog schließen"><X /></DialogCloseButton>
-          </div>
-          <div className={styles.modalBody}>
-            <label className={styles.formField}>
-              <span>Grund</span>
-              <textarea value={archiveReason} onChange={(event) => setArchiveReason(event.target.value)} placeholder="Warum soll die Transaktion archiviert werden?" rows={3} />
-            </label>
-            {actionError ? <p className={`${styles.alert} ${styles.modalAlert}`} role="alert">{actionError}</p> : null}
-          </div>
-          <div className={styles.modalFooter}>
-            <span />
-            <div>
-              <DialogCloseButton className={styles.secondaryButton} disabled={saving}>Abbrechen</DialogCloseButton>
-              <button type="button" className={styles.primaryButton} onClick={confirmArchiveTransaction} disabled={saving || !archiveReason.trim()} aria-busy={saving}>{saving ? "Wird archiviert …" : "Archivieren"}</button>
-            </div>
-          </div>
-        </Overlay>
+        <Dialog label="Transaktion archivieren" size="sm" onClose={() => { if (!saving) setArchiveTarget(null); }}>
+          <ModalHeader title="Transaktion archivieren?" description="Die Buchung bleibt im Prüfprotokoll erhalten und wird aus den aktiven Summen entfernt." closeDisabled={saving} />
+          <ModalBody className="ui-form">
+            <Field label="Grund">
+              <textarea className="ui-input" rows={3} placeholder="Warum soll die Transaktion archiviert werden?" value={archiveReason} onChange={(event) => setArchiveReason(event.target.value)} />
+            </Field>
+            {actionError ? <Alert tone="danger">{actionError}</Alert> : null}
+          </ModalBody>
+          <ModalFooter>
+            <ModalCancel disabled={saving} />
+            <Button variant="danger" onClick={confirmArchiveTransaction} disabled={saving || !archiveReason.trim()} aria-busy={saving}>
+              {saving ? "Wird archiviert …" : "Archivieren"}
+            </Button>
+          </ModalFooter>
+        </Dialog>
       ) : null}
-    </section>
+    </Page>
   );
 }

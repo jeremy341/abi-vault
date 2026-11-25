@@ -14,7 +14,7 @@ import {
 import { usePresentationMode } from "@/hooks/use-presentation-mode";
 import { cn } from "@/lib/utils";
 
-/* Matches the exit keyframes in globals.css. */
+/* Matches the exit keyframes in styles/overlays.css. */
 const EXIT_MS = 220;
 /* A drag past this distance, or a fast flick, dismisses the sheet. */
 const SHEET_DISMISS_PX = 96;
@@ -25,8 +25,9 @@ type DialogProps = {
   children: ReactNode;
   onClose: () => void;
   label: string;
-  overlayClassName: string;
-  dialogClassName: string;
+  overlayClassName?: string;
+  dialogClassName?: string;
+  size?: "sm" | "md" | "lg" | "xl";
 };
 
 const DialogCloseContext = createContext<(() => void) | null>(null);
@@ -41,6 +42,7 @@ export function Dialog({
   label,
   overlayClassName,
   dialogClassName,
+  size = "md",
 }: DialogProps) {
   const mode = usePresentationMode();
   const sheet = mode === "phone";
@@ -132,10 +134,10 @@ export function Dialog({
     const panel = dialogRef.current;
     const overlay = overlayRef.current;
     if (!panel) return;
-    panel.style.transition = "translate var(--dur-base) var(--ease-sheet)";
+    panel.style.transition = "translate var(--t-snap) var(--ease-sheet)";
     panel.style.translate = "0 0";
     if (overlay) {
-      overlay.style.transition = "opacity var(--dur-base) var(--ease-out)";
+      overlay.style.transition = "opacity var(--t-snap) var(--ease-snap)";
       overlay.style.opacity = "1";
     }
     window.setTimeout(() => {
@@ -202,6 +204,7 @@ export function Dialog({
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
+        data-size={size}
         data-phase={phase}
         data-variant={variant}
       >

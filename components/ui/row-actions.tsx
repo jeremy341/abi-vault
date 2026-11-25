@@ -47,16 +47,18 @@ export function RowActionMenu({
             aria-label={`${label} Optionen`}
             title={`${label} Optionen`}
             onClick={(event) => event.stopPropagation()}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="ui-btn"
+            data-variant="ghost"
+            data-size="sm"
+            data-icon="true"
           />
         }
       >
-        <MoreVertical aria-hidden="true" className="size-4" />
+        <MoreVertical aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
         sideOffset={6}
-        className="w-52"
         onClick={(event) => event.stopPropagation()}
       >
         {onReceipt ? (

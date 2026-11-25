@@ -2,16 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
-import { Banknote, Trash2, X } from "lucide-react";
 import AddCardModal from "@/components/dashboard/AddCardModal";
 import EditCardModal from "@/components/dashboard/EditCardModal";
 import type { AccountCardDetails } from "@/components/dashboard/AccountCard";
 import AdaptiveFundsView from "@/components/presentation/AdaptiveFundsView";
-import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
+import { Alert, Button, Facts, Field, ModalBody, ModalCancel, ModalFooter, ModalHeader, Tabs } from "@/components/kit";
+import { Dialog } from "@/components/ui/dialog";
 import { LoadingStatus } from "@/components/ui/loading-state";
-import { usePresentationMode } from "@/hooks/use-presentation-mode";
-import adaptiveStyles from "./funds-adaptive.module.css";
-import styles from "./funds.module.css";
 import { getDashboardSnapshot, listCashCountsForCurrentOrganization, type CashCountListItem } from "@/features/finance/actions/queries";
 import { cachedFinanceQuery, getFinanceCacheState } from "@/lib/finance/client-cache";
 import { invalidateFinanceQuery } from "@/lib/finance/client-cache";
@@ -19,10 +16,23 @@ import { archiveWallet, createWallet, updateWallet } from "@/features/finance/ac
 import { recordCashCount } from "@/features/finance/actions/cash-counts";
 import { parseEuroToMinor } from "@/lib/finance/money";
 import { calculateCashDenominationMinor } from "@/lib/finance/cash-count";
+import { formatEuro } from "@/lib/ledger/format";
 import {
   mapWalletToCashRegisterCard,
   type CashRegisterCard,
 } from "@/lib/finance/cash-register-card";
+
+const DENOMINATIONS = [
+  ["50", "50 €"],
+  ["20", "20 €"],
+  ["10", "10 €"],
+  ["5", "5 €"],
+  ["2", "2 €"],
+  ["1", "1 €"],
+  ["0.5", "50 ct"],
+  ["0.2", "20 ct"],
+  ["0.1", "10 ct"],
+] as const;
 
 type DashboardCard = CashRegisterCard;
 
@@ -90,17 +100,9 @@ function mapCashCountToAuditEntry(item: CashCountListItem): CashAuditEntry {
   };
 }
 
-const money = new Intl.NumberFormat("de-DE", {
-  style: "currency",
-  currency: "EUR",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-
-const euro = (value: number) => money.format(value);
+const euro = (value: number) => formatEuro(Math.round(value * 100));
 
 export default function FundsPage() {
-  const mode = usePresentationMode();
   const { userId, orgId } = useAuth();
   const cacheScope = `${orgId ?? "no-org"}:${userId ?? "anonymous"}`;
   type DashboardResult = Awaited<ReturnType<typeof getDashboardSnapshot>>;
@@ -196,16 +198,6 @@ export default function FundsPage() {
   const closeEditCardDialog = useCallback(() => setIsEditCardOpen(false), []);
   const closeDeleteDialog = useCallback(() => setIsDeleteOpen(false), []);
   const closeCountDialog = useCallback(() => setIsCountOpen(false), []);
-  useEffect(() => {
-    if (!isDeleteOpen && !isCountOpen) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [isCountOpen, isDeleteOpen]);
-
   const safeIndex = Math.min(activeCardIndex, Math.max(0, cards.length - 1));
   const activeCard = cards[safeIndex] ?? cards[0];
   const cashBox: CashBox = activeCard
@@ -246,14 +238,6 @@ export default function FundsPage() {
       : directCountedMinor === null ? 0 : Number(directCountedMinor) / 100;
   const activeCountedAmountValid = countMode === "calculator" || directCountedMinor !== null;
   const currentDiffPreview = activeCountedAmount - cashBox.balance;
-
-  function switchCard(direction: -1 | 1) {
-    if (cards.length <= 1) return;
-    setActiveCardIndex(
-      (current) =>
-        (current + direction + cards.length) % cards.length,
-    );
-  }
 
   function selectCard(index: number) {
     setActiveCardIndex(index);
@@ -337,7 +321,7 @@ export default function FundsPage() {
 
   function openCountDialog() {
     setCountMode("direct");
-    setCountedAmountInput(cashBox.balance.toFixed(2).replace(".", ","));
+    setCountedAmountInput(cashBox.balance >= 0 ? cashBox.balance.toFixed(2).replace(".", ",") : "");
     setCountPerson(cashBox.responsible);
     setCountNote("");
     setCountError("");
@@ -354,27 +338,6 @@ export default function FundsPage() {
     });
     countIdempotencyKey.current = `count-${activeCard?.id ?? "new"}-${crypto.randomUUID()}`;
     setIsCountOpen(true);
-  }
-
-  function handleCountModeKeyDown(
-    event: React.KeyboardEvent<HTMLButtonElement>,
-    modeToSelect: "direct" | "calculator",
-  ) {
-    if (![
-      "ArrowLeft",
-      "ArrowRight",
-      "Home",
-      "End",
-    ].includes(event.key)) {
-      return;
-    }
-
-    event.preventDefault();
-    const nextMode = modeToSelect === "direct" ? "calculator" : "direct";
-    setCountMode(nextMode);
-    event.currentTarget.parentElement
-      ?.querySelectorAll<HTMLElement>('[role="tab"]')
-    [nextMode === "direct" ? 0 : 1]?.focus();
   }
 
   async function confirmDeleteCard() {
@@ -481,27 +444,19 @@ export default function FundsPage() {
   }
 
   return (
-    <section
-      className={`${adaptiveStyles.root} ${mode === "desktop" ? adaptiveStyles.desktopPageRoot : ""}`}
-    >
+    <>
       <LoadingStatus loading={loading} label="Kasse wird geladen…" />
-      <p className={styles.liveNotice} aria-live="polite">
-        {notice}
-      </p>
-
       <AdaptiveFundsView
-        mode={mode}
         loading={loading}
         error={loadError || null}
         onRetry={retryWallets}
+        notice={notice}
         cards={cards}
         activeCard={activeCard}
         activeCardIndex={safeIndex}
         cashBox={cashBox}
         auditLogs={auditLogs}
-        activities={[]}
         euro={euro}
-        onSwitchCard={switchCard}
         onSelectCard={selectCard}
         onAddCard={() => setIsAddCardOpen(true)}
         onEditCard={() => setIsEditCardOpen(true)}
@@ -524,176 +479,62 @@ export default function FundsPage() {
       />
 
       {isDeleteOpen ? (
-        <Dialog
-          label="Kasse archivieren"
-          onClose={closeDeleteDialog}
-          overlayClassName={styles.overlay}
-          dialogClassName={`${styles.modal} ${styles.confirmationModal}`}
-        >
-          <header className={styles.modalHeader}>
-            <div className={styles.modalTitle}>
-              <span className={styles.dangerIcon}>
-                <Trash2 aria-hidden="true" />
-              </span>
-              <div>
-                <h2>Kasse archivieren?</h2>
-                <p>Die Kasse wird aus den aktiven Ansichten entfernt. Historische Buchungen bleiben erhalten.</p>
-              </div>
-            </div>
-            <DialogCloseButton
-              className={styles.closeButton}
-              disabled={deleteSaving}
-              aria-label="Schließen"
-            >
-              <X aria-hidden="true" />
-            </DialogCloseButton>
-          </header>
-          <div className={styles.confirmationBody}>
-            <strong>{activeCard?.details.accountName}</strong>
-            <span>Ledger-basiert · Kartendarstellung</span>
-          </div>
-          <footer className={styles.modalFooter}>
-            <DialogCloseButton
-              className={styles.secondaryButton}
-              disabled={deleteSaving}
-            >
-              Abbrechen
-            </DialogCloseButton>
-            <button
-              type="button"
-              className={styles.destructiveButton}
-              onClick={confirmDeleteCard}
-              disabled={deleteSaving}
-              aria-busy={deleteSaving}
-            >
+        <Dialog label="Kasse archivieren" size="sm" onClose={closeDeleteDialog}>
+          <ModalHeader
+            title="Kasse archivieren?"
+            description="Die Kasse wird aus den aktiven Ansichten entfernt. Historische Buchungen bleiben erhalten."
+            closeDisabled={deleteSaving}
+          />
+          <ModalBody>
+            <Facts items={[{ label: "Kasse", value: activeCard?.details.accountName }]} />
+          </ModalBody>
+          <ModalFooter>
+            <ModalCancel disabled={deleteSaving} />
+            <Button variant="danger" onClick={confirmDeleteCard} disabled={deleteSaving} aria-busy={deleteSaving}>
               {deleteSaving ? "Wird archiviert …" : "Kasse archivieren"}
-            </button>
-          </footer>
+            </Button>
+          </ModalFooter>
         </Dialog>
       ) : null}
 
       {isCountOpen ? (
-        <Dialog
-          label="Kassenzählung durchführen"
-          onClose={closeCountDialog}
-          overlayClassName={styles.overlay}
-          dialogClassName={`${styles.modal} ${mode !== "desktop" ? adaptiveStyles.adaptiveDialog : ""}`}
-        >
+        <Dialog label="Kassenzählung durchführen" onClose={closeCountDialog}>
+          <ModalHeader title="Kasse zählen" description={`${cashBox.name} · Soll ${euro(cashBox.balance)}`} closeDisabled={countSaving} />
           <form onSubmit={handleSaveCount} noValidate>
-            <header className={styles.modalHeader}>
-              <div className={styles.modalTitle}>
-                <span>
-                  <Banknote aria-hidden="true" />
-                </span>
-                <div>
-                  <h2>Kassensturz erfassen</h2>
-                  <p>Bargeld zählen und mit dem Buchbestand abgleichen.</p>
-                </div>
-              </div>
-              <DialogCloseButton
-                className={styles.closeButton}
-                disabled={countSaving}
-                aria-label="Schließen"
-              >
-                <X aria-hidden="true" />
-              </DialogCloseButton>
-            </header>
-
-            <div className={styles.modalBody}>
-              <div
-                className={styles.modeTabs}
-                role="tablist"
-                aria-label="Zählmethode"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={countMode === "direct"}
-                  aria-controls="count-direct-panel"
-                  tabIndex={countMode === "direct" ? 0 : -1}
-                  onKeyDown={(event) =>
-                    handleCountModeKeyDown(event, "direct")
-                  }
-                  onClick={() => setCountMode("direct")}
-                >
-                  Gesamtbetrag
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={countMode === "calculator"}
-                  aria-controls="count-calculator-panel"
-                  tabIndex={countMode === "calculator" ? 0 : -1}
-                  onKeyDown={(event) =>
-                    handleCountModeKeyDown(event, "calculator")
-                  }
-                  onClick={() => setCountMode("calculator")}
-                >
-                  Stückelung
-                </button>
-              </div>
-
+            <ModalBody className="ui-form">
+              <Tabs
+                label="Zählmethode"
+                value={countMode}
+                onChange={setCountMode}
+                items={[
+                  { value: "direct", label: "Gesamtbetrag" },
+                  { value: "calculator", label: "Stückelung" },
+                ]}
+              />
               {countMode === "direct" ? (
-                <div
-                  id="count-direct-panel"
-                  className={styles.formGrid}
-                  role="tabpanel"
-                  aria-label="Gesamtbetrag"
-                >
-                  <label className={styles.formField}>
-                    <span>Gezählter Betrag</span>
-                    <div className={styles.amountField}>
-                      <input
-                        name="countedAmount"
-                        type="text"
-                        inputMode="decimal"
-                        autoComplete="off"
-                        required
-                        aria-invalid={Boolean(countError)}
-                        aria-describedby="count-form-error"
-                        value={countedAmountInput}
-                        onChange={(event) =>
-                          setCountedAmountInput(event.target.value)
-                        }
-                        placeholder="0,00"
-                      />
-                      <span>€</span>
-                    </div>
-                  </label>
-                  <label className={styles.formField}>
-                    <span>Gezählt von</span>
+                <Field label="Gezählter Betrag">
+                  <span className="ui-input-wrap">
                     <input
-                      name="auditor"
-                      type="text"
+                      className="ui-input"
+                      data-size="xl"
+                      name="countedAmount"
+                      inputMode="decimal"
                       autoComplete="off"
                       required
-                      value={countPerson}
-                      onChange={(event) => setCountPerson(event.target.value)}
-                      placeholder="Name der prüfenden Person"
+                      aria-invalid={Boolean(countError)}
+                      value={countedAmountInput}
+                      onChange={(event) => setCountedAmountInput(event.target.value)}
+                      placeholder="0,00"
                     />
-                  </label>
-                </div>
+                    <span className="ui-input-suffix" aria-hidden="true">€</span>
+                  </span>
+                </Field>
               ) : (
-                <div
-                  id="count-calculator-panel"
-                  className={styles.denominationGrid}
-                  role="tabpanel"
-                  aria-label="Stückelung"
-                >
-                  {[
-                    ["50", "50 € Scheine"],
-                    ["20", "20 € Scheine"],
-                    ["10", "10 € Scheine"],
-                    ["5", "5 € Scheine"],
-                    ["2", "2 € Münzen"],
-                    ["1", "1 € Münzen"],
-                    ["0.5", "0,50 € Münzen"],
-                    ["0.2", "0,20 € Münzen"],
-                    ["0.1", "0,10 € Münzen"],
-                  ].map(([denomination, label]) => (
-                    <label className={styles.denominationItem} key={denomination}>
-                      <span>{label}</span>
+                <div className="ui-denoms" role="group" aria-label="Anzahl je Schein und Münze">
+                  {DENOMINATIONS.map(([denomination, label]) => (
+                    <Field label={label} key={denomination}>
                       <input
+                        className="ui-input"
                         name={`denomination-${denomination}`}
                         type="number"
                         inputMode="numeric"
@@ -701,68 +542,42 @@ export default function FundsPage() {
                         autoComplete="off"
                         value={denomCounts[denomination] || ""}
                         onChange={(event) =>
-                          setDenomCounts((current) => ({
-                            ...current,
-                            [denomination]:
-                              Number.parseInt(event.target.value, 10) || 0,
-                          }))
+                          setDenomCounts((current) => ({ ...current, [denomination]: Number.parseInt(event.target.value, 10) || 0 }))
                         }
                         placeholder="0"
                       />
-                    </label>
+                    </Field>
                   ))}
                 </div>
               )}
 
-              <label className={`${styles.formField} ${styles.formFieldFull}`}>
-                <span>Notiz oder Anlass</span>
-                <input
-                  name="countNote"
-                  type="text"
-                  autoComplete="off"
-                  value={countNote}
-                  onChange={(event) => setCountNote(event.target.value)}
-                  placeholder="Zum Beispiel Kuchenverkauf"
-                />
-              </label>
-
-              <div className={styles.countPreview} aria-label="Zählvorschau">
-                <div><span>Buchbestand</span><strong>{euro(cashBox.balance)}</strong></div>
-                <div><span>Gezählt</span><strong>{euro(activeCountedAmount)}</strong></div>
-                <div>
-                  <span>Differenz</span>
-                  <strong className={Math.abs(currentDiffPreview) < 0.01 ? styles.positive : styles.negative}>
-                    {currentDiffPreview > 0 ? "+" : ""}{euro(currentDiffPreview)}
-                  </strong>
-                </div>
+              <div className="ui-count-result" aria-live="polite" aria-label="Zählvorschau">
+                <span><small>Gezählt</small><b>{euro(activeCountedAmount)}</b></span>
+                <span data-tone={Math.abs(currentDiffPreview) < 0.01 ? "success" : "danger"}>
+                  <small>Differenz</small>
+                  <b>{currentDiffPreview > 0 ? "+" : ""}{euro(currentDiffPreview)}</b>
+                </span>
               </div>
 
-              {countError ? (
-                <p
-                  id="count-form-error"
-                  className={styles.formError}
-                  role="alert"
-                >
-                  {countError}
-                </p>
-              ) : null}
-            </div>
-
-            <footer className={styles.modalFooter}>
-              <DialogCloseButton
-                className={styles.secondaryButton}
-                disabled={countSaving}
-              >
-                Abbrechen
-              </DialogCloseButton>
-              <button type="submit" className={styles.primaryButton} disabled={countSaving} aria-busy={countSaving}>
+              <div className="ui-field-grid">
+                <Field label="Gezählt von">
+                  <input className="ui-input" name="auditor" autoComplete="off" required value={countPerson} onChange={(event) => setCountPerson(event.target.value)} placeholder="Name" />
+                </Field>
+                <Field label="Notiz oder Anlass">
+                  <input className="ui-input" name="countNote" autoComplete="off" value={countNote} onChange={(event) => setCountNote(event.target.value)} placeholder="z. B. Kuchenverkauf" />
+                </Field>
+              </div>
+              {countError ? <Alert tone="danger">{countError}</Alert> : null}
+            </ModalBody>
+            <ModalFooter>
+              <ModalCancel disabled={countSaving} />
+              <Button type="submit" variant="primary" disabled={countSaving} aria-busy={countSaving}>
                 {countSaving ? "Wird gespeichert …" : "Kassensturz speichern"}
-              </button>
-            </footer>
+              </Button>
+            </ModalFooter>
           </form>
         </Dialog>
       ) : null}
-
-    </section>
+    </>
   );
 }

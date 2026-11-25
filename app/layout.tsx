@@ -1,10 +1,6 @@
-import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
-import "./motion.css";
-import "./ledger-tokens.css";
-import "./orchard-theme.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import ClerkThemeProvider from "@/components/clerk-theme-provider";
 
@@ -31,9 +27,15 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#fafafa",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+  ],
   colorScheme: "light dark",
 };
+
+/* Runs before first paint so the stored theme applies without a flash. */
+const themeScript = `try{if(localStorage.getItem("abi-theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}`;
 
 export default function RootLayout({
   children,
@@ -44,11 +46,15 @@ export default function RootLayout({
     <html
       lang="de"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
           <ClerkThemeProvider>
-            <TooltipProvider>{children}</TooltipProvider>
+            {children}
           </ClerkThemeProvider>
         </ThemeProvider>
       </body>

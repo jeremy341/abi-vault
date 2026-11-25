@@ -1,12 +1,11 @@
 "use client";
 
 import { useAuth, useOrganizationList } from "@clerk/nextjs";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { acceptRoleInviteLink } from "@/features/people/actions/invite-links";
-import AbiLogo from "@/components/AbiLogo";
-import styles from "@/components/ui/entry-panel.module.css";
+import EntryBar from "@/components/EntryBar";
+import { ButtonLink } from "@/components/kit";
 
 export default function JoinPage({ params }: { params: Promise<{ token: string }> }) {
   const router = useRouter();
@@ -60,50 +59,42 @@ export default function JoinPage({ params }: { params: Promise<{ token: string }
 
   if (!isLoaded || !token) {
     return (
-      <main className={styles.page}>
-        <section className={styles.section}>
-          <div className={`${styles.panel} ${styles.status}`} role="status">
-            Einladung wird geladen …
-          </div>
-        </section>
-      </main>
+      <div className="entry">
+        <EntryBar />
+        <main className="entry-main">
+          <p className="ui-inline-loading" role="status">
+            <span className="ui-spinner" aria-hidden="true" /> Einladung wird geladen …
+          </p>
+        </main>
+      </div>
     );
   }
 
   if (!isSignedIn) {
     return (
-      <main className={styles.page}>
-        <header className={styles.header}>
-          <AbiLogo />
-        </header>
-        <section className={styles.section}>
-          <div className={styles.panel}>
-            <h1 className={styles.heading}>Arbeitsbereich beitreten</h1>
-            <p className={styles.description}>
-              Erstelle ein Konto bei Clerk, um diesem Arbeitsbereich beizutreten. Deine Rolle wird automatisch aus diesem Link übernommen.
-            </p>
-            <Link
-              href={`/sign-up?redirect_url=${encodeURIComponent(`/join/${token}`)}`}
-              className={`${styles.action} mt-5`}
-            >
-              Konto mit Clerk erstellen
-            </Link>
+      <div className="entry">
+        <EntryBar />
+        <main className="entry-main">
+          <div className="entry-panel">
+            <div>
+              <h1 className="entry-title">Arbeitsbereich beitreten</h1>
+              <p className="entry-desc">Erstelle ein Konto, um beizutreten. Deine Rolle wird aus diesem Link übernommen.</p>
+            </div>
+            <ButtonLink href={`/sign-up?redirect_url=${encodeURIComponent(`/join/${token}`)}`} variant="primary" size="lg">
+              Konto erstellen
+            </ButtonLink>
           </div>
-        </section>
-      </main>
+        </main>
+      </div>
     );
   }
 
   return (
-    <main className={styles.page}>
-      <header className={styles.header}>
-        <AbiLogo />
-      </header>
-      <section className={styles.section}>
-        <div className={`${styles.panel} ${styles.status}`} role="status">
-          {message}
-        </div>
-      </section>
-    </main>
+    <div className="entry">
+      <EntryBar />
+      <main className="entry-main">
+        <p className="entry-desc" role="status">{message}</p>
+      </main>
+    </div>
   );
 }

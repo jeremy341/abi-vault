@@ -1,6 +1,5 @@
 import { SignIn } from "@clerk/nextjs";
-import AbiLogo from "@/components/AbiLogo";
-import styles from "@/components/ui/entry-panel.module.css";
+import EntryBar from "@/components/EntryBar";
 
 export default async function SignInPage({
   searchParams,
@@ -13,25 +12,18 @@ export default async function SignInPage({
     : "/dashboard";
 
   return (
-    <main className={styles.page}>
-      <header className={styles.header}>
-        <AbiLogo />
-      </header>
-
-      <section className={styles.section}>
-        <div className={styles.panel}>
+    <div className="entry">
+      <EntryBar />
+      <main className="entry-main">
+        <div className="entry-panel">
           {/* Clerk's own card header is hidden, so the page supplies the visible heading. */}
           <div>
-            <h1 className={styles.heading}>Anmelden</h1>
-            <p className={styles.description}>
-              Melde dich bei Abi Vault an, um deinen Arbeitsbereich zu öffnen.
-            </p>
+            <h1 className="entry-title">Anmelden</h1>
+            <p className="entry-desc">Melde dich an, um deinen Arbeitsbereich zu öffnen.</p>
           </div>
-          <div className={styles.form}>
-            <SignIn fallbackRedirectUrl={redirectUrl} />
-          </div>
+          <SignIn fallbackRedirectUrl={redirectUrl} />
         </div>
-      </section>
-    </main>
+      </main>
+    </div>
   );
 }

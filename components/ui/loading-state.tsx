@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import styles from "./loading-state.module.css";
 
 export type LoadingState = {
   loading: boolean;
@@ -14,10 +13,7 @@ export function useDelayedLoading(loading: boolean, delay = 160) {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    const timer = window.setTimeout(
-      () => setVisible(loading),
-      loading ? delay : 0,
-    );
+    const timer = window.setTimeout(() => setVisible(loading), loading ? delay : 0);
     return () => window.clearTimeout(timer);
   }, [delay, loading]);
 
@@ -26,35 +22,46 @@ export function useDelayedLoading(loading: boolean, delay = 160) {
 
 export function LoadingStatus({ loading, label = "Inhalte werden geladen…" }: { loading: boolean; label?: string }) {
   if (!loading) return null;
-  return <span className={styles.status} role="status" aria-live="polite">{label}</span>;
+  return <span className="sr-only" role="status" aria-live="polite">{label}</span>;
 }
 
+/** A number or word that shimmers in place until its data arrives, without moving the layout. */
 export function LoadingText({ loading, children, className }: { loading: boolean; children: ReactNode; className?: string }) {
-  return <span aria-hidden={loading || undefined} className={cn(styles.textSlot, loading && styles.loadingText, className)}>{children}</span>;
+  return (
+    <span aria-hidden={loading || undefined} className={cn(loading && "ui-loading-text", className)}>
+      {children}
+    </span>
+  );
 }
 
 export function LoadingBlock({ loading, children, className }: { loading: boolean; children?: ReactNode; className?: string }) {
   if (!loading) return <>{children}</>;
-  return <div aria-hidden="true" className={cn(styles.loadingBlock, className)} />;
+  return <div aria-hidden="true" className={cn("ui-skeleton", className)} />;
 }
 
 export function InlineLoading({ label = "Wird geladen…", className }: { label?: string; className?: string }) {
-  return <span className={cn(styles.inlineLoading, className)} role="status"><span className={styles.spinner} aria-hidden="true" />{label}</span>;
+  return (
+    <span className={cn("ui-inline-loading", className)} role="status">
+      <span className="ui-spinner" aria-hidden="true" />
+      {label}
+    </span>
+  );
 }
 
-export function LoadingCollection({ loading, knownItemCount = 0, emptyHeight, children, label }: LoadingState & { emptyHeight: string; children: ReactNode; label: string }) {
+export function LoadingCollection({ loading, knownItemCount = 0, children, label }: LoadingState & { emptyHeight?: string; children: ReactNode; label: string }) {
   if (!loading || knownItemCount > 0) return <>{children}</>;
   return (
-    <div
-      className={styles.collectionLoading}
-      style={{
-        minHeight: emptyHeight,
-        height: emptyHeight === "100%" ? "100%" : undefined,
-      } as CSSProperties}
-      data-loading-collection="true"
-      aria-busy="true"
-    >
-      <InlineLoading label={label} />
+    <div className="ui-skeleton-rows" role="status" aria-label={label} aria-busy="true" data-loading-collection="true">
+      {[0, 1, 2].map((index) => (
+        <div className="ui-skeleton-row" key={index} aria-hidden="true">
+          <span className="ui-skeleton" style={{ width: "2.5rem", height: "2.5rem", flexShrink: 0 }} />
+          <span style={{ display: "grid", gap: "0.375rem", flex: 1 }}>
+            <span className="ui-skeleton" style={{ width: `${58 - index * 9}%` }} />
+            <span className="ui-skeleton" style={{ width: `${34 - index * 4}%`, height: "0.625rem" }} />
+          </span>
+          <span className="ui-skeleton" style={{ width: "4.5rem", flexShrink: 0 }} />
+        </div>
+      ))}
     </div>
   );
 }

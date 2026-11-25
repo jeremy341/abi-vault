@@ -1,8 +1,8 @@
 "use client";
 
-import { Check, CircleAlert, Download, Eye, X } from "lucide-react";
-import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
-import styles from "./ReceiptReviewDialog.module.css";
+import { Check, CircleAlert, Download, RotateCcw, X } from "lucide-react";
+import { Dialog } from "@/components/ui/dialog";
+import { Alert, Button, Facts, ModalBody, ModalFooter, ModalHeader, Status } from "@/components/kit";
 
 export type ReceiptReviewDecision = "approved" | "rejected" | "pending";
 
@@ -46,6 +46,11 @@ function formatTimestamp(value: string | null | undefined) {
     : date.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
 }
 
+function person(name: string, when: string | null | undefined) {
+  const stamp = formatTimestamp(when);
+  return stamp ? `${name} · ${stamp}` : name;
+}
+
 export function ReceiptReviewDialog({
   receipt,
   previewUrl,
@@ -57,87 +62,70 @@ export function ReceiptReviewDialog({
   onDecision,
 }: ReceiptReviewDialogProps) {
   const isPdf = receipt.type === "PDF";
+  const tone = receipt.status === "Geprüft" ? "success" : receipt.status === "Ungültig" ? "danger" : "warning";
+
   return (
-    <Dialog
-      label="Beleg prüfen"
-      onClose={() => { if (!saving) onClose(); }}
-      overlayClassName={styles.overlay}
-      dialogClassName={styles.dialog}
-    >
-      <header className={styles.header}>
-        <div>
-          <span className={styles.eyebrow}>Belegprüfung</span>
-          <h2>Beleg prüfen</h2>
-          <p>{receipt.file}</p>
-        </div>
-        <DialogCloseButton className={styles.closeButton} disabled={saving} aria-label="Dialog schließen">
-          <X aria-hidden="true" />
-        </DialogCloseButton>
-      </header>
-
-      <div className={styles.reviewLayout}>
-        <div className={styles.previewFrame}>
-          {previewLoading ? (
-            <div className={styles.previewState} role="status">Beleg wird geladen…</div>
-          ) : previewUrl ? (
-            isPdf ? (
-              <iframe title={`Vorschau von ${receipt.file}`} src={previewUrl} />
-            ) : (
-              <>
-                {/* Signed storage URLs are runtime-specific, so this preview remains a native image. */}
-                {/* eslint-disable-next-line @next/next/no-img-element -- signed storage URLs are not known to next/image at build time. */}
+    <Dialog label="Beleg prüfen" size="xl" onClose={() => { if (!saving) onClose(); }}>
+      <ModalHeader title="Beleg prüfen" description={receipt.file} closeDisabled={saving} />
+      <ModalBody>
+        <div className="ui-review">
+          <div className="ui-review-preview">
+            {previewLoading ? (
+              <span className="ui-inline-loading" role="status">
+                <span className="ui-spinner" aria-hidden="true" /> Beleg wird geladen…
+              </span>
+            ) : previewUrl ? (
+              isPdf ? (
+                <iframe title={`Vorschau von ${receipt.file}`} src={previewUrl} />
+              ) : (
+                /* eslint-disable-next-line @next/next/no-img-element -- signed storage URLs are not known to next/image at build time. */
                 <img width="1200" height="900" src={previewUrl} alt={`Vorschau des Belegs ${receipt.file}`} />
-              </>
-            )
-          ) : (
-            <div className={styles.previewState}>
-              <CircleAlert aria-hidden="true" />
-              <span>{previewError || "Die Vorschau konnte nicht geladen werden."}</span>
-            </div>
-          )}
-        </div>
-
-        <aside className={styles.contextRail} aria-label="Belegdetails">
-          <div className={styles.meta}>
-            <div><span>Transaktion</span><strong>{receipt.transaction}</strong></div>
-            <div><span>Datum</span><strong>{receipt.date}</strong></div>
-            <div><span>Betrag</span><strong>{receipt.amount.toLocaleString("de-DE", { style: "currency", currency: "EUR" })}</strong></div>
-            <div><span>Aktueller Status</span><strong>{receipt.status}</strong></div>
-            {receipt.createdByName ? <div><span>Erstellt von</span><strong>{receipt.createdByName}</strong><small>{formatTimestamp(receipt.createdAt)}</small></div> : null}
-            {receipt.uploadedByName ? <div><span>Hochgeladen von</span><strong>{receipt.uploadedByName}</strong><small>{formatTimestamp(receipt.uploadedAt)}</small></div> : null}
-            {receipt.reviewedByName ? <div><span>Geprüft von</span><strong>{receipt.reviewedByName}</strong><small>{formatTimestamp(receipt.reviewedAt)}</small></div> : null}
+              )
+            ) : (
+              <span className="ui-inline-loading">
+                <CircleAlert aria-hidden="true" width={18} height={18} />
+                {previewError || "Die Vorschau konnte nicht geladen werden."}
+              </span>
+            )}
           </div>
 
-          {previewUrl ? (
-            <a className={styles.downloadLink} href={previewUrl} target="_blank" rel="noreferrer" download={receipt.file}>
-              <Download aria-hidden="true" />
-              Beleg herunterladen
-            </a>
-          ) : null}
-        </aside>
-      </div>
-
-      {error ? <p className={styles.error} role="alert">{error}</p> : null}
-
-      <footer className={styles.footer}>
-        <span className={styles.footerHint}>Entscheidung speichern</span>
-        <div className={styles.actions}>
-          {(["pending", "rejected", "approved"] as const).map((decision) => (
-            <button
-              type="button"
-              key={decision}
-              className={`${styles.decisionButton} ${styles[decision]} ${receipt.status === decisionLabel(decision) ? styles.current : ""}`}
-              aria-current={receipt.status === decisionLabel(decision) ? "true" : undefined}
-              onClick={() => onDecision(decision)}
-              disabled={saving}
-              aria-busy={saving}
-            >
-              {decision === "approved" ? <Check aria-hidden="true" /> : decision === "rejected" ? <X aria-hidden="true" /> : <Eye aria-hidden="true" />}
-              {saving ? "Speichern …" : decisionLabel(decision)}
-            </button>
-          ))}
+          <aside aria-label="Belegdetails">
+            <Facts
+              items={[
+                { label: "Status", value: <Status tone={tone}>{receipt.status}</Status> },
+                { label: "Transaktion", value: receipt.transaction },
+                { label: "Datum", value: receipt.date },
+                { label: "Betrag", value: receipt.amount.toLocaleString("de-DE", { style: "currency", currency: "EUR" }) },
+                ...(receipt.createdByName ? [{ label: "Erstellt von", value: person(receipt.createdByName, receipt.createdAt) }] : []),
+                ...(receipt.uploadedByName ? [{ label: "Hochgeladen von", value: person(receipt.uploadedByName, receipt.uploadedAt) }] : []),
+                ...(receipt.reviewedByName ? [{ label: "Geprüft von", value: person(receipt.reviewedByName, receipt.reviewedAt) }] : []),
+              ]}
+            />
+            {previewUrl ? (
+              <a className="ui-btn" data-variant="secondary" data-block="true" href={previewUrl} target="_blank" rel="noreferrer" download={receipt.file}>
+                <Download aria-hidden="true" /> Beleg herunterladen
+              </a>
+            ) : null}
+          </aside>
         </div>
-      </footer>
+        {error ? <Alert tone="danger">{error}</Alert> : null}
+      </ModalBody>
+      <ModalFooter>
+        {(["pending", "rejected", "approved"] as const).map((decision) => (
+          <Button
+            key={decision}
+            variant={decision === "approved" ? "primary" : decision === "rejected" ? "danger" : "ghost"}
+            data-push={decision === "pending" ? "start" : undefined}
+            aria-current={receipt.status === decisionLabel(decision) ? "true" : undefined}
+            onClick={() => onDecision(decision)}
+            disabled={saving}
+            aria-busy={saving}
+          >
+            {decision === "approved" ? <Check aria-hidden="true" /> : decision === "rejected" ? <X aria-hidden="true" /> : <RotateCcw aria-hidden="true" />}
+            {saving ? "Speichern …" : decisionLabel(decision)}
+          </Button>
+        ))}
+      </ModalFooter>
     </Dialog>
   );
 }

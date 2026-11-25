@@ -389,3 +389,21 @@
     transform: none;
   }
 }
+
+/* A card is a physical object: it keeps these colours in both themes. */
+.cardFrame {
+  --accent: #111114;
+  --accent-deep: #1f1f1f;
+  --accent-soft: #f1f1ef;
+  --neutral-ink: #111111;
+  --neutral-surface: #ffffff;
+  --neutral-app: #ececea;
+  --ui-border: #d8d8d6;
+  --ui-border-subtle: #e8e8e6;
+  --ui-border-focus: #111111;
+  --ui-surface: #ffffff;
+  --ui-card-shadow: none;
+  --ui-mono-font: var(--font-code);
+  --spring-snap: var(--ease-snap);
+  --radius-pill: var(--r-pill);
+}

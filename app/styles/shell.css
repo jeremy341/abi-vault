@@ -1,0 +1,154 @@
+/*
+ * App frame. The document scrolls; the sidebar stays put beside it. There is no
+ * topbar: each page's own header is the only thing above its content.
+ */
+
+@layer components {
+  .shell { display: grid; grid-template-columns: 15rem minmax(0, 1fr); min-height: 100dvh; }
+  .shell[data-presentation="tablet"] { grid-template-columns: 5rem minmax(0, 1fr); }
+  .shell[data-presentation="phone"] { display: block; }
+
+  .shell-side {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    height: 100dvh;
+    padding: 1.25rem 0.875rem 1rem;
+    overflow-y: auto;
+    scrollbar-width: none;
+    border-right: 1px solid var(--border);
+  }
+
+  .shell-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    flex-shrink: 0;
+    min-height: 2.75rem;
+    padding: 0 0.5rem;
+    border-radius: var(--r-control);
+    color: inherit;
+    text-decoration: none;
+  }
+  .shell-mark {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.125rem;
+    height: 2.125rem;
+    border-radius: calc(var(--r-control) * var(--corner-scale));
+    corner-shape: var(--corner);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 1rem;
+    font-weight: var(--w-semibold);
+  }
+  .shell-brand-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+  .shell-brand-text b { font-size: var(--fs-headline); }
+  .shell-brand-text span { font-size: var(--fs-caption); color: var(--text-faint); }
+
+  .shell-nav { display: flex; flex-direction: column; flex-shrink: 0; gap: 0.1875rem; }
+  .shell-side > .shell-nav + .shell-nav { padding-top: 1.25rem; border-top: 1px solid var(--border); }
+  .shell-link {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: var(--h-nav);
+    padding: 0 0.75rem;
+    border-radius: calc(var(--r-control) * var(--corner-scale));
+    corner-shape: var(--corner);
+    color: var(--text-muted);
+    text-decoration: none;
+    transition: background-color var(--t-fast) ease, color var(--t-fast) ease;
+  }
+  .shell-link svg { width: 1.125rem; height: 1.125rem; flex-shrink: 0; stroke-width: 1.75; }
+  .shell-link:hover { background: var(--hover); color: var(--text); }
+  .shell-link:focus-visible { outline-offset: -2px; }
+  .shell-link[aria-current="page"] { background: var(--bg-surface); color: var(--text); font-weight: var(--w-semibold); }
+  :root.dark .shell-link[aria-current="page"] { background: var(--bg-raised); }
+
+  .shell-foot { display: flex; align-items: center; flex-shrink: 0; gap: 0.5rem; margin-top: auto; padding: 0.5rem 0.25rem 0; }
+  .shell-account { display: flex; align-items: center; flex: 1; gap: 0.625rem; min-width: 0; font-size: var(--fs-callout); color: var(--text-muted); }
+
+  .shell[data-presentation="tablet"] .shell-side { align-items: center; padding-inline: 0.625rem; }
+  .shell[data-presentation="tablet"] .shell-brand { padding: 0; }
+  .shell[data-presentation="tablet"] .shell-brand-text,
+  .shell[data-presentation="tablet"] .shell-link span,
+  .shell[data-presentation="tablet"] .shell-account span { display: none; }
+  .shell[data-presentation="tablet"] .shell-link { justify-content: center; width: 2.75rem; min-height: 2.75rem; padding: 0; }
+  .shell[data-presentation="tablet"] .shell-foot { flex-direction: column; }
+
+  .shell-main { min-width: 0; outline: none; }
+  .shell[data-presentation="phone"] .shell-main {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
+  }
+
+  /* Phone dock: floating glass capsule */
+  .shell-dock {
+    position: fixed;
+    right: 0.75rem;
+    bottom: calc(0.625rem + env(safe-area-inset-bottom));
+    left: 0.75rem;
+    z-index: var(--z-nav);
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.125rem;
+    padding: 0.3125rem;
+    border-radius: var(--r-pill);
+    background: var(--bg-raised);
+    backdrop-filter: blur(18px) saturate(1.6);
+    -webkit-backdrop-filter: blur(18px) saturate(1.6);
+    box-shadow: var(--shadow-glass);
+  }
+  .shell-dock-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.1875rem;
+    min-width: 0;
+    min-height: 3.25rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-pill);
+    background: none;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.6875rem;
+    font-weight: var(--w-medium);
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .shell-dock-item svg { width: 1.25rem; height: 1.25rem; stroke-width: 1.75; }
+  .shell-dock-item span { max-width: 100%; overflow-x: clip; text-overflow: ellipsis; white-space: nowrap; }
+  .shell-dock-item[data-active="true"] { background: var(--fill); color: var(--text); font-weight: var(--w-semibold); }
+}
+
+/* The phone "Mehr" sheet sits in a portal above the dock. */
+.shell-sheet {
+  max-height: 85dvh;
+  overflow-y: auto;
+  gap: 0;
+  border-radius: calc(var(--r-sheet) * var(--corner-scale)) calc(var(--r-sheet) * var(--corner-scale)) 0 0;
+  corner-shape: var(--corner);
+  background: var(--bg-raised);
+  padding: 0 0.75rem calc(1rem + env(safe-area-inset-bottom));
+}
+.shell-sheet .shell-link { min-height: 3.25rem; font-size: var(--fs-headline); color: var(--text); }
+.shell-sheet .shell-foot { margin-top: 0.75rem; padding: 0.75rem 0.5rem 0; border-top: 1px solid var(--border); }
+
+.shell-skip {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: var(--z-modal);
+  padding: 0.5rem 0.875rem;
+  border-radius: var(--r-control);
+  background: var(--accent);
+  color: var(--on-accent);
+  transform: translateY(-200%);
+}
+.shell-skip:focus-visible { transform: none; }

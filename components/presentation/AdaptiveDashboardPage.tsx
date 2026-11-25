@@ -1,329 +1,290 @@
 "use client";
 
-import Link from "next/link";
-import { useState, type ReactNode } from "react";
-import { ArrowRight, CalendarDays, Plus, ReceiptText, Target, WalletCards, X } from "lucide-react";
+import { useState } from "react";
+import { ArrowDownLeft, ArrowUpRight, Plus, ReceiptText, Target, WalletCards } from "lucide-react";
 import AccountCard from "@/components/dashboard/AccountCard";
-import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
-import {
-  CategoryRow,
-  DashboardError,
-  GoalRow,
-  PanelHeader,
-  ReviewRow,
-  TransactionRow,
-  type DashboardCategoryView,
-  type DashboardGoalView,
-  type DashboardReviewView,
-  type DashboardTransactionView,
-} from "@/components/dashboard/DashboardPanels";
-import { usePresentationMode } from "@/hooks/use-presentation-mode";
-import { useDashboardSnapshot, type DashboardSnapshot } from "@/hooks/use-dashboard-snapshot";
+import { Dialog } from "@/components/ui/dialog";
 import { LoadingCollection, LoadingStatus, LoadingText } from "@/components/ui/loading-state";
+import {
+  Alert,
+  Bars,
+  Button,
+  ButtonLink,
+  Card,
+  EmptyState,
+  Hero,
+  List,
+  Meter,
+  ModalBody,
+  ModalHeader,
+  Page,
+  Ratio,
+  Row,
+  Status,
+  Tile,
+  type HeroFact,
+} from "@/components/kit";
+import { useDashboardSnapshot, type DashboardSnapshot } from "@/hooks/use-dashboard-snapshot";
 import { mapWalletToCashRegisterCard } from "@/lib/finance/cash-register-card";
-import styles from "@/app/dashboard/dashboard-adaptive.module.css";
-import desktopStyles from "@/app/dashboard/dashboard-desktop.module.css";
-import shared from "@/app/dashboard/dashboard.module.css";
+import { formatEuro } from "@/lib/ledger/format";
 
-function displayMinor(value: string) {
-  return (Number(value) / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+const RECENT_LIMIT = 7;
+
+function parseDay(date: string) {
+  const parsed = new Date(date.length === 10 ? `${date}T00:00:00` : date);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-function formatLastTransaction(date: string | undefined) {
-  if (!date) return "Noch keine Transaktionen";
-  const parsed = new Date(date);
-  if (Number.isNaN(parsed.getTime())) return "Noch keine Transaktionen";
+function shortDay(date: string) {
+  return parseDay(date)?.toLocaleDateString("de-DE", { day: "numeric", month: "short" }) ?? date;
+}
 
+function fullDay(date: string) {
+  return parseDay(date)?.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) ?? date;
+}
+
+function daysAgo(date: string) {
+  const parsed = parseDay(date);
+  if (!parsed) return "";
   const days = Math.max(0, Math.floor((Date.now() - parsed.getTime()) / 86_400_000));
-  const time = parsed.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-  if (days === 0) return `${time}, heute`;
-  if (days === 1) return `${time}, vor 1 Tag`;
-  return `${time}, vor ${days} Tagen`;
+  if (days === 0) return "heute";
+  if (days === 1) return "gestern";
+  return `vor ${days} Tagen`;
 }
 
-function displayDashboardTransactions(snapshot: DashboardSnapshot | null): DashboardTransactionView[] {
-  if (!snapshot) return [];
-  return snapshot.transactions.map((item) => ({
-    title: item.title,
-    category: item.category,
-    date: item.date,
-    amount: `${Number(item.amountMinor) >= 0 ? "+" : ""}${displayMinor(item.amountMinor)}`,
-  }));
-}
-
-function displayDashboardGoals(snapshot: DashboardSnapshot | null): DashboardGoalView[] {
-  if (!snapshot) return [];
-  return snapshot.goals.map((goal) => {
-    const target = Number(goal.target_amount_minor) / 100;
-    const saved = Number(goal.saved_amount_minor) / 100;
-    return {
-      title: goal.title,
-      target: target.toLocaleString("de-DE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }),
-      saved: `${saved.toLocaleString("de-DE", { style: "currency", currency: "EUR" })} gesammelt`,
-      progress: target ? Math.round((saved / target) * 100) : 0,
-      date: new Date(`${goal.deadline}T00:00:00`).toLocaleDateString("de-DE"),
-    };
-  });
-}
-
-function displayDashboardCategories(snapshot: DashboardSnapshot | null): DashboardCategoryView[] {
-  if (!snapshot) return [];
-  return snapshot.categories.map((item) => ({
-    title: item.name,
-    amount: displayMinor(item.amountMinor),
-    progress: item.progress,
-  }));
-}
-
-function displayDashboardReviews(snapshot: DashboardSnapshot | null): DashboardReviewView[] {
-  if (!snapshot) return [];
-  return snapshot.transactions
-    .filter((item) => item.reviewStatus !== "Geprüft")
-    .map((item) => ({
-      title: item.title,
-      detail: item.receipt ? "Belegstatus offen" : "Bargeldzahlung ohne Beleg",
-      href: "/dashboard/transactions",
-    }));
-}
-
-function sumIncome(snapshot: DashboardSnapshot | null) {
-  if (!snapshot) return 0;
-  return snapshot.transactions
-    .filter((item) => Number(item.amountMinor) >= 0)
-    .reduce((sum, item) => sum + Number(item.amountMinor), 0);
-}
-
-function sumExpenses(snapshot: DashboardSnapshot | null) {
-  if (!snapshot) return 0;
-  return snapshot.transactions
-    .filter((item) => Number(item.amountMinor) < 0)
-    .reduce((sum, item) => sum + Math.abs(Number(item.amountMinor)), 0);
-}
-
-function EmptyNote({ children }: { children: ReactNode }) {
-  return <p className={shared.emptyNote}>{children}</p>;
-}
-
-function ReviewSection({ items, loading }: { items: DashboardReviewView[]; loading: boolean }) {
-  return (
-    <article className={shared.panel}>
-      <PanelHeader
-        title="Zu prüfen"
-        description="Aufgaben mit Handlungsbedarf"
-        value={
-          <span className={shared.panelValue}>
-            <LoadingText loading={loading}>{`${items.length} Vorgänge`}</LoadingText>
-          </span>
-        }
-      />
-      <div className={shared.list}>
-        <LoadingCollection loading={loading} knownItemCount={items.length} emptyHeight="5rem" label="Prüfungen werden geladen…">
-          {items.length ? items.map((item, index) => <ReviewRow key={`${item.title}-${index}`} item={item} />) : <EmptyNote>Keine offenen Prüfungen.</EmptyNote>}
-        </LoadingCollection>
-      </div>
-    </article>
-  );
+function totals(snapshot: DashboardSnapshot | null) {
+  let income = 0;
+  let expenses = 0;
+  for (const item of snapshot?.transactions ?? []) {
+    const amount = Number(item.amountMinor);
+    if (amount >= 0) income += amount;
+    else expenses += Math.abs(amount);
+  }
+  return { income, expenses };
 }
 
 export default function AdaptiveDashboardPage() {
-  const mode = usePresentationMode();
   const { snapshot, loading, error, retry } = useDashboardSnapshot();
   const [selectedWalletId, setSelectedWalletId] = useState<string | null>(null);
   const [cardPreviewOpen, setCardPreviewOpen] = useState(false);
 
-  const transactionItems = displayDashboardTransactions(snapshot);
-  const goalItems = displayDashboardGoals(snapshot);
-  const categoryItems = displayDashboardCategories(snapshot);
-  const reviewItems = displayDashboardReviews(snapshot);
+  const transactions = snapshot?.transactions ?? [];
+  const goals = (snapshot?.goals ?? []).map((goal) => {
+    const target = Number(goal.target_amount_minor);
+    const saved = Number(goal.saved_amount_minor);
+    return {
+      title: goal.title,
+      target,
+      saved,
+      deadline: goal.deadline,
+      progress: target ? Math.round((saved / target) * 100) : 0,
+    };
+  });
+  const categories = snapshot?.categories ?? [];
+  const reviews = transactions.filter((item) => item.reviewStatus !== "Geprüft");
   const cashWallets = snapshot?.wallets.filter((wallet) => wallet.type === "cash") ?? [];
   const cashWallet = cashWallets.find((wallet) => wallet.id === selectedWalletId) ?? cashWallets[0] ?? null;
   const cashCard = cashWallet ? mapWalletToCashRegisterCard(cashWallet) : null;
-  const incomeTotal = sumIncome(snapshot);
-  const expenseTotal = sumExpenses(snapshot);
-  const lastTransaction = formatLastTransaction(snapshot?.transactions[0]?.date);
-  const cashHasCount = Boolean(cashWallet?.lastCountAt);
-  const cashCountMatches = cashHasCount && Math.abs(Number(cashWallet?.lastCountDifferenceMinor ?? 0)) < 0.01;
+  const { income, expenses } = totals(snapshot);
+  const lastDate = transactions[0]?.date;
+  const hasCount = Boolean(cashWallet?.lastCountAt);
+  const countMatches = hasCount && Math.abs(Number(cashWallet?.lastCountDifferenceMinor ?? 0)) < 0.01;
+  const nextGoal = goals.find((goal) => goal.progress < 100) ?? goals[0];
+  const pending = loading && !snapshot;
+
+  const facts: HeroFact[] = [
+    {
+      label: "Kassenprüfung",
+      value: !hasCount ? "Offen" : countMatches ? "Stimmt" : "Abweichung",
+      tone: !hasCount ? "warning" : countMatches ? "success" : "danger",
+      detail: cashWallet?.lastCountAt ? `Zuletzt am ${fullDay(cashWallet.lastCountAt)}` : "Noch nie gezählt",
+      href: "/dashboard/funds",
+    },
+    {
+      label: "Zu prüfen",
+      value: pending ? "…" : String(reviews.length),
+      tone: reviews.length ? "warning" : undefined,
+      detail: reviews.length ? "Buchungen mit offenem Beleg" : "Alles geprüft",
+      href: "/dashboard/transactions",
+    },
+    {
+      label: "Letzte Buchung",
+      value: lastDate ? shortDay(lastDate) : "Keine",
+      detail: lastDate ? daysAgo(lastDate) : "Noch nichts erfasst",
+      href: "/dashboard/transactions",
+    },
+    {
+      label: "Nächstes Ziel",
+      value: nextGoal ? `${nextGoal.progress} %` : "Keins",
+      detail: nextGoal ? nextGoal.title : "Noch kein Ziel angelegt",
+      href: "/dashboard/goals",
+    },
+  ];
+
+  const today = new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
 
   return (
-    <section
-      className={`${desktopStyles.page} ${mode === "tablet" ? styles.tabletPage : mode === "phone" ? styles.phonePage : ""}`}
+    <Page
+      title="Übersicht"
+      eyebrow={today}
       aria-label="Finanzübersicht"
       aria-busy={loading}
+      actions={
+        <>
+          <ButtonLink href="/dashboard/transactions" variant="primary">
+            <Plus aria-hidden="true" /> Transaktion erfassen
+          </ButtonLink>
+          <ButtonLink href="/dashboard/receipts">
+            <ReceiptText aria-hidden="true" /> Beleg hochladen
+          </ButtonLink>
+        </>
+      }
     >
       <LoadingStatus loading={loading} label="Finanzübersicht wird geladen…" />
-      {error ? <DashboardError message={error} onRetry={retry} /> : null}
+      {error ? (
+        <Alert tone="danger" action={<Button size="sm" onClick={retry}>Erneut laden</Button>}>
+          {error}
+        </Alert>
+      ) : null}
 
-      <header className={desktopStyles.banner} data-ui-slot="summary">
-        <div className={desktopStyles.bannerTop}>
-          <div className={desktopStyles.bannerIntro}>
-            <p className={desktopStyles.bannerContext}>
-              <CalendarDays aria-hidden="true" />
-              <span>Arbeitsbereich Abi 2026</span>
-            </p>
-            <h1>Finanzübersicht</h1>
-            <p className={desktopStyles.bannerDescription}>Klassenfinanzen auf einen Blick.</p>
+      <Hero
+        label={
+          cashWallets.length > 1 ? (
+            <>
+              <span>Kassenbestand</span>
+              <select
+                className="ui-input ui-hero-select"
+                aria-label="Kasse auswählen"
+                value={cashWallet?.id ?? ""}
+                onChange={(event) => setSelectedWalletId(event.target.value)}
+              >
+                {cashWallets.map((wallet) => <option key={wallet.id} value={wallet.id}>{wallet.name}</option>)}
+              </select>
+            </>
+          ) : (
+            <span>Kassenbestand{cashWallet ? ` · ${cashWallet.name}` : ""}</span>
+          )
+        }
+        value={
+          <LoadingText loading={pending}>
+            {cashWallet ? formatEuro(cashWallet.balanceMinor) : pending ? "0,00 €" : error ? "–" : "Keine Kasse"}
+          </LoadingText>
+        }
+        facts={facts}
+      >
+        <Ratio
+          a={{ label: "Einnahmen", amount: income, text: formatEuro(income) }}
+          b={{ label: "Ausgaben", amount: expenses, text: formatEuro(expenses) }}
+        />
+        {cashWallet ? (
+          <div className="ui-hero-actions">
+            <Button size="sm" onClick={() => setCardPreviewOpen(true)}>
+              <WalletCards aria-hidden="true" /> Karte ansehen
+            </Button>
           </div>
+        ) : null}
+      </Hero>
 
-          <div className={desktopStyles.bannerBalance}>
-            <span>Verfügbarer Kassenbestand</span>
-            <strong>
-              <LoadingText loading={loading && !cashWallet}>
-                {cashWallet ? displayMinor(cashWallet.balanceMinor) : loading ? "Kassen werden geladen…" : error ? "Daten nicht verfügbar" : "Keine Kasse angelegt"}
-              </LoadingText>
-            </strong>
-            <div className={desktopStyles.balanceActions}>
-              <Link href="/dashboard/funds" className={desktopStyles.bannerAccountLink}>
-                {cashWallet?.name ?? "Kassen öffnen"} <ArrowRight aria-hidden="true" />
-              </Link>
-              {mode === "desktop" && cashWallet ? (
-                <button
-                  type="button"
-                  className={desktopStyles.accountPreviewButton}
-                  aria-label={`${cashWallet.name} anzeigen`}
-                  onClick={() => setCardPreviewOpen(true)}
-                >
-                  <WalletCards aria-hidden="true" /> Karte ansehen
-                </button>
-              ) : null}
-            </div>
-          </div>
-        </div>
-
-        <div className={desktopStyles.bannerBottom}>
-          <div className={desktopStyles.bannerMeta}>
-            {cashWallets.length > 1 ? (
-              <label className={desktopStyles.walletSelect}>
-                <span>Kasse</span>
-                <select
-                  aria-label="Kasse auswählen"
-                  value={cashWallet?.id ?? ""}
-                  onChange={(event) => setSelectedWalletId(event.target.value)}
-                >
-                  {cashWallets.map((wallet) => <option key={wallet.id} value={wallet.id}>{wallet.name}</option>)}
-                </select>
-              </label>
+      <div className="ui-split">
+        <Card
+          title="Letzte Transaktionen"
+          flush
+          clip
+          actions={<ButtonLink href="/dashboard/transactions" variant="ghost" size="sm">Alle anzeigen</ButtonLink>}
+        >
+          <LoadingCollection loading={loading} knownItemCount={transactions.length} label="Transaktionen werden geladen…">
+            {transactions.length ? (
+              <List>
+                {transactions.slice(0, RECENT_LIMIT).map((item, index) => {
+                  const amount = Number(item.amountMinor);
+                  return (
+                    <Row
+                      key={`${item.title}-${index}`}
+                      href="/dashboard/transactions"
+                      leading={<Tile>{amount >= 0 ? <ArrowDownLeft /> : <ArrowUpRight />}</Tile>}
+                      title={item.title}
+                      subtitle={`${item.category} · ${fullDay(item.date)}`}
+                      trailing={
+                        <>
+                          <span className="ui-amount" data-tone={amount >= 0 ? "in" : undefined}>
+                            {formatEuro(item.amountMinor, { sign: "always" })}
+                          </span>
+                          {item.reviewStatus !== "Geprüft" ? <Status tone="warning">{item.reviewStatus}</Status> : null}
+                        </>
+                      }
+                    />
+                  );
+                })}
+              </List>
             ) : (
-              <span className={desktopStyles.workspaceContext}>Abi 2026</span>
+              <EmptyState
+                icon={<ReceiptText />}
+                title="Noch keine Transaktionen"
+                description="Die erste Einnahme oder Ausgabe erscheint hier."
+                action={<ButtonLink href="/dashboard/transactions" variant="primary">Transaktion erfassen</ButtonLink>}
+              />
             )}
-            {cashWallet ? (
-              <span className={desktopStyles.balanceStatus}>
-                {cashHasCount ? cashCountMatches ? "Abgleich stimmt" : "Abweichung prüfen" : "Noch nicht geprüft"}
-                <span aria-hidden="true">·</span>
-                <Link href="/dashboard/transactions">Letzte Transaktion: {lastTransaction}</Link>
-              </span>
-            ) : null}
-          </div>
+          </LoadingCollection>
+        </Card>
 
-          <div className={desktopStyles.bannerTotals} aria-label="Summe aller erfassten Buchungen">
-            <span>
-              <small>Einnahmen</small>
-              <strong><LoadingText loading={loading}>{displayMinor(String(incomeTotal))}</LoadingText></strong>
-            </span>
-            <span>
-              <small>Ausgaben</small>
-              <strong><LoadingText loading={loading}>{displayMinor(String(expenseTotal))}</LoadingText></strong>
-            </span>
-          </div>
+        <div className="ui-stack">
+          <Card title="Ausgaben nach Kategorie">
+            <LoadingCollection loading={loading} knownItemCount={categories.length} label="Ausgaben werden geladen…">
+              {categories.length ? (
+                <Bars
+                  label="Ausgaben nach Kategorie"
+                  items={categories.map((item) => ({
+                    name: item.name,
+                    detail: `${item.progress} %`,
+                    share: item.progress,
+                    value: formatEuro(item.amountMinor),
+                  }))}
+                />
+              ) : (
+                <p className="ui-muted">Noch keine Ausgaben erfasst.</p>
+              )}
+            </LoadingCollection>
+          </Card>
 
-          <nav className={desktopStyles.quickActions} aria-label="Schnellaktionen" data-ui-slot="toolbar">
-            <Link href="/dashboard/transactions" className={`${desktopStyles.quickAction} ${desktopStyles.quickActionPrimary}`}>
-              <Plus aria-hidden="true" /> Transaktion erfassen
-            </Link>
-            <Link href="/dashboard/receipts" className={desktopStyles.quickAction}>
-              <ReceiptText aria-hidden="true" /> Beleg hochladen
-            </Link>
-            <Link href="/dashboard/goals" className={desktopStyles.quickAction}>
-              <Target aria-hidden="true" /> Ziel ansehen
-            </Link>
-          </nav>
+          <Card
+            title="Ziele"
+            actions={goals.length ? <ButtonLink href="/dashboard/goals" variant="ghost" size="sm">Alle Ziele</ButtonLink> : undefined}
+          >
+            <LoadingCollection loading={loading} knownItemCount={goals.length} label="Ziele werden geladen…">
+              {goals.length ? (
+                <div className="ui-form">
+                  {goals.slice(0, 3).map((goal, index) => (
+                    <div key={`${goal.title}-${index}`} className="ui-goal-line">
+                      <span><b>{goal.title}</b><span>{goal.progress} %</span></span>
+                      <Meter value={goal.progress} label={`${goal.title}: ${goal.progress} Prozent`} />
+                      <small>
+                        {formatEuro(goal.saved)} von {formatEuro(goal.target)} · bis {fullDay(goal.deadline)}
+                      </small>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <EmptyState
+                  size="sm"
+                  icon={<Target />}
+                  title="Noch kein Ziel"
+                  description="Legt fest, wofür ihr sammelt."
+                  action={<ButtonLink href="/dashboard/goals">Ziel anlegen</ButtonLink>}
+                />
+              )}
+            </LoadingCollection>
+          </Card>
         </div>
-      </header>
-
-      <div className={desktopStyles.workspace} data-ui-slot="content">
-        <div className={desktopStyles.primaryColumn}>
-          <article className={shared.panel} data-ui-slot="primary-panel">
-            <PanelHeader
-              title="Letzte Transaktionen"
-              description="Aktuelle Bewegungen aus allen Kassen"
-              action={
-                <Link href="/dashboard/transactions">
-                  Alle anzeigen <ArrowRight aria-hidden="true" />
-                </Link>
-              }
-            />
-            {mode === "desktop" ? (
-              <div className={desktopStyles.txHeader} aria-hidden="true">
-                <span>Transaktion</span>
-                <span>Kategorie</span>
-                <span>Datum</span>
-                <span>Betrag</span>
-              </div>
-            ) : null}
-            <div className={shared.list} data-ui-slot="list-body">
-              <LoadingCollection loading={loading} knownItemCount={transactionItems.length} emptyHeight="12rem" label="Transaktionen werden geladen…">
-                {transactionItems.length ? transactionItems.map((item, index) => (
-                  <TransactionRow key={`${item.title}-${index}`} item={item} variant={mode === "desktop" ? "table" : "compact"} />
-                )) : <EmptyNote>Keine Transaktionen vorhanden.</EmptyNote>}
-              </LoadingCollection>
-            </div>
-          </article>
-        </div>
-
-        <aside className={desktopStyles.secondaryColumn} data-ui-slot="secondary-panel">
-          <article className={shared.panel}>
-            <PanelHeader
-              title="Ziele"
-              description="Fortschritt der wichtigsten Vorhaben"
-              action={<Link href="/dashboard/goals">Öffnen <ArrowRight aria-hidden="true" /></Link>}
-            />
-            <div className={shared.list}>
-              <LoadingCollection loading={loading} knownItemCount={goalItems.length} emptyHeight="7rem" label="Ziele werden geladen…">
-                {goalItems.length ? goalItems.map((goal, index) => <GoalRow key={`${goal.title}-${index}`} goal={goal} />) : <EmptyNote>Noch keine Ziele angelegt.</EmptyNote>}
-              </LoadingCollection>
-            </div>
-          </article>
-
-          <ReviewSection items={reviewItems} loading={loading} />
-
-          <article className={shared.panel}>
-            <PanelHeader
-              title="Ausgaben"
-              description="Nach Kategorie"
-              value={<span className={shared.panelValue}><LoadingText loading={loading}>{displayMinor(String(expenseTotal))}</LoadingText></span>}
-            />
-            <div className={shared.list}>
-              <LoadingCollection loading={loading} knownItemCount={categoryItems.length} emptyHeight="6rem" label="Ausgaben werden geladen…">
-                {categoryItems.length ? categoryItems.map((item, index) => <CategoryRow key={`${item.title}-${index}`} item={item} />) : <EmptyNote>Noch keine Ausgaben vorhanden.</EmptyNote>}
-              </LoadingCollection>
-            </div>
-          </article>
-        </aside>
       </div>
 
       {cardPreviewOpen && cashWallet ? (
-        <Dialog
-          label={`${cashWallet.name} anzeigen`}
-          onClose={() => setCardPreviewOpen(false)}
-          overlayClassName={desktopStyles.accountOverlay}
-          dialogClassName={desktopStyles.accountDialog}
-        >
-          <header className={desktopStyles.accountDialogHeader}>
-            <div>
-              <h2>{cashWallet.name}</h2>
-              <p>Kartenvorschau</p>
-            </div>
-            <DialogCloseButton aria-label="Dialog schließen">
-              <X aria-hidden="true" />
-            </DialogCloseButton>
-          </header>
-          <div className={desktopStyles.accountDialogCard}>
-            <AccountCard
-              details={cashCard?.details ?? { accountName: cashWallet.name }}
-              cardColor={cashCard?.details.color}
-            />
-          </div>
+        <Dialog label={`${cashWallet.name} anzeigen`} onClose={() => setCardPreviewOpen(false)} size="sm">
+          <ModalHeader title={cashWallet.name} description="Kassenkarte" />
+          <ModalBody className="ui-card-stage">
+            <AccountCard details={cashCard?.details ?? { accountName: cashWallet.name }} cardColor={cashCard?.details.color} />
+          </ModalBody>
         </Dialog>
       ) : null}
-    </section>
+    </Page>
   );
 }

@@ -55,8 +55,8 @@ Bankverbindungen lets an admin or supervisor connect the class bank account so t
 ## Brand Commitments
 
 - The name is Abi Vault.
-- The look stays black and white, with rounded corners that are tighter than today's but not square or fully boxed.
-- The dashboard layout (sidebar plus content, current page grids) stays.
+- The look stays black and white, with rounded corners that are not square or fully boxed.
+- Pages scroll and give content room. The layout follows `DESIGN.md`; the earlier "keep the current page grids" rule was lifted on 2026-11-26.
 
 ## Evidence on Hand
 

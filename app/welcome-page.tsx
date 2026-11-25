@@ -1,15 +1,21 @@
-import Link from "next/link";
+import { FileText, ReceiptText, WalletCards } from "lucide-react";
 import { auth } from "@clerk/nextjs/server";
-import AbiLogo from "@/components/AbiLogo";
+import EntryBar from "@/components/EntryBar";
+import { ButtonLink } from "@/components/kit";
 import { isLocalMode } from "@/lib/auth/local";
 import { welcomeLinksFor, type WelcomeLink } from "@/lib/auth/welcome-links";
-import styles from "./welcome-page.module.css";
 
 const linkContent: Record<WelcomeLink, { href: string; label: string }> = {
   signIn: { href: "/sign-in", label: "Anmelden" },
   signUp: { href: "/sign-up", label: "Registrieren" },
-  dashboard: { href: "/dashboard", label: "Übersicht" },
+  dashboard: { href: "/dashboard", label: "Zur Übersicht" },
 };
+
+const points = [
+  { icon: ReceiptText, title: "Jede Buchung nachvollziehbar", text: "Einnahmen und Ausgaben mit Kategorie, Kasse und der Person, die sie erfasst hat." },
+  { icon: FileText, title: "Belege direkt an der Ausgabe", text: "Kassenbon fotografieren, zuordnen und prüfen lassen." },
+  { icon: WalletCards, title: "Kasse zählen und abgleichen", text: "Gezählten Betrag mit dem Buchbestand vergleichen. Jede Prüfung bleibt im Protokoll." },
+];
 
 export default async function StartPage() {
   // Local mode has no sign-in, so every visitor is the local administrator.
@@ -17,32 +23,31 @@ export default async function StartPage() {
   const links = welcomeLinksFor(signedIn);
 
   return (
-    <main className={styles.page}>
-      <header className={styles.header}>
-        <AbiLogo />
-      </header>
-
-      <section className={`${styles.hero} flex flex-1 items-center justify-center px-6 py-16 text-center sm:py-20`}>
-        <div className={styles.copy}>
-          <h1 className={styles.title}>Klassenfinanzen, klar im Blick.</h1>
-
-          <p className={styles.lede}>
-            Einnahmen, Ausgaben, Belege und Spendenziele an einem Ort.
-          </p>
-
-          <nav aria-label="Einstieg" className={styles.actions}>
+    <div className="entry">
+      <EntryBar />
+      <main className="welcome">
+        <div className="welcome-head">
+          <h1 className="welcome-title">Klassenfinanzen, klar im Blick.</h1>
+          <p className="welcome-lede">Einnahmen, Ausgaben, Belege und Spendenziele eures Abi-Jahrgangs an einem Ort.</p>
+          <nav aria-label="Einstieg" className="ui-page-actions">
             {links.map((link) => (
-              <Link
-                key={link}
-                href={linkContent[link].href}
-                className={`action-link ${styles.action} ${link === "signUp" ? styles.secondary : styles.primary}`}
-              >
+              <ButtonLink key={link} href={linkContent[link].href} size="lg" variant={link === "signUp" ? "secondary" : "primary"}>
                 {linkContent[link].label}
-              </Link>
+              </ButtonLink>
             ))}
           </nav>
         </div>
-      </section>
-    </main>
+
+        <ul className="welcome-points">
+          {points.map((point) => (
+            <li key={point.title}>
+              <point.icon aria-hidden="true" />
+              <h2>{point.title}</h2>
+              <p>{point.text}</p>
+            </li>
+          ))}
+        </ul>
+      </main>
+    </div>
   );
 }

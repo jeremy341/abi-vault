@@ -1,21 +1,11 @@
 "use client";
 
-import {
-  ArrowRight,
-  CalendarDays,
-  Pencil,
-  Plus,
-  Target,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Plus, Target } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
-import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
-import { LoadingCollection, LoadingStatus, LoadingText } from "@/components/ui/loading-state";
-import styles from "./goals.module.css";
-import phoneStyles from "./goals-phone.module.css";
-import { usePresentationMode } from "@/hooks/use-presentation-mode";
+import { Alert, Button, Card, EmptyState, Facts, Field, Hero, Meter, ModalBody, ModalCancel, ModalFooter, ModalHeader, Page, Ratio, SkeletonRows } from "@/components/kit";
+import { Dialog } from "@/components/ui/dialog";
+import { LoadingStatus, LoadingText } from "@/components/ui/loading-state";
 import { getDashboardSnapshot } from "@/features/finance/actions/queries";
 import { createGoal } from "@/features/goals/actions/goals";
 import { archiveGoal, updateGoal } from "@/features/goals/actions/goal-mutations";
@@ -41,68 +31,7 @@ const euroPrecise = new Intl.NumberFormat("de-DE", {
   minimumFractionDigits: 2,
 });
 
-function PhoneGoalsView({
-  loading,
-  goals,
-  totalSaved,
-  totalTarget,
-  progress,
-  onEdit,
-}: {
-  loading: boolean;
-  goals: Goal[];
-  totalSaved: number;
-  totalTarget: number;
-  progress: number;
-  onEdit: (goal: Goal, index: number) => void;
-}) {
-  return (
-    <div className={phoneStyles.root} aria-busy={loading}>
-      <section id="goal-progress-panel" className={phoneStyles.hero} aria-label="Gesamtfortschritt" data-ui-slot="summary">
-        <span>Gesamt gespart</span>
-        <strong><LoadingText loading={loading}>{euro.format(totalSaved)}</LoadingText></strong>
-        <p>von <LoadingText loading={loading}>{euro.format(totalTarget)}</LoadingText></p>
-        <div className={phoneStyles.heroProgress}>
-          <b><LoadingText loading={loading}>{progress}%</LoadingText></b>
-          <span>erreicht</span>
-        </div>
-      </section>
-
-      <header id="goal-list-panel" className={phoneStyles.sectionHeader} data-ui-slot="list-header">
-        <h2>Sparziele</h2>
-      </header>
-      <div className={phoneStyles.goals} data-ui-slot="list-body">
-        <LoadingCollection loading={loading} knownItemCount={goals.length} emptyHeight="12rem" label="Ziele werden geladen…">
-          {goals.length ? goals.map((goal, index) => (
-            <button
-              type="button"
-              className={phoneStyles.goal}
-              key={`${goal.title}-${index}`}
-              onClick={() => onEdit(goal, index)}
-            >
-              <strong>{goal.title}</strong>
-              <b>{euro.format(goal.target)}</b>
-              <span className={phoneStyles.goalMeta}>
-                {euroPrecise.format(goal.saved)} gespart
-              </span>
-              <span className={phoneStyles.goalMeta}>{goal.progress}%</span>
-              <div className={phoneStyles.goalTrack} aria-hidden="true">
-                <i style={{ width: `${goal.progress}%` }} />
-              </div>
-              <span className={phoneStyles.goalFooter}>
-                <span>Ziel: {goal.date}</span>
-                <span>{euroPrecise.format(goal.target - goal.saved)} offen</span>
-              </span>
-            </button>
-          )) : <div className={phoneStyles.empty}>Noch keine Sparziele vorhanden.</div>}
-        </LoadingCollection>
-      </div>
-    </div>
-  );
-}
-
 export default function GoalsPage() {
-  const mode = usePresentationMode();
   const { userId, orgId } = useAuth();
   const cacheScope = `${orgId ?? "no-org"}:${userId ?? "anonymous"}`;
   type DashboardResult = Awaited<ReturnType<typeof getDashboardSnapshot>>;
@@ -126,7 +55,6 @@ export default function GoalsPage() {
 
   const [goalName, setGoalName] = useState("");
   const [targetAmount, setTargetAmount] = useState("");
-  const [savedAmount, setSavedAmount] = useState("");
   const [deadline, setDeadline] = useState("");
   const [formError, setFormError] = useState("");
   const [loadError, setLoadError] = useState("");
@@ -177,18 +105,11 @@ export default function GoalsPage() {
     ? Math.round((totalSaved / totalTarget) * 100)
     : 0;
 
-  const previewTarget = Number(targetAmount.replace(",", ".")) || 0;
-  const previewSaved = Number(savedAmount.replace(",", ".")) || 0;
-  const previewProgress = previewTarget
-    ? Math.min(100, Math.round((previewSaved / previewTarget) * 100))
-    : 0;
-
   function closeModal() {
     setModalOpen(false);
     setEditingGoalIndex(null);
     setGoalName("");
     setTargetAmount("");
-    setSavedAmount("");
     setDeadline("");
     setFormError("");
   }
@@ -197,7 +118,6 @@ export default function GoalsPage() {
     setEditingGoalIndex(null);
     setGoalName("");
     setTargetAmount("");
-    setSavedAmount("");
     setDeadline("");
     setFormError("");
     setModalOpen(true);
@@ -207,7 +127,6 @@ export default function GoalsPage() {
     setEditingGoalIndex(index);
     setGoalName(goal.title);
     setTargetAmount(goal.target.toString());
-    setSavedAmount(goal.saved.toString());
 
     // Convert DD.MM.YYYY to YYYY-MM-DD for date input
     const parts = goal.date.split(".");
@@ -231,9 +150,8 @@ export default function GoalsPage() {
     const submittedName = String(formData.get("goalName") ?? "").trim();
     const submittedDeadline = String(formData.get("deadline") ?? "");
     const submittedTargetAmount = String(formData.get("targetAmount") ?? "");
-    const submittedSavedAmount = String(formData.get("savedAmount") ?? "");
     const target = Number(submittedTargetAmount.replace(",", "."));
-    const saved = Number(submittedSavedAmount.replace(",", ".")) || 0;
+    const saved = editingGoalIndex !== null ? goals[editingGoalIndex]?.saved ?? 0 : 0;
 
     if (!submittedName || !target || target <= 0 || !submittedDeadline) {
       setFormError(
@@ -241,13 +159,6 @@ export default function GoalsPage() {
       );
       return;
     }
-    if (saved < 0 || saved > target) {
-      setFormError(
-        "Der bereits gesparte Betrag muss zwischen 0 € und dem Zielbetrag liegen.",
-      );
-      return;
-    }
-
     const [year, month, day] = submittedDeadline.split("-");
     const formattedDate = `${day}.${month}.${year}`;
     const progress = Math.round((saved / target) * 100);
@@ -342,343 +253,113 @@ export default function GoalsPage() {
     }
   }
 
+  const pending = loading && !goals.length;
+  const open = Math.max(0, totalTarget - totalSaved);
+  const dayOf = (value: string) => {
+    const [day, month, year] = value.split(".").map(Number);
+    return new Date(year, month - 1, day).getTime();
+  };
+  const nextDeadline = goals.filter((goal) => goal.progress < 100).sort((a, b) => dayOf(a.date) - dayOf(b.date))[0];
+  const editingGoal = editingGoalIndex !== null ? goals[editingGoalIndex] : undefined;
+
   return (
-    <section className={mode === "phone" ? phoneStyles.pageShell : styles.page} aria-busy={loading}>
-      <LoadingStatus loading={loading} label="Ziele werden geladen…" />
-      {loadError ? <p className={styles.formError} role="alert">{loadError}</p> : null}
-      <header className={styles.pageBanner} data-ui-slot="summary">
-        <div className={styles.pageBannerCopy}>
-          <h1>Ziele</h1>
-          <p>Klicke auf ein Ziel, um Beträge oder Fristen anzupassen.</p>
-        </div>
-        <button
-          type="button"
-          className={styles.pagePrimaryButton}
-          onClick={openAddModal}
-          disabled={loading}
-          data-ui-slot="primary-action"
-        >
+    <Page
+      title="Ziele"
+      eyebrow="Abi 2026"
+      aria-busy={loading}
+      actions={
+        <Button variant="primary" onClick={openAddModal} disabled={loading}>
           <Plus aria-hidden="true" /> Ziel hinzufügen
-        </button>
-      </header>
-      <nav className={styles.viewTabs} aria-label="Ziele und Fortschritt" data-ui-slot="view-navigation">
-        <a href="#goal-list-panel">Ziele</a>
-        <a href="#goal-progress-panel">Fortschritt</a>
-      </nav>
-      <div className={styles.toolbar} data-ui-slot="toolbar">
-        <span>
-          <strong>Aktive Ziele</strong>
-          <span><LoadingText loading={loading}>{goals.length}</LoadingText> aktiv</span>
-        </span>
-      </div>
-      {mode === "phone" ? (
-        <PhoneGoalsView
-          loading={loading}
-          goals={goals}
-          totalSaved={totalSaved}
-          totalTarget={totalTarget}
-          progress={overallProgress}
-          onEdit={openEditModal}
-        />
+        </Button>
+      }
+    >
+      <LoadingStatus loading={loading} label="Ziele werden geladen…" />
+      {loadError ? <Alert tone="danger">{loadError}</Alert> : null}
+
+      {pending ? (
+        <Card flush><SkeletonRows rows={3} label="Ziele werden geladen…" /></Card>
+      ) : !goals.length ? (
+        <Card>
+          <EmptyState
+            icon={<Target />}
+            title="Noch kein Sparziel"
+            description="Legt fest, wofür ihr sammelt, und bis wann."
+            action={<Button variant="primary" onClick={openAddModal}>Ziel hinzufügen</Button>}
+          />
+        </Card>
       ) : (
         <>
-          <div className={styles.contentGrid} data-ui-slot="content">
-            <article id="goal-list-panel" className={styles.goalsPanel} data-ui-slot="primary-panel">
-              <header className={styles.panelHeader}>
-                <div>
-                  <h2>Meine Ziele</h2>
-                  <p>
-                    Klicke auf ein Ziel, um Beträge oder Fristen anzupassen.
-                  </p>
-                </div>
-              </header>
-              <div className={styles.goalGrid} data-ui-slot="list-body">
-                <LoadingCollection loading={loading} knownItemCount={goals.length} emptyHeight="14rem" label="Ziele werden geladen…">
-                  {goals.map((goal, idx) => (
-                    <article
-                      className={styles.goalCard}
-                      key={`${goal.title}-${idx}`}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => openEditModal(goal, idx)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          openEditModal(goal, idx);
-                        }
-                      }}
-                      title="Klicken zum Anpassen"
-                    >
-                      <div className={styles.goalCardHeader}>
-                        <h3>{goal.title}</h3>
-                        <Target aria-hidden="true" />
-                      </div>
-                      <strong className={styles.goalTarget}>
-                        {euro.format(goal.target)}
-                      </strong>
-                      <p className={styles.goalSaved}>
-                        {euroPrecise.format(goal.saved)} gesammelt
-                      </p>
-                      <div className={styles.progressLine}>
-                        <div className={styles.progressTrack}>
-                          <span style={{ width: `${goal.progress}%` }} />
-                        </div>
-                        <strong>{goal.progress}%</strong>
-                      </div>
-                      <div className={styles.goalFooter}>
-                        <span>
-                          <CalendarDays aria-hidden="true" />
-                          Ziel: {goal.date}
-                        </span>
-                        <span>
-                          {euroPrecise.format(goal.target - goal.saved)} offen
-                        </span>
-                      </div>
-                    </article>
-                  ))}
-                </LoadingCollection>
-              </div>
-            </article>
+          <Hero
+            label="Insgesamt gespart"
+            value={<LoadingText loading={pending}>{euroPrecise.format(totalSaved)}</LoadingText>}
+            facts={[
+              { label: "Zielsumme", value: euro.format(totalTarget), detail: "Alle aktiven Ziele" },
+              { label: "Erreicht", value: `${overallProgress} %`, detail: `${euro.format(open)} offen` },
+              { label: "Aktive Ziele", value: String(goals.length), detail: `${goals.filter((goal) => goal.progress >= 100).length} erreicht` },
+              { label: "Nächste Frist", value: nextDeadline?.date ?? "–", detail: nextDeadline?.title ?? "Keine offene Frist" },
+            ]}
+          >
+            <Ratio
+              a={{ label: "Gespart", amount: totalSaved, text: euro.format(totalSaved) }}
+              b={{ label: "Offen", amount: open, text: euro.format(open) }}
+            />
+          </Hero>
 
-            <aside className={styles.sideColumn} data-ui-slot="secondary-panel">
-              <article id="goal-progress-panel" className={styles.progressPanel}>
-                <header className={styles.panelHeader}>
-                  <div>
-                    <h2>Gesamtfortschritt</h2>
-                    <p>Über alle aktiven Ziele</p>
-                  </div>
-                  <span className={styles.progressPercent}>
-                    <LoadingText loading={loading}>{overallProgress}%</LoadingText>
-                  </span>
-                </header>
-                <div className={styles.largeProgress}>
-                  <span style={{ width: `${overallProgress}%` }} />
-                </div>
-                <div className={styles.progressStats}>
-                  <span><LoadingText loading={loading}>{euroPrecise.format(totalSaved)} gespart</LoadingText></span>
-                  <span>von <LoadingText loading={loading}>{euro.format(totalTarget)}</LoadingText></span>
-                </div>
-              </article>
-
-              <article className={styles.upcomingPanel}>
-                <header className={styles.panelHeader}>
-                  <div>
-                    <h2>Nächste Ziele</h2>
-                    <p>Bevorstehende Fristen</p>
-                  </div>
-                  <CalendarDays aria-hidden="true" />
-                </header>
-                <div className={styles.upcomingList}>
-                  <LoadingCollection loading={loading} knownItemCount={goals.length} emptyHeight="10rem" label="Fristen werden geladen…">
-                    {goals
-                      .slice()
-                      .sort((a, b) =>
-                        a.date
-                          .split(".")
-                          .reverse()
-                          .join("")
-                          .localeCompare(b.date.split(".").reverse().join("")),
-                      )
-                      .slice(0, 3)
-                      .map((goal) => {
-                        const originalIndex = goals.findIndex(
-                          (g) => g.title === goal.title,
-                        );
-                        return (
-                          <button
-                            type="button"
-                            className={styles.upcomingItem}
-                            key={`upcoming-${goal.title}`}
-                            onClick={() =>
-                              openEditModal(
-                                goal,
-                                originalIndex >= 0 ? originalIndex : 0,
-                              )
-                            }
-                          >
-                            <div>
-                              <strong>{goal.title}</strong>
-                              <span>{goal.date}</span>
-                            </div>
-                            <ArrowRight aria-hidden="true" />
-                          </button>
-                        );
-                      })}
-                  </LoadingCollection>
-                </div>
-              </article>
-            </aside>
+          <div className="ui-grid">
+            {goals.map((goal, index) => (
+              <button type="button" className="ui-card ui-goal" key={goal.id} onClick={() => openEditModal(goal, index)}>
+                <span className="ui-goal-title">{goal.title}</span>
+                <span className="ui-goal-percent">{goal.progress} %</span>
+                <Meter value={goal.progress} tone={goal.progress >= 100 ? "success" : undefined} label={`${goal.title}: ${goal.progress} Prozent`} />
+                <span className="ui-goal-amounts">
+                  <b>{euroPrecise.format(goal.saved)}</b> von {euroPrecise.format(goal.target)}
+                </span>
+                <span className="ui-goal-foot">
+                  <span>Bis {goal.date}</span>
+                  <span>{goal.progress >= 100 ? "Erreicht" : `${euro.format(Math.max(0, goal.target - goal.saved))} offen`}</span>
+                </span>
+              </button>
+            ))}
           </div>
         </>
       )}
 
-      {modalOpen && (
-        <Dialog
-          label={
-            editingGoalIndex !== null ? "Ziel anpassen" : "Ziel hinzufügen"
-          }
-          onClose={closeModal}
-          overlayClassName={styles.overlay}
-          dialogClassName={`${styles.modal} ${mode === "phone" ? phoneStyles.phoneDialog : ""}`}
-        >
+      {modalOpen ? (
+        <Dialog label={editingGoal ? "Ziel bearbeiten" : "Ziel hinzufügen"} onClose={closeModal}>
+          <ModalHeader title={editingGoal ? "Ziel bearbeiten" : "Neues Ziel"} closeDisabled={saving} />
           <form onSubmit={handleSaveGoal} noValidate>
-            <header className={styles.modalHeader}>
-              <div className={styles.modalTitle}>
-                <span>
-                  {editingGoalIndex !== null ? (
-                    <Pencil aria-hidden="true" />
-                  ) : (
-                    <Target aria-hidden="true" />
-                  )}
-                </span>
-                <div>
-                  <h2>
-                    {editingGoalIndex !== null
-                      ? "Ziel anpassen"
-                      : "Ziel hinzufügen"}
-                  </h2>
-                  <p>
-                    {editingGoalIndex !== null
-                      ? "Details, Beträge und Fortschritt dieses Sparziels bearbeiten."
-                      : "Lege ein neues gemeinsames Sparziel fest."}
-                  </p>
-                </div>
+            <ModalBody className="ui-form">
+              <Field label="Zielname">
+                <input className="ui-input" name="goalName" required placeholder="z. B. Abiball Location" value={goalName} onChange={(event) => { setGoalName(event.target.value); setFormError(""); }} />
+              </Field>
+              <div className="ui-field-grid">
+                <Field label="Zielbetrag">
+                  <span className="ui-input-wrap">
+                    <input className="ui-input" name="targetAmount" inputMode="decimal" required placeholder="0,00" value={targetAmount} onChange={(event) => { setTargetAmount(event.target.value); setFormError(""); }} />
+                    <span className="ui-input-suffix" aria-hidden="true">€</span>
+                  </span>
+                </Field>
+                <Field label="Zieldatum">
+                  <input className="ui-input" name="deadline" type="date" required value={deadline} onChange={(event) => { setDeadline(event.target.value); setFormError(""); }} />
+                </Field>
               </div>
-              <DialogCloseButton
-                className={styles.closeButton}
-                aria-label="Dialog schließen"
-              >
-                <X aria-hidden="true" />
-              </DialogCloseButton>
-            </header>
-
-            <div className={styles.modalBody}>
-              <section
-                className={styles.goalPreview}
-                aria-label="Vorschau des Ziels"
-              >
-                <div className={styles.goalCardHeader}>
-                  <h3>
-                    {goalName.trim() ||
-                      (editingGoalIndex !== null ? "Zielname" : "Neues Ziel")}
-                  </h3>
-                  <Target aria-hidden="true" />
-                </div>
-                <strong>
-                  {previewTarget ? euro.format(previewTarget) : "0 €"}
-                </strong>
-                <p>{euroPrecise.format(previewSaved)} gesammelt</p>
-                <div className={styles.progressLine}>
-                  <div className={styles.progressTrack}>
-                    <span style={{ width: `${previewProgress}%` }} />
-                  </div>
-                  <b>{previewProgress}%</b>
-                </div>
-              </section>
-
-              <div className={styles.formGrid}>
-                <label className={styles.formField}>
-                  <span>Zielname</span>
-                  <input
-                    name="goalName"
-                    autoComplete="off"
-                    value={goalName}
-                    maxLength={30}
-                    onChange={(event) => {
-                      setGoalName(event.target.value);
-                      setFormError("");
-                    }}
-                    placeholder="z. B. Abiball, Klassenfahrt …"
-                  />
-                </label>
-
-                <label className={styles.formField}>
-                  <span>Zieldatum</span>
-                  <input
-                    name="deadline"
-                    type="date"
-                    value={deadline}
-                    onChange={(event) => {
-                      setDeadline(event.target.value);
-                      setFormError("");
-                    }}
-                  />
-                </label>
-
-                <label className={styles.formField}>
-                  <span>Zielbetrag</span>
-                  <div className={styles.amountField}>
-                    <input
-                      name="targetAmount"
-                      inputMode="decimal"
-                      autoComplete="off"
-                      value={targetAmount}
-                      onChange={(event) => {
-                        setTargetAmount(event.target.value);
-                        setFormError("");
-                      }}
-                      placeholder="0,00"
-                    />
-                    <span>€</span>
-                  </div>
-                </label>
-
-                <label className={styles.formField}>
-                  <span>Bereits gespart</span>
-                  <div className={styles.amountField}>
-                    <input
-                      name="savedAmount"
-                      inputMode="decimal"
-                      autoComplete="off"
-                      value={savedAmount}
-                      onChange={(event) => {
-                        setSavedAmount(event.target.value);
-                        setFormError("");
-                      }}
-                      placeholder="0,00"
-                    />
-                    <span>€</span>
-                  </div>
-                </label>
-              </div>
-
-              <p className={styles.formError} aria-live="polite">
-                {formError || "\u00a0"}
-              </p>
-            </div>
-
-            <footer className={styles.modalFooter}>
-              {editingGoalIndex !== null ? (
-                <button
-                  type="button"
-                  className={styles.deleteButton}
-                  onClick={handleDeleteGoal}
-                  disabled={saving}
-                >
-                  <Trash2 className="inline-block size-4 mr-1.5" />
-                  Ziel löschen
-                </button>
-              ) : (
-                <div />
-              )}
-
-              <div className={styles.modalFooterRight}>
-                <DialogCloseButton
-                  className={styles.secondaryButton}
-                  disabled={saving}
-                >
-                  Abbrechen
-                </DialogCloseButton>
-                <button type="submit" className={styles.primaryButton} disabled={saving} aria-busy={saving}>
-                  {saving ? "Wird gespeichert …" : editingGoalIndex !== null
-                    ? "Änderungen speichern"
-                    : "Ziel hinzufügen"}
-                </button>
-              </div>
-            </footer>
+              {editingGoal ? (
+                <Facts items={[{ label: "Bereits gespart (aus zugeordneten Beiträgen)", value: euroPrecise.format(editingGoal.saved) }]} />
+              ) : null}
+              {formError ? <Alert tone="danger">{formError}</Alert> : null}
+            </ModalBody>
+            <ModalFooter>
+              {editingGoal ? (
+                <Button variant="danger" data-push="start" onClick={handleDeleteGoal} disabled={saving}>Ziel archivieren</Button>
+              ) : null}
+              <ModalCancel disabled={saving} />
+              <Button type="submit" variant="primary" disabled={saving} aria-busy={saving}>
+                {saving ? "Wird gespeichert …" : editingGoal ? "Änderungen speichern" : "Ziel anlegen"}
+              </Button>
+            </ModalFooter>
           </form>
         </Dialog>
-      )}
-    </section>
+      ) : null}
+    </Page>
   );
 }

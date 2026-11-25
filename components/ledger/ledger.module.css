@@ -128,9 +128,20 @@
   background: var(--wash-strong);
 }
 
+.rowInteractive:focus-visible {
+  outline: 2px solid var(--brand, var(--ink-1));
+  outline-offset: -2px;
+}
+
 @media (hover: hover) {
   .rowInteractive:hover {
     background: var(--wash);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rowInteractive {
+    transition: none;
   }
 }
 
@@ -435,17 +446,18 @@
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--alert);
-  border-radius: var(--radius-control);
+  border-radius: var(--ui-control-radius);
   background: var(--alert-wash);
   color: var(--ink-1);
   font-size: var(--text-sm);
+  box-shadow: 0 0 0 1px var(--alert);
 }
 
 .inlineError button {
   min-height: 2.75rem;
   padding: 0 var(--space-3);
   border: 0;
+  border-radius: var(--ui-control-radius);
   background: none;
   color: var(--alert);
   font: inherit;
@@ -453,6 +465,11 @@
   text-decoration: underline;
   text-underline-offset: 0.25rem;
   cursor: pointer;
+}
+
+.inlineError button:focus-visible {
+  outline: 2px solid var(--brand, var(--alert));
+  outline-offset: 2px;
 }
 
 /* Refresh line: cached data stays on screen while fresh data loads. */

@@ -1,12 +1,79 @@
-.page { background: var(--ui-canvas); color: var(--ui-ink); }
-.header { width: min(100%, 76rem); margin-inline: auto; }
-.hero { flex: 1; }
-.hero > div { width: min(100%, 42rem); }
-.hero h1 { text-wrap: balance; }
-.hero p { color: var(--ui-muted-ink); }
-.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-top: 2rem; }
-.actions :global(.action-link) { min-width: 8rem; width: auto; }
-.actions :global(.action-link:focus-visible) { outline: 2px solid var(--ui-border-focus); outline-offset: 3px; }
+/* Welcome screen. Monochrome: ink on canvas, borders as box-shadows, 6px controls, 44px targets. */
+.page {
+  background: var(--ui-canvas);
+  color: var(--ui-ink);
+}
+
+.header {
+  width: min(100%, 76rem);
+  margin-inline: auto;
+}
+
+.hero {
+  min-height: 70vh;
+}
+
+.copy {
+  width: min(100%, 36rem);
+}
+
+.title {
+  margin: 0;
+  color: var(--ui-ink);
+  font-size: 2.25rem;
+  font-weight: 600;
+  line-height: 2.5rem;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+@media (min-width: 40rem) {
+  .title {
+    font-size: 3.5rem;
+    line-height: 3.75rem;
+  }
+}
+
+.lede {
+  max-width: 32rem;
+  margin: 1rem auto 0;
+  color: var(--auth-muted);
+  font-size: 1rem;
+  line-height: 1.5rem;
+  text-wrap: pretty;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+/* Overrides the shared .action-link: monochrome fill, 6px radius, 44px target. */
+.action {
+  display: inline-flex;
+  min-width: 8rem;
+  min-height: 2.75rem;
+  width: auto;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: var(--ui-ink);
+  padding: 0 1.25rem;
+  color: var(--ui-canvas);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+.action:focus-visible {
+  outline: 2px solid var(--ui-border-focus);
+  outline-offset: 3px;
+}
+
 /* Phones: Anmelden and Registrieren share a row; the local-mode Übersicht shortcut spans below. */
 @media (max-width: 30rem) {
   .actions {
@@ -15,7 +82,13 @@
     width: min(100%, 22rem);
     margin-inline: auto;
   }
-  .actions :global(.action-link) { width: 100%; min-width: 0; padding-inline: 0.75rem; }
+
+  .action {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 0.75rem;
+  }
+
   /* A single link (Übersicht for signed-in visitors) takes the full row. */
   .actions > :only-child {
     grid-column: 1 / -1;

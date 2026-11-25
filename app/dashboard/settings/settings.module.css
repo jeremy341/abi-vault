@@ -1,567 +1,601 @@
+/* Einstellungen (desktop and tablet). Section nav left, one panel right. Flat, hairline shadows. */
+
 .page {
   display: grid;
   width: 100%;
   max-width: var(--ui-page-max);
   min-height: 0;
   flex: 1 1 0%;
-  grid-template-columns: 18rem minmax(0, 1fr);
+  grid-template-columns: minmax(15rem, 17rem) minmax(0, 1fr);
+  align-items: start;
   gap: var(--ui-page-gap);
   margin-inline: auto;
   padding: 0 var(--ui-page-padding-inline) var(--ui-page-padding-bottom);
   color: var(--ui-ink);
+  font-size: 0.875rem;
+  line-height: 1.43;
+  letter-spacing: -0.02em;
+  font-weight: 500;
 }
+
+.page button,
+.page input {
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.page :focus-visible {
+  outline: 2px solid var(--brand, var(--ui-ink));
+  outline-offset: 2px;
+}
+
+.page button:disabled,
+.page input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .settingsNav,
 .settingsPanel {
-  border: 1px solid var(--ui-border);
+  min-width: 0;
   border-radius: var(--ui-card-radius);
   background: var(--ui-surface);
-  box-shadow: var(--ui-card-shadow);
+  box-shadow: 0 0 0 1px var(--ui-border-subtle);
 }
+
+/* Left column: workspace identity, section list, one reassurance line. */
 .settingsNav {
-  display: flex;
-  min-height: 0;
-  flex-direction: column;
-  overflow: hidden;
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: 0.75rem;
   padding: 1rem;
 }
+
 .workspaceCard {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  padding: 0.25rem 0.25rem 0.75rem;
   border-bottom: 1px solid var(--ui-border-subtle);
-  padding: 0.25rem 0.25rem 1rem;
 }
-.workspaceMark {
-  display: inline-flex;
-  width: 2.75rem;
-  height: 2.75rem;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-control);
-  background: var(--ui-ink);
-  color: var(--ui-surface);
-  font-size: 0.875rem;
+
+.workspaceCard > div {
+  display: grid;
+  min-width: 0;
+}
+
+.workspaceCard strong {
+  font-size: 0.9375rem;
   font-weight: 600;
 }
-.workspaceCard div {
-  display: grid;
-  gap: 0.15rem;
-}
-.workspaceCard strong {
-  font-size: 0.875rem;
-}
-.workspaceCard span:last-child {
+
+.workspaceCard span {
   color: var(--ui-muted-ink);
-  font-size: 0.75rem;
+  font-size: var(--ui-meta-size);
 }
+
+.workspaceMark {
+  display: inline-flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: var(--ui-ink);
+  color: var(--ui-canvas);
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
 .settingsNav nav {
   display: grid;
-  gap: 0.4rem;
-  margin-top: 1rem;
+  gap: 2px;
 }
+
 .navItem,
 .activeNavItem {
   display: grid;
-  min-height: 4rem;
-  grid-template-columns: 2rem minmax(0, 1fr);
+  min-height: 3rem;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.625rem;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: var(--ui-control-radius);
+  padding: 0.5rem 0.625rem;
   background: transparent;
-  padding: 0.65rem 0.75rem;
   color: var(--ui-ink);
-  cursor: pointer;
   text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-press) var(--ease-out);
 }
-.navItem:hover {
-  background: rgb(0 0 0 / 0.025);
+
+.navItem:hover:not(:disabled) {
+  background: var(--ui-tone-soft);
 }
+
 .activeNavItem {
-  background: rgb(0 0 0 / 0.055);
+  background: var(--ui-tone-soft);
+  box-shadow: inset 2px 0 0 var(--brand, var(--ui-ink));
 }
-.navItem:focus-visible,
-.activeNavItem:focus-visible {
-  outline: 2px solid var(--ui-border-focus);
-  outline-offset: 2px;
-}
-.navItem > svg,
-.activeNavItem > svg {
-  width: 1.2rem;
-  height: 1.2rem;
+
+.navItem svg,
+.activeNavItem svg {
+  width: 1.0625rem;
+  height: 1.0625rem;
   color: var(--ui-muted-ink);
 }
-.activeNavItem > svg {
+
+.activeNavItem svg {
   color: var(--ui-ink);
 }
+
 .navItem span,
 .activeNavItem span {
   display: grid;
   min-width: 0;
-  gap: 0.15rem;
 }
+
 .navItem strong,
 .activeNavItem strong {
-  font-size: 0.8125rem;
-}
-.navItem small,
-.activeNavItem small {
-  overflow: hidden;
-  color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.navInfo {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.65rem;
-  margin-top: auto;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--radius-control);
-  background: rgb(0 0 0 / 0.018);
-  padding: 0.8rem;
-}
-.navInfo > svg {
-  width: 1.1rem;
-  height: 1.1rem;
-  flex: none;
-  color: var(--ui-positive);
-}
-.navInfo span {
-  display: grid;
-  gap: 0.2rem;
-}
-.navInfo strong {
-  font-size: 0.75rem;
-}
-.navInfo small {
-  color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
-  line-height: 1rem;
-}
-.settingsPanel {
-  display: flex;
-  min-width: 0;
-  min-height: 0;
-  flex-direction: column;
-  overflow: hidden;
-}
-.panelHeader {
-  display: flex;
-  min-height: 5rem;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-  border-bottom: 1px solid var(--ui-border-subtle);
-  padding: 1.25rem 1.5rem 1rem;
-}
-.panelHeader h2 {
-  margin: 0;
-  font-size: var(--ui-section-title-size);
-  font-weight: 600;
-  letter-spacing: 0;
-}
-.panelHeader p {
-  margin: 0.25rem 0 0;
-  color: var(--ui-muted-ink);
-  font-size: 0.8125rem;
-}
-.panelHeader > svg {
-  width: 1.35rem;
-  height: 1.35rem;
-  color: var(--ui-muted-ink);
-}
-.panelBody {
-  display: grid;
-  min-height: 0;
-  align-content: start;
-  gap: 1rem;
-  overflow-y: auto;
-  padding: 1.25rem 1.5rem;
-}
-.settingSection {
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--radius-card);
-  padding: 1.1rem;
-}
-.sectionTitle {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-}
-.sectionTitle > svg {
-  width: 1.2rem;
-  height: 1.2rem;
-  flex: none;
-  margin-top: 0.1rem;
-  color: var(--ui-muted-ink);
-}
-.sectionTitle h3 {
-  margin: 0;
   font-size: 0.875rem;
   font-weight: 600;
 }
-.sectionTitle p {
+
+.navItem small,
+.activeNavItem small {
+  color: var(--ui-muted-ink);
+  font-size: var(--ui-meta-size);
+  line-height: 1.3;
+}
+
+.navInfo {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.625rem;
+  border-radius: var(--ui-control-radius);
+  padding: 0.75rem;
+  background: var(--ui-surface-muted);
+  box-shadow: 0 0 0 1px var(--ui-border-subtle);
+}
+
+.navInfo svg {
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.125rem;
+  color: var(--ui-muted-ink);
+}
+
+.navInfo span {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.navInfo small {
+  color: var(--ui-muted-ink);
+  font-size: var(--ui-meta-size);
+  line-height: 1.4;
+}
+
+/* Right column: header, sections, sticky-feeling footer. */
+.settingsPanel {
+  display: grid;
+  min-height: 24rem;
+  grid-template-rows: auto 1fr auto;
+}
+
+.panelHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem 1rem;
+  border-bottom: 1px solid var(--ui-border-subtle);
+}
+
+.panelHeader h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.panelHeader p {
   margin: 0.25rem 0 0;
   color: var(--ui-muted-ink);
-  font-size: 0.75rem;
+  font-size: var(--ui-meta-size);
 }
-.formGrid {
+
+.panelHeader > svg {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: 0.25rem;
+  color: var(--ui-muted-ink);
+}
+
+.panelBody {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  align-content: start;
+  gap: 0;
+  min-width: 0;
+}
+
+.settingSection {
+  display: grid;
   gap: 1rem;
-  margin-top: 1rem;
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid var(--ui-border-subtle);
 }
-.formGrid label {
+
+.settingSection:last-child {
+  border-bottom: 0;
+}
+
+.sectionTitle {
   display: grid;
-  gap: 0.45rem;
-  font-size: 0.75rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.sectionTitle > svg {
+  width: 1.0625rem;
+  height: 1.0625rem;
+  margin-top: 0.125rem;
+  color: var(--ui-muted-ink);
+}
+
+.sectionTitle h3 {
+  margin: 0;
+  font-size: 0.9375rem;
   font-weight: 600;
 }
-.formGrid input,
-.readonlyField {
-  width: 100%;
-  height: var(--ui-control-height);
-  border: 1px solid var(--ui-border);
+
+.sectionTitle p {
+  margin: 0.125rem 0 0;
+  color: var(--ui-muted-ink);
+  font-size: var(--ui-meta-size);
+  line-height: 1.4;
+}
+
+/* Fields: visible labels above each control, 44px inputs. */
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.formGrid label {
+  display: grid;
+  min-width: 0;
+  gap: 0.375rem;
+}
+
+.formGrid label > span {
+  font-size: var(--ui-meta-size);
+  font-weight: 600;
+}
+
+.formGrid input {
+  min-height: var(--ui-control-height);
+  min-width: 0;
+  border: 0;
   border-radius: var(--ui-control-radius);
+  padding: 0 0.75rem;
   background: var(--ui-surface);
-  padding: 0 0.8rem;
   color: var(--ui-ink);
-  font: inherit;
-  font-weight: 400;
+  box-shadow: 0 0 0 1px var(--ui-border);
+  outline: none;
 }
-.formGrid input:focus-visible {
-  outline: 2px solid var(--ui-border-focus);
-  outline-offset: 2px;
+
+.formGrid input:focus {
+  box-shadow: 0 0 0 2px var(--brand, var(--ui-ink));
 }
+
 .formGrid input[readonly] {
-  background: rgb(0 0 0 / 0.025);
+  background: var(--ui-surface-muted);
   color: var(--ui-muted-ink);
 }
+
 .readonlyField {
-  display: flex;
+  display: inline-flex;
+  min-height: var(--ui-control-height);
   align-items: center;
-  gap: 0.55rem;
-  background: rgb(0 0 0 / 0.025);
+  gap: 0.5rem;
+  border-radius: var(--ui-control-radius);
+  padding: 0 0.75rem;
+  background: var(--ui-surface-muted);
   color: var(--ui-muted-ink);
+  box-shadow: 0 0 0 1px var(--ui-border-subtle);
 }
+
 .readonlyField svg {
   width: 1rem;
   height: 1rem;
 }
+
+/* Member row (Verantwortliche Person) */
 .memberRow {
-  display: flex;
-  min-height: 4rem;
+  display: grid;
+  min-height: 3.5rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.75rem;
-  margin-top: 1rem;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--radius-control);
-  padding: 0.65rem 0.8rem;
+  border-radius: var(--ui-control-radius);
+  padding: 0.5rem 0.75rem;
+  background: var(--ui-surface-muted);
+  box-shadow: 0 0 0 1px var(--ui-border-subtle);
 }
+
+.memberRow strong {
+  display: block;
+  font-weight: 600;
+}
+
+.memberRow > div > span {
+  color: var(--ui-muted-ink);
+  font-size: var(--ui-meta-size);
+}
+
 .avatar {
   display: inline-flex;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.25rem;
+  height: 2.25rem;
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  background: rgb(0 0 0 / 0.06);
+  background: var(--ui-tone-soft);
+  color: var(--ui-ink);
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.75rem;
   font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--ui-border-subtle);
 }
-.memberRow div {
-  display: grid;
-  gap: 0.15rem;
-}
-.memberRow div strong {
-  font-size: 0.8125rem;
-}
-.memberRow div span {
-  color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
-}
+
 .roleBadge {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  margin-left: auto;
-  border-radius: var(--radius-control);
+  border-radius: var(--ui-badge-radius);
+  padding: 0.2rem 0.55rem;
   background: var(--ui-positive-soft);
-  padding: 0.3rem 0.6rem;
-  color: var(--ui-positive);
-  font-size: 0.6875rem;
+  color: var(--ui-positive-strong);
+  font-size: var(--ui-meta-size);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px var(--ui-positive-border);
 }
+
 .roleBadge svg {
-  width: 0.8rem;
-  height: 0.8rem;
+  width: 0.875rem;
+  height: 0.875rem;
 }
+
+/* Switches: the knob position and the label carry state, colour only reinforces it. */
 .switchList {
   display: grid;
-  gap: 0.6rem;
-  margin-top: 1rem;
+  gap: 0.5rem;
 }
+
 .switchRow {
   display: flex;
-  min-height: 4rem;
+  min-height: 3.5rem;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--radius-control);
-  padding: 0.65rem 0.8rem;
+  border-radius: var(--ui-control-radius);
+  padding: 0.625rem 0.75rem;
+  box-shadow: 0 0 0 1px var(--ui-border-subtle);
 }
-.switchRow div {
+
+.switchRow > div {
   display: grid;
-  gap: 0.2rem;
+  min-width: 0;
+  gap: 0.125rem;
 }
+
 .switchRow strong {
-  font-size: 0.8125rem;
+  font-weight: 600;
 }
+
 .switchRow span {
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: var(--ui-meta-size);
+  line-height: 1.4;
 }
+
 .switchOn,
 .switchOff {
   position: relative;
   width: 2.75rem;
-  height: 1.55rem;
+  height: 1.5rem;
   flex: none;
   border: 0;
   border-radius: 999px;
   cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
+
 .switchOn {
-  background: var(--ui-positive);
+  background: var(--ui-ink);
 }
+
 .switchOff {
-  background: rgb(0 0 0 / 0.14);
+  background: var(--ui-tone-soft);
+  box-shadow: inset 0 0 0 1px var(--ui-border);
 }
+
 .switchOn span,
 .switchOff span {
   position: absolute;
-  top: 0.2rem;
-  width: 1.15rem;
-  height: 1.15rem;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 1.125rem;
+  height: 1.125rem;
   border-radius: 999px;
-  background: white;
-  transition: transform 0.16s ease;
+  background: var(--ui-canvas);
+  transition: transform var(--dur-fast) var(--ease-out);
 }
-.switchOff span {
-  left: 0.2rem;
-}
+
 .switchOn span {
-  left: 0.2rem;
-  transform: translateX(1.2rem);
+  background: var(--ui-canvas);
+  transform: translateX(1.25rem);
 }
-.switchOn:focus-visible,
-.switchOff:focus-visible {
-  outline: 2px solid var(--ui-border-focus);
-  outline-offset: 2px;
+
+.switchOff span {
+  background: var(--ui-muted-ink);
 }
+
+/* Permissions: three cells with the count in mono. */
 .permissionGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.75rem;
-  margin-top: 1rem;
 }
+
 .permissionGrid article {
   display: grid;
-  min-height: 8rem;
   align-content: start;
-  gap: 0.5rem;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--radius-control);
-  padding: 0.85rem;
-}
-.permissionGrid strong {
-  font-size: 0.8125rem;
-}
-.permissionGrid span {
-  color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
-  line-height: 1rem;
-}
-.permissionGrid b {
-  margin-top: auto;
-  font-size: 0.75rem;
-}
-.dataActions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
-  margin-top: 1rem;
-}
-.dataActions button {
-  display: flex;
-  min-height: 4.5rem;
-  align-items: center;
-  gap: 0.75rem;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--radius-control);
-  background: var(--ui-surface);
-  padding: 0.75rem;
-  color: var(--ui-ink);
-  cursor: pointer;
-  text-align: left;
-}
-.dataActions button:hover {
-  background: rgb(0 0 0 / 0.025);
-}
-.dataActions button:focus-visible {
-  outline: 2px solid var(--ui-border-focus);
-  outline-offset: 2px;
-}
-.dataActions button > svg {
-  width: 1.2rem;
-  height: 1.2rem;
-  flex: none;
-}
-.dataActions button span {
-  display: grid;
-  gap: 0.2rem;
-}
-.dataActions strong {
-  font-size: 0.8125rem;
-}
-.dataActions small {
-  color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
-}
-.panelFooter {
-  display: flex;
-  min-height: 4.5rem;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 1rem;
-  margin-top: auto;
-  border-top: 1px solid var(--ui-border-subtle);
-  padding: 0.75rem 1.5rem;
-}
-.panelFooter p {
-  min-height: 1rem;
-  margin: 0;
-  color: var(--ui-positive);
-  font-size: 0.75rem;
-}
-.saveButton {
-  display: inline-flex;
-  min-height: 3rem;
-  align-items: center;
-  gap: 0.55rem;
-  border: 0;
+  gap: 0.375rem;
+  min-width: 0;
   border-radius: var(--ui-control-radius);
-  background: var(--ui-ink);
-  padding: 0 1rem;
-  color: var(--ui-surface);
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.875rem;
+  padding: 0.875rem;
+  box-shadow: 0 0 0 1px var(--ui-border-subtle);
+}
+
+.permissionGrid strong {
   font-weight: 600;
 }
-.saveButton:hover {
-  opacity: 0.82;
+
+.permissionGrid span {
+  color: var(--ui-muted-ink);
+  font-size: var(--ui-meta-size);
+  line-height: 1.4;
 }
-.saveButton:focus-visible {
-  outline: 2px solid var(--ui-border-focus);
-  outline-offset: 2px;
+
+.permissionGrid b {
+  margin-top: 0.5rem;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.875rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
+
+/* Data export: full-width action rows. */
+.dataActions {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.dataActions button {
+  display: grid;
+  min-height: 3.5rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  border: 0;
+  border-radius: var(--ui-control-radius);
+  padding: 0.625rem 0.75rem;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px var(--ui-border);
+  transition: background-color var(--dur-press) var(--ease-out);
+}
+
+.dataActions button:hover:not(:disabled) {
+  background: var(--ui-tone-soft);
+}
+
+.dataActions svg {
+  width: 1.0625rem;
+  height: 1.0625rem;
+}
+
+.dataActions span {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.dataActions small {
+  color: var(--ui-muted-ink);
+  font-size: var(--ui-meta-size);
+  line-height: 1.4;
+}
+
+/* Footer: live status on the left, the one primary action on the right. */
+.panelFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 1rem 1.5rem;
+  border-top: 1px solid var(--ui-border-subtle);
+}
+
+.panelFooter > p {
+  margin: 0;
+  min-height: 1.25rem;
+  color: var(--ui-muted-ink);
+  font-size: var(--ui-meta-size);
+}
+
+.saveButton {
+  display: inline-flex;
+  min-height: var(--ui-control-height);
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-left: auto;
+  border: 0;
+  border-radius: var(--ui-control-radius);
+  padding: 0 1.125rem;
+  background: var(--ui-ink);
+  color: var(--ui-canvas);
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity var(--dur-press) var(--ease-out);
+}
+
+.saveButton:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
 .saveButton svg {
   width: 1rem;
   height: 1rem;
 }
 
-@media (min-width: 2200px) {
+/* Tablet and narrow desktop: the nav becomes a row above the panel. */
+@media (max-width: 1023px) {
   .page {
-    grid-template-columns: 22rem minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
+
   .settingsNav {
-    padding: 1.25rem;
+    position: static;
+    grid-template-columns: minmax(0, 1fr);
   }
-  .panelHeader,
-  .panelBody,
-  .panelFooter {
-    padding-inline: 2rem;
-  }
-}
 
-@media (min-width: 768px) and (max-width: 1399px) {
-  .page {
-    min-height: 0;
-    flex: 1 1 0%;
-    grid-template-columns: 14rem minmax(0, 1fr);
-    gap: 1.25rem;
-    padding-inline: 1.25rem;
-    padding-bottom: 1.5rem;
-  }
-  .settingsNav {
-    min-width: 0;
-    padding: 0.75rem;
-  }
-  .navItem,
-  .activeNavItem {
-    grid-template-columns: 1.75rem minmax(0, 1fr);
-    padding-inline: 0.55rem;
-  }
-  .panelHeader,
-  .panelBody,
-  .panelFooter {
-    padding-inline: 1.25rem;
-  }
-}
-
-@media (max-width: 900px) {
-  .page {
-    grid-template-columns: 1fr;
-  }
-  .settingsNav nav {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .workspaceCard,
-  .navInfo,
-  .navItem small,
-  .activeNavItem small {
-    display: none;
-  }
-  .navItem,
-  .activeNavItem {
-    min-height: 3.5rem;
-    grid-template-columns: 1fr;
-    justify-items: center;
-    gap: 0.25rem;
-    text-align: center;
-  }
-  .navItem span,
-  .activeNavItem span {
-    display: block;
-  }
-}
-
-@media (max-width: 600px) {
-  .page {
-    padding-inline: 1rem;
-  }
   .settingsNav nav {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .formGrid,
-  .permissionGrid,
-  .dataActions {
-    grid-template-columns: 1fr;
-  }
-  .panelFooter {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .saveButton {
-    justify-content: center;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .navItem,
+  .activeNavItem,
+  .dataActions button,
+  .saveButton,
   .switchOn span,
-  .switchOff span {
+  .switchOff span,
+  .switchOn,
+  .switchOff {
     transition: none;
   }
 }

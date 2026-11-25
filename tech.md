@@ -1,4 +1,4 @@
-# Abi Manager Dashboard — Technical and Product Specification
+# Abi Vault Dashboard — Technical and Product Specification
 
 **Version:** 5.0.0  
 **Status:** Proposed MVP architecture  
@@ -6,7 +6,7 @@
 
 ## 1. Product vision
 
-Abi Manager is a transparent, privacy-conscious finance platform for school graduation committees. It replaces scattered spreadsheets, chat messages, and physical cash-box records with one reliable source of truth.
+Abi Vault is a transparent, privacy-conscious finance platform for school graduation committees. It replaces scattered spreadsheets, chat messages, and physical cash-box records with one reliable source of truth.
 
 The product has two equally important goals:
 

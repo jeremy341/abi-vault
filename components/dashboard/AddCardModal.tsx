@@ -354,7 +354,7 @@ export default function AddCardModal({
           </section>
         </div>
 
-        {submitError ? <p className="mt-3 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">{submitError}</p> : null}
+        {submitError ? <p className="mt-3 rounded-[6px] border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">{submitError}</p> : null}
 
         <footer className={styles.footer}>
           <button

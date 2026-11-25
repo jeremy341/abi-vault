@@ -1,294 +1,415 @@
+/* Einstellungen, phone composition. Section chooser on top, one section at a time, save pinned at the end. */
+
 .root {
-  display: flex;
+  display: grid;
   min-height: 100%;
-  flex-direction: column;
+  gap: 1rem;
+  padding: 0 1rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
   color: var(--ui-ink);
-  padding: 0 1rem 1rem;
+  font-size: 0.875rem;
+  line-height: 1.43;
+  letter-spacing: -0.02em;
+  font-weight: 500;
 }
 
+.root button,
+.root input {
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.root :focus-visible {
+  outline: 2px solid var(--brand, var(--ui-ink));
+  outline-offset: 2px;
+}
+
+.root button:disabled,
+.root input:disabled {
+  opacity: 0.5;
+}
+
+/* Section chooser: a 2-column grid of tappable cards, each at least 44px tall. */
 .nav {
-  flex: 0 0 auto;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
-  border-bottom: 1px solid var(--ui-border-subtle);
-  padding: 0.7rem 0;
 }
 
 .nav button {
   display: grid;
-  min-width: 0;
-  min-height: 3.25rem;
-  grid-template-columns: 1fr;
+  min-height: 3.5rem;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  justify-items: center;
-  gap: 0.25rem;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--radius-card);
+  gap: 0.5rem;
+  border: 0;
+  border-radius: var(--ui-control-radius);
+  padding: 0.625rem 0.625rem;
   background: var(--ui-surface);
-  padding: 0.65rem;
   color: var(--ui-ink);
-  font: inherit;
-  text-align: center;
+  text-align: left;
+  box-shadow: 0 0 0 1px var(--ui-border-subtle);
 }
 
 .nav button svg {
-  width: 1.05rem;
-  height: 1.05rem;
+  width: 1rem;
+  height: 1rem;
+  color: var(--ui-muted-ink);
 }
 
 .nav button span {
-  display: none;
+  display: grid;
+  min-width: 0;
 }
 
-.nav button strong {
-  font-size: 0.75rem;
-}
-
-.nav button small {
+.nav strong {
   overflow: hidden;
-  color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: var(--ui-meta-size);
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.nav .active {
-  border-color: var(--ui-ink);
-  background: var(--ui-ink);
-  color: var(--ui-surface);
+.nav small {
+  display: none;
 }
 
-.nav .active small {
-  color: color-mix(in srgb, var(--ui-surface) 68%, transparent);
+.nav .active {
+  background: var(--ui-tone-soft);
+  box-shadow: inset 0 0 0 2px var(--brand, var(--ui-ink));
+}
+
+.nav .active svg {
+  color: var(--ui-ink);
 }
 
 .header {
-  flex: 0 0 auto;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 1rem 0 0.75rem;
+  padding-top: 0.25rem;
 }
 
 .header h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.125rem;
   font-weight: 600;
-  letter-spacing: 0;
+  line-height: 1.3;
 }
 
 .header p {
-  margin: 0.18rem 0 0;
+  margin: 0.25rem 0 0;
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: var(--ui-meta-size);
 }
 
-.header svg {
-  width: 1.2rem;
-  height: 1.2rem;
+.header > svg {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: 0.25rem;
   color: var(--ui-muted-ink);
 }
 
 .section {
-  border-top: 1px solid var(--ui-border-subtle);
-  padding: 0.9rem 0;
-}
-
-.sectionTitle {
-  margin-bottom: 0.7rem;
+  display: grid;
+  gap: 0.875rem;
+  border-radius: var(--ui-card-radius);
+  padding: 1rem;
+  background: var(--ui-surface);
+  box-shadow: 0 0 0 1px var(--ui-border-subtle);
 }
 
 .sectionTitle h3 {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 600;
 }
 
 .sectionTitle p {
-  margin: 0.18rem 0 0;
+  margin: 0.125rem 0 0;
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: var(--ui-meta-size);
+  line-height: 1.4;
 }
 
 .fields {
   display: grid;
-  gap: 0.7rem;
+  gap: 0.875rem;
 }
 
 .fields label {
   display: grid;
-  gap: 0.35rem;
-  font-size: 0.6875rem;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.fields label > span {
+  font-size: var(--ui-meta-size);
   font-weight: 600;
 }
 
-.fields input,
-.readonly {
-  display: flex;
-  width: 100%;
-  min-height: 3rem;
-  align-items: center;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--radius-card);
+.fields input {
+  min-height: var(--ui-control-height);
+  min-width: 0;
+  border: 0;
+  border-radius: var(--ui-control-radius);
+  padding: 0 0.75rem;
   background: var(--ui-surface);
-  padding: 0 0.8rem;
   color: var(--ui-ink);
-  font: inherit;
-  font-size: 0.75rem;
+  box-shadow: 0 0 0 1px var(--ui-border);
+  outline: none;
+}
+
+.fields input:focus {
+  box-shadow: 0 0 0 2px var(--brand, var(--ui-ink));
+}
+
+.fields input[readonly] {
+  background: var(--ui-surface-muted);
+  color: var(--ui-muted-ink);
+}
+
+.readonly {
+  display: inline-flex;
+  min-height: var(--ui-control-height);
+  align-items: center;
+  border-radius: var(--ui-control-radius);
+  padding: 0 0.75rem;
+  background: var(--ui-surface-muted);
+  color: var(--ui-muted-ink);
+  box-shadow: 0 0 0 1px var(--ui-border-subtle);
 }
 
 .member {
   display: grid;
-  min-height: 4rem;
-  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  min-height: 3.5rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.65rem;
-}
-
-.avatar {
-  display: inline-flex;
-  width: 2.5rem;
-  height: 2.5rem;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  background: rgb(0 0 0 / 0.055);
-  font-size: 0.75rem;
-  font-weight: 600;
+  gap: 0.75rem;
+  border-radius: var(--ui-control-radius);
+  padding: 0.5rem 0.75rem;
+  background: var(--ui-surface-muted);
+  box-shadow: 0 0 0 1px var(--ui-border-subtle);
 }
 
 .member > span:nth-child(2) {
   display: grid;
-  gap: 0.15rem;
+  min-width: 0;
 }
 
-.member strong {
-  font-size: 0.75rem;
+.member small {
+  color: var(--ui-muted-ink);
+  font-size: var(--ui-meta-size);
 }
 
-.member small,
 .member b {
-  color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  border-radius: var(--ui-badge-radius);
+  padding: 0.2rem 0.55rem;
+  background: var(--ui-positive-soft);
+  color: var(--ui-positive-strong);
+  font-size: var(--ui-meta-size);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px var(--ui-positive-border);
 }
 
-.switches,
-.permissionList,
-.dataList {
-  display: grid;
-}
-
-.switchRow,
-.permission,
-.dataButton {
-  display: grid;
-  min-height: 4.25rem;
-  grid-template-columns: minmax(0, 1fr) auto;
+.avatar {
+  display: inline-flex;
+  width: 2.25rem;
+  height: 2.25rem;
   align-items: center;
-  gap: 0.75rem;
-  border-bottom: 1px solid var(--ui-border-subtle);
-}
-
-.switchRow > span,
-.permission > span,
-.dataButton > span {
-  display: grid;
-  gap: 0.15rem;
-}
-
-.switchRow strong,
-.permission strong,
-.dataButton strong {
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--ui-tone-soft);
+  color: var(--ui-ink);
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
   font-size: 0.75rem;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--ui-border-subtle);
 }
 
-.switchRow small,
-.permission small,
-.dataButton small {
+/* Switches: 44px rows; state is shown by knob position and read out by aria-checked. */
+.switches {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.switchRow {
+  display: flex;
+  min-height: 3.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-radius: var(--ui-control-radius);
+  padding: 0.5rem 0.75rem;
+  box-shadow: 0 0 0 1px var(--ui-border-subtle);
+}
+
+.switchRow > span {
+  display: grid;
+  min-width: 0;
+  gap: 0.125rem;
+}
+
+.switchRow strong {
+  font-weight: 600;
+}
+
+.switchRow small {
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: var(--ui-meta-size);
+  line-height: 1.4;
 }
 
 .switch {
   position: relative;
-  width: 3rem;
-  height: 1.75rem;
+  width: 2.75rem;
+  height: 1.5rem;
+  flex: none;
   border: 0;
   border-radius: 999px;
-  background: rgb(0 0 0 / 0.12);
+  background: var(--ui-tone-soft);
+  box-shadow: inset 0 0 0 1px var(--ui-border);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
 
 .switch i {
   position: absolute;
-  top: 0.2rem;
-  left: 0.2rem;
-  width: 1.35rem;
-  height: 1.35rem;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 1.125rem;
+  height: 1.125rem;
   border-radius: 999px;
-  background: var(--ui-surface);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
-  transition: transform 160ms ease;
+  background: var(--ui-muted-ink);
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
 .switchOn {
   background: var(--ui-ink);
+  box-shadow: none;
 }
 
 .switchOn i {
+  background: var(--ui-canvas);
   transform: translateX(1.25rem);
 }
 
+.permissionList {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.permission {
+  display: flex;
+  min-height: 3.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-radius: var(--ui-control-radius);
+  padding: 0.5rem 0.75rem;
+  box-shadow: 0 0 0 1px var(--ui-border-subtle);
+}
+
+.permission > span {
+  display: grid;
+  min-width: 0;
+  gap: 0.125rem;
+}
+
+.permission small {
+  color: var(--ui-muted-ink);
+  font-size: var(--ui-meta-size);
+}
+
 .permission b {
-  font-size: 0.75rem;
+  flex: none;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: var(--ui-meta-size);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.dataList {
+  display: grid;
+  gap: 0.5rem;
 }
 
 .dataButton {
-  width: 100%;
+  display: flex;
+  min-height: 3.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
   border: 0;
-  border-bottom: 1px solid var(--ui-border-subtle);
-  background: transparent;
+  border-radius: var(--ui-control-radius);
+  padding: 0.5rem 0.75rem;
+  background: var(--ui-surface);
   color: var(--ui-ink);
   text-align: left;
+  box-shadow: 0 0 0 1px var(--ui-border);
+  cursor: pointer;
 }
 
-.dataButton > svg {
-  width: 1rem;
-  height: 1rem;
-}
-
-.footer {
+.dataButton > span {
   display: grid;
-  margin-top: auto;
+  min-width: 0;
+  gap: 0.125rem;
+}
+
+.dataButton small {
+  color: var(--ui-muted-ink);
+  font-size: var(--ui-meta-size);
+  line-height: 1.4;
+}
+
+.dataButton svg {
+  flex: none;
+  width: 1.0625rem;
+  height: 1.0625rem;
+}
+
+/* Footer: status line, then the full-width primary action. */
+.footer {
+  position: sticky;
+  bottom: 0;
+  display: grid;
   gap: 0.5rem;
-  padding-top: 0.85rem;
+  margin-top: auto;
+  padding: 0.75rem 0 calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  background: var(--ui-canvas);
 }
 
 .footer p {
-  min-height: 1rem;
   margin: 0;
-  color: var(--ui-positive);
-  font-size: 0.6875rem;
+  min-height: 1.25rem;
+  color: var(--ui-muted-ink);
+  font-size: var(--ui-meta-size);
+  text-align: center;
 }
 
 .saveButton {
-  display: flex;
+  display: inline-flex;
   width: 100%;
-  min-height: 3.25rem;
+  min-height: var(--ui-control-height);
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
   border: 0;
-  border-radius: var(--radius-card);
+  border-radius: var(--ui-control-radius);
   background: var(--ui-ink);
-  color: var(--ui-surface);
-  font: inherit;
-  font-size: 0.8125rem;
+  color: var(--ui-canvas);
   font-weight: 600;
+  cursor: pointer;
+}
+
+.saveButton svg {
+  width: 1rem;
+  height: 1rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .switch,
   .switch i {
     transition: none;
   }

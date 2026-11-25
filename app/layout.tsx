@@ -18,8 +18,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Abi Manager",
+  title: "Abi Vault",
   description: "Klassenfinanzen, Kassen, Belege und Sparziele gemeinsam verwalten.",
+  applicationName: "Abi Vault",
 };
 
 export const viewport: Viewport = {

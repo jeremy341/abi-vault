@@ -16,6 +16,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
 import { LoadingCollection, LoadingStatus, LoadingText } from "@/components/ui/loading-state";
+import { InlineError } from "@/components/ledger";
 import styles from "./people.module.css";
 import phoneStyles from "./people-phone.module.css";
 import { usePresentationMode } from "@/hooks/use-presentation-mode";
@@ -326,8 +327,8 @@ export default function PeoplePage() {
     if (!link) return;
     if (navigator.share) {
       await navigator.share({
-        title: `${role === "admin" ? "Admin" : "Supervisor"} invite link`,
-        text: "Join the Abi workspace with this role-specific link.",
+        title: `Einladungslink: ${role === "admin" ? "Administrator" : "Supervisor"}`,
+        text: "Tritt dem Abi-Arbeitsbereich mit diesem rollenspezifischen Link bei.",
         url: link.url,
       });
       return;
@@ -352,7 +353,7 @@ export default function PeoplePage() {
   return (
     <section className={mode === "phone" ? phoneStyles.pageShell : styles.page} aria-busy={loading}>
       <LoadingStatus loading={loading} label="Mitglieder werden geladen…" />
-      {loadError ? <p className="mb-3 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">{loadError}</p> : null}
+      {loadError ? <InlineError message={loadError} /> : null}
       {mode === "phone" ? (
         <PhonePeopleView
           loading={loading}
@@ -627,7 +628,7 @@ export default function PeoplePage() {
 
       {modalOpen ? (
         <Dialog
-          label="Create invite link"
+          label="Einladungslink erstellen"
           onClose={closeModal}
           overlayClassName={styles.overlay}
           dialogClassName={`${styles.modal} ${mode === "phone" ? phoneStyles.phoneDialog : ""}`}
@@ -635,8 +636,8 @@ export default function PeoplePage() {
           <div>
             <header className={styles.modalHeader}>
               <div>
-              <h2>Create invite link</h2>
-              <p>Share a role-specific link. The recipient signs up with Clerk without sharing their email with you.</p>
+                <h2>Einladungslink erstellen</h2>
+                <p>Teile einen rollenspezifischen Link. Die Person meldet sich über Clerk an, ohne dass du ihre E-Mail-Adresse siehst.</p>
               </div>
               <DialogCloseButton
                 className={styles.closeButton}
@@ -647,7 +648,7 @@ export default function PeoplePage() {
             </header>
             <div className={styles.modalBody}>
               <label className={styles.formField}>
-                <span>Role</span>
+                <span>Rolle</span>
                 <select
                   value={linkRole}
                   onChange={(event) => setLinkRole(event.target.value as RoleInviteLink["role"])}
@@ -658,11 +659,11 @@ export default function PeoplePage() {
               </label>
               {roleLinks[linkRole] ? (
                 <div className={styles.formMessage} role="status">
-                  <strong>Link ready</strong>
+                  <strong>Link bereit</strong>
                   <code>{roleLinks[linkRole]?.url}</code>
-                  <small>Expires {new Date(roleLinks[linkRole]!.expiresAt).toLocaleDateString("en-GB")}.</small>
+                  <small>Läuft ab am {new Date(roleLinks[linkRole]!.expiresAt).toLocaleDateString("de-DE")}.</small>
                 </div>
-              ) : <p className={styles.formMessage}>Links expire automatically and cannot be used beyond their server-enforced limit.</p>}
+              ) : <p className={styles.formMessage}>Links laufen automatisch ab und können nicht über die serverseitige Grenze hinaus verwendet werden.</p>}
               {message ? <p className={styles.formMessage} role="status">{message}</p> : null}
             </div>
             <footer className={styles.modalFooter}>
@@ -679,14 +680,14 @@ export default function PeoplePage() {
                     onClick={() => void revokeRoleLink(linkRole)}
                     disabled={linkSaving !== null}
                   >
-                    <Trash2 aria-hidden="true" /> Revoke
+                    <Trash2 aria-hidden="true" /> Widerrufen
                   </button>
                   <button
                     type="button"
                     className={styles.primaryButton}
                     onClick={() => void shareRoleLink(linkRole)}
                   >
-                    <Share2 aria-hidden="true" /> Share link
+                    <Share2 aria-hidden="true" /> Link teilen
                   </button>
                 </>
               ) : (
@@ -697,7 +698,7 @@ export default function PeoplePage() {
                   disabled={linkSaving !== null}
                   aria-busy={linkSaving === linkRole}
                 >
-                  {linkSaving === linkRole ? "Creating …" : "Create link"}
+                  {linkSaving === linkRole ? "Wird erstellt …" : "Link erstellen"}
                 </button>
               )}
             </footer>

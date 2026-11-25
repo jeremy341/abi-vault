@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import {
   BarChart3,
   Bell,
@@ -11,6 +11,7 @@ import {
   CalendarDays,
   ChevronDown,
   FileText,
+  Landmark,
   LayoutDashboard,
   MoreHorizontal,
   ReceiptText,
@@ -18,6 +19,7 @@ import {
   Target,
   Users,
   WalletCards,
+  type LucideIcon,
 } from "lucide-react";
 import AbiLogo from "@/components/AbiLogo";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -31,9 +33,17 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { usePresentationMode } from "@/hooks/use-presentation-mode";
+import { usePresentationMode, type PresentationMode } from "@/hooks/use-presentation-mode";
 import { useAuth } from "@clerk/nextjs";
 import styles from "./presentation.module.css";
+
+/*
+ * One responsive shell. The mode from usePresentationMode picks the chrome:
+ *   desktop → 256px sidebar + 56px topbar
+ *   tablet  → 88px icon rail + 56px topbar
+ *   phone   → 56px topbar + five-item bottom dock ("Mehr" opens a sheet)
+ * Navigation data, routes and permission checks are shared across all three.
+ */
 
 const subscribeToHydration = () => () => {};
 const getClientHydrationState = () => true;
@@ -44,263 +54,172 @@ const ClerkUserButton = dynamic(
   { ssr: false },
 );
 
-const navigationItems = [
-  {
-    label: "Übersicht",
-    shortLabel: "Übersicht",
-    href: "/dashboard",
-    icon: LayoutDashboard,
-  },
-  {
-    label: "Transaktionen",
-    shortLabel: "Transaktionen",
-    href: "/dashboard/transactions",
-    icon: ReceiptText,
-  },
-  {
-    label: "Belege",
-    shortLabel: "Belege",
-    href: "/dashboard/receipts",
-    icon: FileText,
-  },
-  {
-    label: "Ziele",
-    shortLabel: "Ziele",
-    href: "/dashboard/goals",
-    icon: Target,
-  },
-  {
-    label: "Kassen",
-    shortLabel: "Kasse",
-    href: "/dashboard/funds",
-    icon: WalletCards,
-  },
-  {
-    label: "Berichte",
-    shortLabel: "Berichte",
-    href: "/dashboard/reports",
-    icon: BarChart3,
-  },
-  {
-    label: "Personen",
-    shortLabel: "Personen",
-    href: "/dashboard/people",
-    icon: Users,
-  },
-  {
-    label: "Einstellungen",
-    shortLabel: "Einstellungen",
-    href: "/dashboard/settings",
-    icon: Settings,
-  },
-  {
-    label: "Zeiträume",
-    shortLabel: "Zeiträume",
-    href: "/dashboard/periods",
-    icon: CalendarClock,
-  },
+type NavAccess = "admin" | "banking";
+
+type NavItem = {
+  label: string;
+  shortLabel: string;
+  href: string;
+  icon: LucideIcon;
+  group: "finance" | "administration";
+  access?: NavAccess;
+};
+
+const navigationItems: NavItem[] = [
+  { label: "Übersicht", shortLabel: "Übersicht", href: "/dashboard", icon: LayoutDashboard, group: "finance" },
+  { label: "Transaktionen", shortLabel: "Transaktionen", href: "/dashboard/transactions", icon: ReceiptText, group: "finance" },
+  { label: "Belege", shortLabel: "Belege", href: "/dashboard/receipts", icon: FileText, group: "finance" },
+  { label: "Ziele", shortLabel: "Ziele", href: "/dashboard/goals", icon: Target, group: "finance" },
+  { label: "Kassen", shortLabel: "Kasse", href: "/dashboard/funds", icon: WalletCards, group: "finance" },
+  { label: "Berichte", shortLabel: "Berichte", href: "/dashboard/reports", icon: BarChart3, group: "finance" },
+  { label: "Personen", shortLabel: "Personen", href: "/dashboard/people", icon: Users, group: "administration" },
+  { label: "Einstellungen", shortLabel: "Einstellungen", href: "/dashboard/settings", icon: Settings, group: "administration" },
+  { label: "Zeiträume", shortLabel: "Zeiträume", href: "/dashboard/periods", icon: CalendarClock, group: "administration", access: "admin" },
+  { label: "Bankverbindungen", shortLabel: "Banken", href: "/dashboard/connections", icon: Landmark, group: "administration", access: "banking" },
 ];
 
-const pageInformation: Record<string, { title: string; description: string }> =
-  {
-    "/dashboard": {
-      title: "Finanzübersicht",
-      description: "Klassenfinanzen auf einen Blick.",
-    },
-    "/dashboard/transactions": {
-      title: "Transaktionen",
-      description: "Alle Einnahmen und Ausgaben im Überblick.",
-    },
-    "/dashboard/receipts": {
-      title: "Belege",
-      description: "Belege hochladen, prüfen und zuordnen.",
-    },
-    "/dashboard/goals": {
-      title: "Ziele",
-      description: "Sparziele planen und Fortschritte verfolgen.",
-    },
-    "/dashboard/funds": {
-      title: "Kassen",
-      description: "Barkasse und Kassenbestand verwalten.",
-    },
-    "/dashboard/reports": {
-      title: "Berichte",
-      description: "Finanzdaten transparent auswerten.",
-    },
-    "/dashboard/people": {
-      title: "Personen",
-      description: "Mitglieder und Rollen verwalten.",
-    },
-    "/dashboard/settings": {
-      title: "Einstellungen",
-      description: "Arbeitsbereich und Zugriffe konfigurieren.",
-    },
-    "/dashboard/periods": {
-      title: "Zeiträume",
-      description: "Buchungszeiträume öffnen und sicher abschließen.",
-    },
-  };
+/* Routes that sit in the phone dock; everything else lives under "Mehr". */
+const dockHrefs = ["/dashboard", "/dashboard/transactions", "/dashboard/receipts", "/dashboard/funds"];
 
-function isCurrentRoute(pathname: string, href: string) {
-  return pathname === href;
+const pageInformation: Record<string, { title: string; description: string }> = {
+  "/dashboard": {
+    title: "Finanzübersicht",
+    description: "Klassenfinanzen auf einen Blick.",
+  },
+  "/dashboard/transactions": {
+    title: "Transaktionen",
+    description: "Alle Einnahmen und Ausgaben im Überblick.",
+  },
+  "/dashboard/receipts": {
+    title: "Belege",
+    description: "Belege hochladen, prüfen und zuordnen.",
+  },
+  "/dashboard/goals": {
+    title: "Ziele",
+    description: "Sparziele planen und Fortschritte verfolgen.",
+  },
+  "/dashboard/funds": {
+    title: "Kassen",
+    description: "Barkasse und Kassenbestand verwalten.",
+  },
+  "/dashboard/reports": {
+    title: "Berichte",
+    description: "Finanzdaten transparent auswerten.",
+  },
+  "/dashboard/people": {
+    title: "Personen",
+    description: "Mitglieder und Rollen verwalten.",
+  },
+  "/dashboard/settings": {
+    title: "Einstellungen",
+    description: "Arbeitsbereich und Zugriffe konfigurieren.",
+  },
+  "/dashboard/periods": {
+    title: "Zeiträume",
+    description: "Buchungszeiträume öffnen und sicher abschließen.",
+  },
+  "/dashboard/connections": {
+    title: "Bankverbindungen",
+    description: "Verbundene Bankkonten verwalten.",
+  },
+};
+
+type OpenMenu = "cohort" | "notifications" | null;
+
+function pageFor(pathname: string) {
+  return pageInformation[pathname] ?? pageInformation["/dashboard"];
 }
 
-function TabletRail({ pathname, isAdmin }: { pathname: string; isAdmin: boolean }) {
+function stopPointer(event: ReactPointerEvent) {
+  event.stopPropagation();
+}
+
+/* Navigation ------------------------------------------------------------ */
+
+function NavLink({ item, active, compact }: { item: NavItem; active: boolean; compact: boolean }) {
+  const Icon = item.icon;
+  const className = compact
+    ? `${styles.railLink} ${active ? styles.railLinkActive : ""}`
+    : `${styles.navLink} ${active ? styles.navLinkActive : ""}`;
   return (
-    <aside className={`${styles.tabletRail} ${isAdmin ? "" : styles.nonAdminNavigation}`} aria-label="Hauptnavigation">
-      <div className={styles.tabletBrand}>
-        <AbiLogo compact />
+    <Link href={item.href} aria-current={active ? "page" : undefined} className={className}>
+      <Icon aria-hidden="true" />
+      <span>{compact ? item.shortLabel : item.label}</span>
+    </Link>
+  );
+}
+
+function SideNavigation({
+  mode,
+  pathname,
+  items,
+}: {
+  mode: "desktop" | "tablet";
+  pathname: string;
+  items: NavItem[];
+}) {
+  const compact = mode === "tablet";
+  const finance = items.filter((item) => item.group === "finance");
+  const administration = items.filter((item) => item.group === "administration");
+
+  return (
+    <aside className={`${styles.sidebar} ${compact ? styles.rail : ""}`} aria-label="Hauptnavigation">
+      <div className={styles.brand}>
+        <AbiLogo compact={compact} />
       </div>
-      <nav className={styles.tabletNav}>
-        {navigationItems.map((item) => {
-          const Icon = item.icon;
-          const active = isCurrentRoute(pathname, item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              className={`${styles.tabletNavLink} ${active ? styles.tabletNavLinkActive : ""}`}
-            >
-              <Icon aria-hidden="true" />
-              <span>{item.shortLabel}</span>
-            </Link>
-          );
-        })}
-      </nav>
-      <div className={styles.tabletRailFooter}>
+      {compact ? (
+        <nav className={styles.railNavigation}>
+          {items.map((item) => (
+            <NavLink key={item.href} item={item} active={pathname === item.href} compact />
+          ))}
+        </nav>
+      ) : (
+        <nav className={styles.navigation}>
+          <section className={styles.navGroup}>
+            <h2>Finanzen</h2>
+            {finance.map((item) => (
+              <NavLink key={item.href} item={item} active={pathname === item.href} compact={false} />
+            ))}
+          </section>
+          <section className={styles.navGroup}>
+            <h2>Verwaltung</h2>
+            {administration.map((item) => (
+              <NavLink key={item.href} item={item} active={pathname === item.href} compact={false} />
+            ))}
+          </section>
+        </nav>
+      )}
+      <div className={styles.sidebarFooter}>
         <ThemeToggle />
       </div>
     </aside>
   );
 }
 
-function TabletTopbar({ pathname }: { pathname: string }) {
-  const page = pageInformation[pathname] ?? pageInformation["/dashboard"];
-  const [openMenu, setOpenMenu] = useState<"cohort" | "notifications" | null>(null);
-
-  useEffect(() => {
-    if (!openMenu) return;
-
-    function closeMenu(event: KeyboardEvent | PointerEvent) {
-      if (event instanceof KeyboardEvent && event.key !== "Escape") return;
-      setOpenMenu(null);
-    }
-
-    document.addEventListener("keydown", closeMenu);
-    document.addEventListener("pointerdown", closeMenu);
-    return () => {
-      document.removeEventListener("keydown", closeMenu);
-      document.removeEventListener("pointerdown", closeMenu);
-    };
-  }, [openMenu]);
+function PhoneNavigation({
+  pathname,
+  items,
+}: {
+  pathname: string;
+  items: NavItem[];
+}) {
+  const dockItems = dockHrefs
+    .map((href) => items.find((item) => item.href === href))
+    .filter((item): item is NavItem => Boolean(item));
+  const sheetItems = items.filter((item) => !dockHrefs.includes(item.href));
+  const sheetActive = sheetItems.some((item) => item.href === pathname);
 
   return (
-    <header className={styles.tabletTopbar}>
-      <div className={styles.tabletTitle}>
-        <h1>{page.title}</h1>
-        <p>{page.description}</p>
-      </div>
-      <div className={styles.tabletActions}>
-        <div className={styles.tabletActionControl} onPointerDown={(event) => event.stopPropagation()}>
-          <button
-            type="button"
-            className={styles.tabletCohort}
-            aria-haspopup="menu"
-            aria-expanded={openMenu === "cohort"}
-            aria-label="Jahrgang Abi 2026 auswählen"
-            onClick={() => setOpenMenu((current) => current === "cohort" ? null : "cohort")}
-          >
-            <CalendarDays aria-hidden="true" />
-            Abi 2026
-            <ChevronDown aria-hidden="true" />
-          </button>
-          {openMenu === "cohort" ? (
-            <div className={styles.tabletActionMenu} role="menu" aria-label="Jahrgang auswählen">
-              <button type="button" role="menuitem" onClick={() => setOpenMenu(null)}>
-                <CalendarDays aria-hidden="true" />
-                <span><strong>Abi 2026</strong><small>Aktiver Jahrgang</small></span>
-              </button>
-              <Link href="/dashboard/settings" role="menuitem">
-                <Settings aria-hidden="true" /> Jahrgang verwalten
-              </Link>
-            </div>
-          ) : null}
-        </div>
-        <div className={styles.tabletActionControl} onPointerDown={(event) => event.stopPropagation()}>
-          <button
-            type="button"
-            className={styles.iconButton}
-            aria-label="Benachrichtigungen"
-            aria-haspopup="dialog"
-            aria-expanded={openMenu === "notifications"}
-            onClick={() => setOpenMenu((current) => current === "notifications" ? null : "notifications")}
-          >
-            <Bell aria-hidden="true" />
-          </button>
-          {openMenu === "notifications" ? (
-            <div className={styles.tabletNotificationPanel} role="dialog" aria-label="Benachrichtigungen">
-              <strong>Benachrichtigungen</strong>
-              <p>Keine neuen Hinweise.</p>
-            </div>
-          ) : null}
-        </div>
-        <ClerkUserButton />
-      </div>
-    </header>
-  );
-}
-
-function PhoneTopbar({ pathname }: { pathname: string }) {
-  const page = pageInformation[pathname] ?? pageInformation["/dashboard"];
-  return (
-    <header className={styles.phoneTopbar}>
-      <p className={styles.phoneTitleCompact} aria-hidden="true">{page.title}</p>
-      <div className={styles.phoneActions}>
-        <Sheet>
-          <SheetTrigger
-            className={styles.iconButton}
-            aria-label="Benachrichtigungen"
-          >
-            <Bell aria-hidden="true" />
-          </SheetTrigger>
-          <SheetContent side="bottom" className={styles.phoneSheet} dragDismiss dragHandleClassName={styles.phoneSheetHandle}>
-            <SheetHeader>
-              <SheetTitle>Benachrichtigungen</SheetTitle>
-              <SheetDescription>Keine neuen Hinweise.</SheetDescription>
-            </SheetHeader>
-          </SheetContent>
-        </Sheet>
-        <ClerkUserButton />
-      </div>
-    </header>
-  );
-}
-
-function PhoneNavigation({ pathname, isAdmin }: { pathname: string; isAdmin: boolean }) {
-  const primary = navigationItems.slice(0, 3).concat(navigationItems[4]);
-  const secondary = [navigationItems[3], ...navigationItems.slice(5)];
-  const secondaryActive = secondary.some((item) => item.href === pathname);
-  const primaryIndex = primary.findIndex((item) => isCurrentRoute(pathname, item.href));
-  const activeIndex = primaryIndex >= 0 ? primaryIndex : secondaryActive ? primary.length : -1;
-
-  return (
-    <nav
-      className={`${styles.phoneNav} ${isAdmin ? "" : styles.nonAdminNavigation}`}
-      aria-label="Hauptnavigation"
-      data-active={activeIndex < 0 ? "none" : undefined}
-      style={{ "--active-index": Math.max(activeIndex, 0) } as CSSProperties}
-    >
-      <span className={styles.phoneNavIndicator} aria-hidden="true" />
-      {primary.map((item) => {
+    <nav className={styles.dock} aria-label="Hauptnavigation">
+      {dockItems.map((item) => {
         const Icon = item.icon;
-        const active = isCurrentRoute(pathname, item.href);
+        const active = pathname === item.href;
         return (
           <Link
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`${styles.phoneNavLink} ${active ? styles.phoneNavLinkActive : ""}`}
+            className={`${styles.dockItem} ${active ? styles.dockItemActive : ""}`}
           >
             <Icon aria-hidden="true" />
             <span>{item.shortLabel}</span>
@@ -309,23 +228,19 @@ function PhoneNavigation({ pathname, isAdmin }: { pathname: string; isAdmin: boo
       })}
 
       <Sheet>
-        <SheetTrigger
-          className={`${styles.phoneMoreButton} ${secondaryActive ? styles.phoneNavLinkActive : ""}`}
-        >
+        <SheetTrigger className={`${styles.dockItem} ${sheetActive ? styles.dockItemActive : ""}`}>
           <MoreHorizontal aria-hidden="true" />
           <span>Mehr</span>
         </SheetTrigger>
-        <SheetContent side="bottom" className={styles.phoneSheet} dragDismiss dragHandleClassName={styles.phoneSheetHandle}>
+        <SheetContent side="bottom" className={styles.sheet} dragDismiss dragHandleClassName={styles.sheetHandle}>
           <SheetHeader>
             <SheetTitle>Weitere Bereiche</SheetTitle>
-            <SheetDescription>
-              Ziele, Auswertungen und Verwaltung öffnen.
-            </SheetDescription>
+            <SheetDescription>Ziele, Auswertungen und Verwaltung öffnen.</SheetDescription>
           </SheetHeader>
-          <div className={styles.phoneSheetGrid}>
-            {secondary.map((item) => {
+          <div className={styles.sheetGrid}>
+            {sheetItems.map((item) => {
               const Icon = item.icon;
-              const active = isCurrentRoute(pathname, item.href);
+              const active = pathname === item.href;
               return (
                 <SheetClose
                   key={item.href}
@@ -333,7 +248,8 @@ function PhoneNavigation({ pathname, isAdmin }: { pathname: string; isAdmin: boo
                   render={
                     <Link
                       href={item.href}
-                      className={`${styles.phoneSheetLink} ${active ? styles.phoneSheetLinkActive : ""}`}
+                      aria-current={active ? "page" : undefined}
+                      className={`${styles.sheetLink} ${active ? styles.sheetLinkActive : ""}`}
                     />
                   }
                 >
@@ -343,7 +259,7 @@ function PhoneNavigation({ pathname, isAdmin }: { pathname: string; isAdmin: boo
               );
             })}
           </div>
-          <SheetFooter className={styles.phoneSheetFooter}>
+          <SheetFooter className={styles.sheetFooter}>
             <ThemeToggle />
           </SheetFooter>
         </SheetContent>
@@ -352,52 +268,92 @@ function PhoneNavigation({ pathname, isAdmin }: { pathname: string; isAdmin: boo
   );
 }
 
-function DesktopNavGroup({
-  label,
-  items,
-  pathname,
+/* Topbar ---------------------------------------------------------------- */
+
+function NotificationControl({
+  mode,
+  open,
+  onToggle,
 }: {
-  label: string;
-  items: typeof navigationItems;
-  pathname: string;
+  mode: PresentationMode;
+  open: boolean;
+  onToggle: () => void;
 }) {
+  if (mode === "phone") {
+    return (
+      <Sheet>
+        <SheetTrigger className={styles.iconButton} aria-label="Benachrichtigungen">
+          <Bell aria-hidden="true" />
+        </SheetTrigger>
+        <SheetContent side="bottom" className={styles.sheet} dragDismiss dragHandleClassName={styles.sheetHandle}>
+          <SheetHeader>
+            <SheetTitle>Benachrichtigungen</SheetTitle>
+            <SheetDescription>Keine neuen Hinweise.</SheetDescription>
+          </SheetHeader>
+        </SheetContent>
+      </Sheet>
+    );
+  }
+
   return (
-    <section className={styles.desktopNavGroup}>
-      <h2>{label}</h2>
-      <div>
-        {items.map((item) => {
-          const Icon = item.icon;
-          const active = isCurrentRoute(pathname, item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              className={`${styles.desktopNavLink} ${active ? styles.desktopNavLinkActive : ""}`}
-            >
-              <Icon aria-hidden="true" />
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
-      </div>
-    </section>
+    <div className={styles.actionControl} onPointerDown={stopPointer}>
+      <button
+        type="button"
+        className={styles.iconButton}
+        aria-label="Benachrichtigungen"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={onToggle}
+      >
+        <Bell aria-hidden="true" />
+      </button>
+      {open ? (
+        <div className={styles.popover} role="dialog" aria-label="Benachrichtigungen">
+          <strong>Benachrichtigungen</strong>
+          <p>Keine neuen Hinweise.</p>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
-function DesktopShell({
-  children,
-  pathname,
-  isAdmin,
-}: {
-  children: React.ReactNode;
-  pathname: string;
-  isAdmin: boolean;
-}) {
-  const page = pageInformation[pathname] ?? pageInformation["/dashboard"];
-  const [openMenu, setOpenMenu] = useState<"cohort" | "notifications" | null>(
-    null,
+function CohortControl({ open, onToggle, onClose }: { open: boolean; onToggle: () => void; onClose: () => void }) {
+  return (
+    <div className={styles.actionControl} onPointerDown={stopPointer}>
+      <button
+        type="button"
+        className={styles.cohortButton}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Jahrgang Abi 2026 auswählen"
+        onClick={onToggle}
+      >
+        <CalendarDays aria-hidden="true" />
+        Abi 2026
+        <ChevronDown aria-hidden="true" />
+      </button>
+      {open ? (
+        <div className={styles.popover} role="menu" aria-label="Jahrgang auswählen">
+          <button type="button" role="menuitem" className={styles.menuItem} onClick={onClose}>
+            <CalendarDays aria-hidden="true" />
+            <span>
+              <strong>Abi 2026</strong>
+              <small>Aktiver Jahrgang</small>
+            </span>
+          </button>
+          <Link href="/dashboard/settings" role="menuitem" className={styles.menuItem}>
+            <Settings aria-hidden="true" />
+            <span>Jahrgang verwalten</span>
+          </Link>
+        </div>
+      ) : null}
+    </div>
   );
+}
+
+function Topbar({ mode, pathname }: { mode: PresentationMode; pathname: string }) {
+  const page = pageFor(pathname);
+  const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
 
   useEffect(() => {
     if (!openMenu) return;
@@ -415,117 +371,73 @@ function DesktopShell({
     };
   }, [openMenu]);
 
-  return (
-    <div className={`${styles.desktopShell} ${isAdmin ? "" : styles.nonAdminNavigation}`} data-presentation="desktop">
-      <a className={styles.skipLink} href="#dashboard-content">
-        Zum Inhalt springen
-      </a>
-      <aside className={styles.desktopSidebar} aria-label="Hauptnavigation">
-        <div className={styles.desktopBrand}>
-          <AbiLogo />
-        </div>
-        <nav className={styles.desktopNavigation}>
-          <DesktopNavGroup
-            label="Finanzen"
-            items={navigationItems.slice(0, 6)}
-            pathname={pathname}
-          />
-          <DesktopNavGroup
-            label="Verwaltung"
-            items={navigationItems.slice(6)}
-            pathname={pathname}
-          />
-        </nav>
-        <div className={styles.desktopSidebarFooter}>
-          <ThemeToggle />
-        </div>
-      </aside>
+  const toggle = (menu: Exclude<OpenMenu, null>) => () =>
+    setOpenMenu((current) => (current === menu ? null : menu));
 
-      <section className={styles.desktopWorkspace}>
-        <header className={styles.desktopTopbar}>
-          <div className={styles.desktopTitle}>
-            <h1>{page.title}</h1>
-            <p>{page.description}</p>
-          </div>
-          <div className={styles.desktopActions}>
-            <div
-              className={styles.desktopActionControl}
-              onPointerDown={(event) => event.stopPropagation()}
-            >
-              <button
-                type="button"
-                className={styles.desktopCohort}
-                aria-haspopup="menu"
-                aria-expanded={openMenu === "cohort"}
-                onClick={() =>
-                  setOpenMenu((current) =>
-                    current === "cohort" ? null : "cohort",
-                  )
-                }
-              >
-                <CalendarDays aria-hidden="true" />
-                Abi 2026
-                <ChevronDown aria-hidden="true" />
-              </button>
-              {openMenu === "cohort" ? (
-                <div
-                  className={styles.desktopActionMenu}
-                  role="menu"
-                  aria-label="Jahrgang auswählen"
-                >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => setOpenMenu(null)}
-                  >
-                    <CalendarDays aria-hidden="true" />
-                    <span>
-                      <strong>Abi 2026</strong>
-                      <small>Aktiver Jahrgang</small>
-                    </span>
-                  </button>
-                  <Link href="/dashboard/settings" role="menuitem">
-                    <Settings aria-hidden="true" /> Jahrgang verwalten
-                  </Link>
-                </div>
-              ) : null}
-            </div>
-            <div
-              className={styles.desktopActionControl}
-              onPointerDown={(event) => event.stopPropagation()}
-            >
-              <button
-                type="button"
-                className={styles.desktopIconButton}
-                aria-label="Benachrichtigungen"
-                aria-haspopup="dialog"
-                aria-expanded={openMenu === "notifications"}
-                onClick={() =>
-                  setOpenMenu((current) =>
-                    current === "notifications" ? null : "notifications",
-                  )
-                }
-              >
-                <Bell aria-hidden="true" />
-              </button>
-              {openMenu === "notifications" ? (
-                <div
-                  className={styles.desktopNotificationPanel}
-                  role="dialog"
-                  aria-label="Benachrichtigungen"
-                >
-                  <strong>Benachrichtigungen</strong>
-                  <p>Keine neuen Hinweise.</p>
-                </div>
-              ) : null}
-            </div>
-            <ClerkUserButton />
-          </div>
-        </header>
-        <main id="dashboard-content" className={styles.desktopContent}>
-          {children}
-        </main>
-      </section>
+  return (
+    <header className={styles.topbar}>
+      {mode === "phone" ? (
+        <p className={styles.phoneTopbarTitle} aria-hidden="true">
+          {page.title}
+        </p>
+      ) : (
+        <div className={styles.title}>
+          <h1>{page.title}</h1>
+          {mode === "desktop" ? <p>{page.description}</p> : null}
+        </div>
+      )}
+      <div className={styles.actions}>
+        {mode === "phone" ? null : (
+          <CohortControl open={openMenu === "cohort"} onToggle={toggle("cohort")} onClose={() => setOpenMenu(null)} />
+        )}
+        <NotificationControl mode={mode} open={openMenu === "notifications"} onToggle={toggle("notifications")} />
+        <ClerkUserButton />
+      </div>
+    </header>
+  );
+}
+
+function PhoneHeading({ pathname }: { pathname: string }) {
+  const page = pageFor(pathname);
+  return (
+    <div className={styles.phoneHeading}>
+      <h1>{page.title}</h1>
+      <p>{page.description}</p>
+    </div>
+  );
+}
+
+/* Shell ----------------------------------------------------------------- */
+
+function ShellFallback() {
+  return (
+    <div className={`${styles.shell} ${styles.desktop} ${styles.fallback}`} aria-hidden="true">
+      <div className={styles.fallbackSidebar}>
+        <span className={styles.fallbackLogo} />
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
+      <div className={styles.workspace}>
+        <div className={styles.fallbackTopbar}>
+          <span />
+          <span />
+        </div>
+        <div className={styles.fallbackContent}>
+          <span />
+          <span />
+          <span />
+        </div>
+      </div>
+      <div className={styles.fallbackDock}>
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
     </div>
   );
 }
@@ -533,80 +445,44 @@ function DesktopShell({
 export default function ResponsiveDashboardShell({
   children,
 }: {
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   const mode = usePresentationMode();
   const pathname = usePathname();
   const { orgRole } = useAuth();
-  const isAdmin = process.env.NEXT_PUBLIC_ABI_VAULT_LOCAL_MODE === "true" || orgRole === "org:admin";
+  const isLocal = process.env.NEXT_PUBLIC_ABI_VAULT_LOCAL_MODE === "true";
+  const isAdmin = isLocal || orgRole === "org:admin";
+  const canManageBanking = isAdmin || orgRole === "org:supervisor";
   const shellReady = useSyncExternalStore(
     subscribeToHydration,
     getClientHydrationState,
     getServerHydrationState,
   );
 
-  if (!shellReady) {
-    return (
-      <div className={styles.presentationFallback} aria-hidden="true">
-        <div className={styles.presentationFallbackRail}>
-          <span className={styles.presentationFallbackLogo} />
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-        </div>
-        <div className={styles.presentationFallbackWorkspace}>
-          <div className={styles.presentationFallbackTopbar}>
-            <span />
-            <span />
-            <span />
-          </div>
-          <div className={styles.presentationFallbackContent}>
-            <span />
-            <span />
-            <span />
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (!shellReady) return <ShellFallback />;
 
-  if (mode === "desktop") {
-    return <DesktopShell pathname={pathname} isAdmin={isAdmin}>{children}</DesktopShell>;
-  }
+  const visibleItems = navigationItems.filter((item) => {
+    if (item.access === "admin") return isAdmin;
+    if (item.access === "banking") return canManageBanking;
+    return true;
+  });
 
-  if (mode === "tablet") {
-    return (
-      <div className={`${styles.adaptiveShell} ${styles.tabletShell}`}>
-        <a className={styles.skipLink} href="#dashboard-content">
-          Zum Inhalt springen
-        </a>
-        <TabletRail pathname={pathname} isAdmin={isAdmin} />
-        <section className={styles.tabletWorkspace}>
-          <TabletTopbar pathname={pathname} />
-          <main id="dashboard-content" className={styles.tabletContent}>
-            {children}
-          </main>
-        </section>
-      </div>
-    );
-  }
+  const modeClass = mode === "desktop" ? styles.desktop : mode === "tablet" ? styles.tablet : styles.phone;
 
   return (
-    <div className={`${styles.adaptiveShell} ${styles.phoneShell}`}>
+    <div className={`${styles.shell} ${modeClass}`} data-presentation={mode}>
       <a className={styles.skipLink} href="#dashboard-content">
         Zum Inhalt springen
       </a>
-      <PhoneTopbar pathname={pathname} />
-      <main id="dashboard-content" className={styles.phoneContent}>
-        <div className={`${styles.phoneTitle} ${styles.phoneLargeTitle}`}>
-          <h1>{(pageInformation[pathname] ?? pageInformation["/dashboard"]).title}</h1>
-          <p>{(pageInformation[pathname] ?? pageInformation["/dashboard"]).description}</p>
-        </div>
-        {children}
-      </main>
-      <PhoneNavigation pathname={pathname} isAdmin={isAdmin} />
+      {mode === "phone" ? null : <SideNavigation mode={mode} pathname={pathname} items={visibleItems} />}
+      <div className={styles.workspace}>
+        <Topbar mode={mode} pathname={pathname} />
+        <main id="dashboard-content" className={styles.content}>
+          {mode === "phone" ? <PhoneHeading pathname={pathname} /> : null}
+          {children}
+        </main>
+      </div>
+      {mode === "phone" ? <PhoneNavigation pathname={pathname} items={visibleItems} /> : null}
     </div>
   );
 }

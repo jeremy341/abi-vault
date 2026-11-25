@@ -1,508 +1,508 @@
+/* Buchungszeiträume (desktop and tablet). A ledger list: mono column heads, hairline rules,
+   status as glyph plus label. Locking is admin-only and always asks for a reason. */
+
 .page {
-  display: grid;
+  display: flex;
+  width: 100%;
+  max-width: var(--ui-page-max);
   min-height: 0;
-  flex: 1 1 auto;
-  gap: 0.75rem;
+  flex: 1 1 0%;
+  flex-direction: column;
+  gap: var(--ui-page-gap);
+  margin-inline: auto;
   padding: 0 var(--ui-page-padding-inline) var(--ui-page-padding-bottom);
   color: var(--ui-ink);
+  font-size: 0.875rem;
+  line-height: 1.43;
+  letter-spacing: -0.02em;
+  font-weight: 500;
+}
+
+.page button,
+.page textarea {
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.page :focus-visible,
+.overlay :focus-visible {
+  outline: 2px solid var(--brand, var(--ui-ink));
+  outline-offset: 2px;
 }
 
 .summaryPanel,
-.listPanel {
-  overflow: hidden;
-  border: 1px solid var(--ui-border);
+.listPanel,
+.dialog {
+  min-width: 0;
   border-radius: var(--ui-card-radius);
   background: var(--ui-surface);
-  box-shadow: var(--ui-card-shadow);
+  box-shadow: 0 0 0 1px var(--ui-border-subtle);
+}
+
+/* Header: title block and the admin-only badge. */
+.summaryPanel {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.25rem 1.5rem;
 }
 
 .header {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1.5rem;
-  padding: 1.35rem 1.5rem 1.1rem;
+  gap: 1rem;
+}
+
+.header > div {
+  display: grid;
+  min-width: 0;
+  gap: 0.25rem;
 }
 
 .eyebrow {
-  display: block;
-  margin-bottom: 0.3rem;
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: var(--ui-meta-size);
   font-weight: 600;
-  letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-
-.header h2,
-.listHeader h2 {
-  margin: 0;
-  letter-spacing: 0;
+  letter-spacing: 0.04em;
 }
 
 .header h2 {
+  margin: 0;
   font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.25;
 }
 
 .header p {
-  max-width: 38rem;
-  margin: 0.3rem 0 0;
+  margin: 0;
+  max-width: 40rem;
   color: var(--ui-muted-ink);
-  font-size: 0.75rem;
+  font-size: var(--ui-meta-size);
+  line-height: 1.45;
 }
 
 .adminBadge {
   display: inline-flex;
-  flex: none;
   align-items: center;
-  gap: 0.4rem;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-control-radius);
-  padding: 0.55rem 0.7rem;
-  color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  gap: 0.375rem;
+  border-radius: var(--ui-badge-radius);
+  padding: 0.3rem 0.65rem;
+  background: var(--ui-surface-control-muted);
+  color: var(--ui-tone);
+  font-size: var(--ui-meta-size);
   font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 0 0 1px var(--ui-border-subtle);
 }
 
 .adminBadge svg {
-  width: 0.9rem;
+  width: 0.875rem;
+  height: 0.875rem;
 }
 
+/* Summary: three figures on one line, mono numerals. */
 .summaryStats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin: 0 1.5rem 1.35rem;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--ui-control-radius);
+  border-top: 1px solid var(--ui-border-subtle);
 }
 
 .summaryStat {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 0.7rem;
-  padding: 0.8rem;
-  border-right: 1px solid var(--ui-border-subtle);
+  gap: 0.75rem;
+  padding: 1rem 0.5rem 0;
 }
 
-.summaryStat:last-child {
-  border-right: 0;
+.summaryStat + .summaryStat {
+  padding-left: 1.25rem;
+  box-shadow: inset 1px 0 0 var(--ui-border-subtle);
 }
 
-.summaryStat > span:last-child {
+.summaryStat > span {
   display: grid;
   min-width: 0;
-  gap: 0.18rem;
+  gap: 0.25rem;
 }
 
 .summaryStat small {
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: var(--ui-meta-size);
 }
 
 .summaryStat strong {
-  overflow: hidden;
-  font-size: 0.8125rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 1.5rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
 }
 
 .summaryIcon {
   display: inline-flex;
-  width: 2.1rem;
-  height: 2.1rem;
   flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-control);
-  background: var(--ui-tone-soft);
-  color: var(--ui-muted-ink);
-}
-
-.summaryIconGreen {
-  background: var(--ui-positive-soft);
-  color: var(--ui-positive);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--ui-border-subtle);
+  color: var(--ui-ink);
 }
 
 .summaryIcon svg {
   width: 1rem;
+  height: 1rem;
+}
+
+.summaryIconGreen {
+  color: var(--ui-positive-strong);
+}
+
+/* List: a ledger with mono column heads. */
+.listPanel {
+  display: grid;
+  overflow: hidden;
 }
 
 .listHeader {
-  display: flex;
-  min-height: 3.8rem;
-  align-items: center;
-  padding: 0 1.5rem;
-  border-bottom: 1px solid var(--ui-border-subtle);
+  padding: 1rem 1.5rem 0.75rem;
 }
 
 .listHeader h2 {
-  font-size: 1.125rem;
-}
-.tableHeader,
-.row {
-  display: grid;
-  grid-template-columns: minmax(14rem, 1.5fr) minmax(9rem, 0.8fr) minmax(11rem, 0.9fr);
-  align-items: center;
-  gap: 1rem;
-  padding-inline: 1.5rem;
-}
-
-.tableHeader {
-  min-height: 2.45rem;
-  background: var(--ui-canvas);
-  color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  margin: 0;
+  font-size: 1rem;
   font-weight: 600;
 }
 
-.tableHeader > span:nth-child(2),
-.tableHeader > span:nth-child(3) {
-  text-align: center;
+.tableHeader,
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 11rem;
+  align-items: center;
+  gap: 1rem;
+  padding: 0 1.5rem;
+}
+
+.tableHeader {
+  min-height: 2.25rem;
+  border-top: 1px solid var(--ui-border-subtle);
+  border-bottom: 1px solid var(--ui-border-subtle);
+  background: var(--ui-surface-muted);
+  color: var(--ui-muted-ink);
+  font-size: var(--ui-table-header-size);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.rows {
+  display: grid;
 }
 
 .row {
-  min-height: 3.8rem;
+  min-height: 3.75rem;
+  padding-block: 0.5rem;
   border-bottom: 1px solid var(--ui-border-subtle);
-  font-size: 0.8125rem;
 }
 
 .row:last-child {
   border-bottom: 0;
 }
 
-.row > :nth-child(2) {
-  justify-self: center;
-}
-
-.actionButton {
-  justify-self: end;
-  width: min(100%, 12rem);
+.row > strong {
+  min-width: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-transform: capitalize;
 }
 
 .status {
   display: inline-flex;
-  width: fit-content;
+  min-width: 0;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem;
-  border-radius: 999px;
-  padding: 0.3rem 0.55rem;
-  font-size: 0.6875rem;
+  gap: 0.375rem;
+  font-size: var(--ui-meta-size);
   font-weight: 600;
+}
+
+.status svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  flex: none;
 }
 
 .status small {
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
   font-weight: 500;
 }
 
-.status svg,
-.actionButton svg {
-  width: 0.85rem;
-}
-
 .open {
-  background: var(--ui-positive-soft);
-  color: var(--ui-positive);
+  color: var(--ui-positive-strong);
 }
 
 .locked {
-  background: var(--ui-canvas);
-  color: var(--ui-muted-ink);
-}
-
-.actionButton,
-.cancelButton,
-.confirmButton {
-  min-height: 2.35rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  border-radius: var(--ui-control-radius);
-  padding-inline: 0.7rem;
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.75rem;
-  font-weight: 600;
+  color: var(--ui-ink);
 }
 
 .actionButton {
   display: inline-flex;
-  border: 1px solid var(--ui-border);
+  min-height: var(--ui-control-height);
+  justify-self: end;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 0;
+  border-radius: var(--ui-control-radius);
+  padding: 0 0.875rem;
   background: var(--ui-surface);
   color: var(--ui-ink);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px var(--ui-border);
+  transition: background-color var(--dur-press) var(--ease-out);
 }
 
-.actionButton:hover,
-.cancelButton:hover {
-  background: var(--ui-canvas);
+.actionButton:hover {
+  background: var(--ui-tone-soft);
 }
 
-.actionButton:focus-visible,
-.cancelButton:focus-visible,
-.confirmButton:focus-visible,
-.closeButton:focus-visible {
-  outline: 2px solid var(--ui-border-focus);
-  outline-offset: 2px;
+.actionButton svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.empty {
+  margin: 0;
+  padding: 2rem 1.5rem;
+  color: var(--ui-muted-ink);
+  text-align: center;
 }
 
 .infoNote {
   display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  margin: 1rem 1.5rem 1.35rem;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--ui-control-radius);
-  padding: 0.7rem 0.8rem;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 1rem 1.5rem 1.25rem;
+  border-top: 1px solid var(--ui-border-subtle);
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: var(--ui-meta-size);
+  line-height: 1.45;
 }
 
 .infoNote svg {
-  width: 1rem;
   flex: none;
-  color: var(--ui-ink);
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.1rem;
 }
 
-.empty,
-.error,
 .message {
-  color: var(--ui-muted-ink);
-  font-size: 0.8125rem;
-}
-
-.empty {
-  padding: 2rem 1.5rem;
-  text-align: center;
-}
-
-.error,
-.message {
+  min-height: 1.25rem;
   margin: 0;
+  color: var(--ui-muted-ink);
+  font-size: var(--ui-meta-size);
 }
 
-.message {
-  min-height: 1.2rem;
-}
-
+/* Dialog */
 .overlay {
   position: fixed;
-  z-index: 60;
   inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 1rem;
-  background: rgb(0 0 0 / 0.24);
-  backdrop-filter: blur(3px);
 }
 
 .dialog {
-  width: min(32rem, calc(100vw - 2rem));
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-card-radius);
-  background: var(--ui-surface);
-  box-shadow: var(--ui-modal-shadow);
-  animation: period-dialog-in 180ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.dialogHeader,
-.dialogFooter {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1.25rem 1.5rem;
+  display: grid;
+  width: min(30rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  gap: 0;
+  color: var(--ui-ink);
+  box-shadow: 0 0 0 1px var(--ui-border), var(--ui-modal-shadow);
 }
 
 .dialogHeader {
+  display: flex;
   align-items: flex-start;
-  border-bottom: 1px solid var(--ui-border-subtle);
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 1.25rem 0.75rem;
 }
 
 .dialogHeader h2 {
   margin: 0;
   font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
 }
 
 .dialogHeader p {
-  margin: 0.3rem 0 0;
+  margin: 0.25rem 0 0;
   color: var(--ui-muted-ink);
-  font-size: 0.8125rem;
+  font-size: var(--ui-meta-size);
 }
 
 .closeButton {
+  display: inline-flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--ui-control-radius);
+  background: transparent;
+  color: var(--ui-ink);
+  cursor: pointer;
+}
+
+.closeButton:hover {
+  background: var(--ui-tone-soft);
+}
+
+.closeButton svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.dialogBody {
+  display: grid;
+  gap: 0.875rem;
+  padding: 0.5rem 1.25rem 1rem;
+}
+
+.dialogIcon {
   display: inline-flex;
   width: 2.5rem;
   height: 2.5rem;
   align-items: center;
   justify-content: center;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--ui-muted-ink);
-  cursor: pointer;
-}
-
-.closeButton:hover {
-  background: var(--ui-canvas);
-}
-
-.closeButton svg {
-  width: 1.1rem;
-}
-
-.dialogBody {
-  display: grid;
-  gap: 1rem;
-  padding: 1.5rem;
-  color: var(--ui-muted-ink);
-  font-size: 0.8125rem;
-  line-height: 1.45;
-}
-
-.dialogIcon {
-  display: inline-flex;
-  width: 2.75rem;
-  height: 2.75rem;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-sheet);
-  background: var(--ui-warning-soft);
-  color: var(--ui-warning);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--ui-border-subtle);
 }
 
 .dialogIcon svg {
-  width: 1.2rem;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.dialogBody > p {
+  margin: 0;
+  color: var(--ui-muted-ink);
+  line-height: 1.45;
 }
 
 .dialogBody label {
   display: grid;
-  gap: 0.4rem;
-  color: var(--ui-ink);
-  font-size: 0.75rem;
+  gap: 0.375rem;
+}
+
+.dialogBody label > span {
+  font-size: var(--ui-meta-size);
   font-weight: 600;
 }
 
 .dialogBody textarea {
   resize: vertical;
-  border: 1px solid var(--ui-border);
+  min-height: 5.5rem;
+  border: 0;
   border-radius: var(--ui-control-radius);
+  padding: 0.625rem 0.75rem;
   background: var(--ui-surface);
-  padding: 0.7rem;
   color: var(--ui-ink);
-  font: inherit;
-  font-weight: 400;
+  box-shadow: 0 0 0 1px var(--ui-border);
+  outline: none;
 }
 
-.dialogBody textarea:focus-visible {
-  outline: 2px solid var(--ui-border-focus);
-  outline-offset: 2px;
+.dialogBody textarea:focus {
+  box-shadow: 0 0 0 2px var(--brand, var(--ui-ink));
 }
 
 .dialogError {
   margin: 0;
-  color: var(--ui-negative);
-  font-size: 0.75rem;
+  border-radius: var(--ui-control-radius);
+  padding: 0.625rem 0.75rem;
+  background: var(--ui-negative-soft);
+  color: var(--ui-negative-strong);
+  font-size: var(--ui-meta-size);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px var(--ui-negative-border);
 }
 
 .dialogFooter {
+  display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem 1.25rem;
   border-top: 1px solid var(--ui-border-subtle);
 }
 
+.cancelButton,
+.confirmButton {
+  display: inline-flex;
+  min-height: var(--ui-control-height);
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--ui-control-radius);
+  padding: 0 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .cancelButton {
-  border: 1px solid var(--ui-border);
   background: var(--ui-surface);
   color: var(--ui-ink);
+  box-shadow: 0 0 0 1px var(--ui-border);
 }
 
 .confirmButton {
-  border: 0;
   background: var(--ui-ink);
-  color: var(--ui-surface);
+  color: var(--ui-canvas);
 }
 
-.confirmButton:hover {
-  opacity: 0.84;
+.confirmButton:disabled,
+.cancelButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
-@keyframes period-dialog-in {
-  from {
-    opacity: 0;
-    transform: translateY(0.5rem) scale(0.98);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@media (max-width: 760px) {
-  .page {
-    padding-inline: 0.75rem;
-  }
-
-  .header {
-    display: grid;
-    padding: 1rem;
-  }
-
-  .adminBadge {
-    width: fit-content;
-  }
-
-  .summaryStats {
-    grid-template-columns: 1fr;
-    margin-inline: 1rem;
-  }
-
-  .summaryStat {
-    border-right: 0;
-    border-bottom: 1px solid var(--ui-border-subtle);
-  }
-
-  .summaryStat:last-child {
-    border-bottom: 0;
-  }
-
-  .listHeader {
-    padding-inline: 1rem;
-  }
-
+/* Tablet: the ledger columns tighten; the status wraps under the period name. */
+@media (max-width: 1023px) {
   .tableHeader {
     display: none;
   }
 
   .row {
     grid-template-columns: minmax(0, 1fr) auto;
-    padding-inline: 1rem;
+    grid-template-areas:
+      "name action"
+      "status action";
+    row-gap: 0.25rem;
   }
 
-  .row > :nth-child(2) {
-    justify-self: start;
+  .row > strong {
+    grid-area: name;
+  }
+
+  .status {
+    grid-area: status;
   }
 
   .actionButton {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    width: 8.5rem;
-  }
-
-  .infoNote {
-    margin-inline: 1rem;
-  }
-
-  .dialog {
-    width: 100%;
-    align-self: end;
-    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    grid-area: action;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dialog {
-    animation: none;
+  .actionButton {
+    transition: none;
   }
 }

@@ -1,10 +1,10 @@
-# Abi Manager dashboard plan
+# Abi Vault dashboard plan
 
 ## Design direction
 
 Use the Cloudcash reference for its spacious layout, visible goals, progress bars, and approachable transaction list. Use Finebank for the persistent sidebar, active navigation state, page hierarchy, and admin-oriented structure.
 
-Abi Manager should feel like a calm shared class-finance workspace: light main content, near-black navigation, simple rounded surfaces, clear totals, and one restrained accent color.
+Abi Vault should feel like a calm shared class-finance workspace: light main content, near-black navigation, simple rounded surfaces, clear totals, and one restrained accent color.
 
 ## Dashboard shell
 
@@ -13,7 +13,7 @@ The authenticated area should use this structure:
 ```text
 DashboardShell
 ├── Sidebar
-│   ├── Abi Manager logo
+│   ├── Abi Vault logo
 │   ├── Overview
 │   ├── Transactions
 │   ├── Receipts

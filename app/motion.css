@@ -1,18 +1,20 @@
-/* Motion restored from the October 12 redesign. Presentation tokens stay in globals.css. */
+/* Motion tokens follow the Egg system: every duration is under 300ms and only transform and
+   opacity animate. Presentation tokens stay in globals.css. Every block below has a reduced-motion
+   fallback. Infinite skeleton and spinner loops are the only exception; they are reduced too. */
 :root {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
-  --dur-press: 120ms;
-  --dur-fast: 180ms;
-  --dur-base: 240ms;
-  --dur-slow: 420ms;
+  --dur-press: 100ms;
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+  --dur-slow: 280ms;
 }
 
 .ui-dropdown-trigger {
   transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
 }
-.ui-dropdown-trigger svg { transition: transform var(--dur-fast) var(--ease-out); }
+.ui-dropdown-trigger svg { transition: transform var(--dur-base) var(--ease-out); }
 .ui-dropdown-menu {
   transform-origin: top;
   animation: ui-menu-in var(--dur-fast) var(--ease-out);
@@ -26,12 +28,21 @@
 .action-link { transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-press) var(--ease-out); }
 .action-link:active { transform: scale(0.97); }
 .brand-link { transition: opacity var(--dur-fast) var(--ease-out); }
+
+/* Hover on links and the logo changes opacity only. The lift and brightness from globals.css are
+   replaced here so the monochrome buttons keep their exact colour. */
 @media (hover: hover) {
-  .action-link:hover { transform: none; opacity: 0.82; }
+  .action-link:hover {
+    transform: none;
+    filter: none;
+    opacity: 0.85;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+  }
   .action-link:hover:active { transform: scale(0.97); }
+  .brand-link:hover { transform: none; filter: none; opacity: 0.82; box-shadow: none; }
 }
 .ui-skeleton::after { animation: ui-skeleton-wave 1.5s var(--ease-in-out) infinite; }
-.field-shake { animation: field-shake 420ms var(--ease-in-out); }
+.field-shake { animation: field-shake var(--dur-slow) var(--ease-in-out); }
 
 @keyframes ui-menu-in {
   from {
@@ -67,34 +78,34 @@
 @media (prefers-reduced-motion: reduce) {
   .ui-skeleton::after, .field-shake { animation: none; }
   .ui-dropdown-menu, .ui-dropdown-menu-top { animation: ui-fade-in var(--dur-fast) linear; }
-  .ui-dropdown-trigger svg, .action-link, .ui-pagination-buttons button { transition: none; }
+  .ui-dropdown-trigger svg, .action-link, .brand-link, .ui-pagination-buttons button { transition: none; }
   .action-link:active, .action-link:hover:active, .ui-pagination-buttons button:active:not(:disabled) { transform: none; }
 }
 
 /* Dialogs: one appear and leave motion for every Dialog. Uses the scale and translate
    properties so page CSS that positions a dialog with transform keeps working. */
 .ui-dialog-overlay[data-phase="enter"] {
-  animation: ui-dialog-fade-in 200ms var(--ease-out);
+  animation: ui-dialog-fade-in var(--dur-base) var(--ease-out);
 }
 
 .ui-dialog-overlay[data-phase="exit"] {
-  animation: ui-dialog-fade-out 200ms var(--ease-out) forwards;
+  animation: ui-dialog-fade-out var(--dur-base) var(--ease-out) forwards;
 }
 
 .ui-dialog-panel[data-variant="modal"][data-phase="enter"] {
-  animation: ui-dialog-pop-in 240ms var(--ease-out);
+  animation: ui-dialog-pop-in var(--dur-base) var(--ease-out);
 }
 
 .ui-dialog-panel[data-variant="modal"][data-phase="exit"] {
-  animation: ui-dialog-pop-out 200ms var(--ease-in-out) forwards;
+  animation: ui-dialog-pop-out var(--dur-fast) var(--ease-in-out) forwards;
 }
 
 .ui-dialog-panel[data-variant="sheet"][data-phase="enter"] {
-  animation: ui-dialog-sheet-in 420ms var(--ease-sheet);
+  animation: ui-dialog-sheet-in var(--dur-slow) var(--ease-sheet);
 }
 
 .ui-dialog-panel[data-variant="sheet"][data-phase="exit"] {
-  animation: ui-dialog-sheet-out 240ms var(--ease-in-out) forwards;
+  animation: ui-dialog-sheet-out var(--dur-base) var(--ease-in-out) forwards;
 }
 
 @keyframes ui-dialog-fade-in {
@@ -167,7 +178,7 @@
   left: 0;
   z-index: 2;
   display: grid;
-  height: 2.25rem;
+  height: 2.75rem;
   place-items: center;
   cursor: grab;
   touch-action: none;
@@ -186,4 +197,3 @@
     animation: none !important;
   }
 }
-

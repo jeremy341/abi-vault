@@ -123,6 +123,7 @@ export function ReceiptReviewDialog({
               type="button"
               key={decision}
               className={`${styles.decisionButton} ${styles[decision]} ${receipt.status === decisionLabel(decision) ? styles.current : ""}`}
+              aria-current={receipt.status === decisionLabel(decision) ? "true" : undefined}
               onClick={() => onDecision(decision)}
               disabled={saving}
               aria-busy={saving}

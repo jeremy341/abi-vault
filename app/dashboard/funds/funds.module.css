@@ -35,11 +35,11 @@
   width: min(38rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 2rem);
   overflow: auto;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--radius-sheet);
+  
+  border-radius: 8px;
   background: var(--ui-surface);
   color: var(--ui-ink);
-  box-shadow: var(--ui-modal-shadow);
+  box-shadow: inset 0 0 0 1px var(--ui-border), var(--ui-modal-shadow);
   overscroll-behavior: contain;
   animation: dialog-in 180ms ease-out;
 }
@@ -106,7 +106,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: 6px;
   background: transparent;
   color: var(--ui-ink);
 }
@@ -204,8 +204,8 @@
   width: 100%;
   min-width: 0;
   height: var(--ui-control-height);
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-control-radius);
+  box-shadow: inset 0 0 0 1px var(--ui-border);
+  border-radius: 6px;
   background: var(--ui-surface);
   color: var(--ui-ink);
   outline: 0;
@@ -221,7 +221,7 @@
 .formField input:hover,
 .formField select:hover,
 .denominationItem input:hover {
-  border-color: color-mix(in srgb, var(--ui-ink) 24%, var(--ui-border));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-ink) 24%, var(--ui-border));
 }
 
 .amountField {
@@ -229,8 +229,8 @@
   min-width: 0;
   align-items: center;
   overflow: hidden;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-control-radius);
+  box-shadow: inset 0 0 0 1px var(--ui-border);
+  border-radius: 6px;
   background: var(--ui-surface);
 }
 
@@ -264,8 +264,8 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.65rem;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--ui-border-subtle);
+  border-radius: 6px;
   background: color-mix(in srgb, var(--ui-ink) 1.5%, transparent);
   padding: 0.8rem;
 }
@@ -275,7 +275,7 @@
   min-width: 0;
   gap: 0.32rem;
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -305,7 +305,7 @@
 .countPreview span {
   overflow: hidden;
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -341,7 +341,7 @@
   min-height: 2.75rem;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-control);
+  border-radius: 6px;
   padding-inline: 0.9rem;
   font: inherit;
   font-size: 0.75rem;
@@ -350,19 +350,19 @@
 }
 
 .primaryButton {
-  border: 1px solid var(--ui-ink);
+  box-shadow: inset 0 0 0 1px var(--ui-ink);
   background: var(--ui-ink);
   color: var(--ui-surface);
 }
 
 .secondaryButton {
-  border: 1px solid var(--ui-border);
+  box-shadow: inset 0 0 0 1px var(--ui-border);
   background: var(--ui-surface);
   color: var(--ui-ink);
 }
 
 .destructiveButton {
-  border: 1px solid var(--ui-negative);
+  box-shadow: inset 0 0 0 1px var(--ui-negative);
   background: var(--ui-negative);
   color: white;
 }
@@ -416,7 +416,7 @@
   .confirmationModal {
     width: 100%;
     max-height: calc(100dvh - 0.5rem);
-    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    border-radius: 8px 8px 0 0;
   }
 
   .modalHeader,

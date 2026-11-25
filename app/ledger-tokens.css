@@ -1,29 +1,34 @@
 /* Tokens for the ledger primitives in components/ledger and the phone Zeiträume view.
-   Neutral ink ladder, one alert red; kept apart from globals.css so the rest of the UI is untouched. */
+   Egg-style neutral ink ladder with one alert red. Borders are rules in the ledger, so they keep
+   their rgb() form. Variable names are stable; other agents consume them. Kept apart from globals.css. */
 :root {
-  --ink-1: oklch(0.16 0 0);
-  --ink-2: oklch(0.36 0 0);
-  --ink-3: oklch(0.5 0 0);
-  --paper: oklch(0.985 0 0);
-  --raised: oklch(1 0 0);
-  --rule-strong: rgb(0 0 0 / 0.2);
+  --ink-1: #1d1d1f;
+  --ink-2: #3f3f46;
+  --ink-3: #5f5f66;
+  --paper: #fafafa;
+  --raised: #ffffff;
+  --rule-strong: rgb(0 0 0 / 0.28);
   --rule: rgb(0 0 0 / 0.12);
   --rule-soft: rgb(0 0 0 / 0.07);
-  --wash: rgb(0 0 0 / 0.04);
-  --wash-strong: rgb(0 0 0 / 0.07);
+  --wash: rgb(0 0 0 / 0.035);
+  --wash-strong: rgb(0 0 0 / 0.065);
   --alert: oklch(0.5 0.2 27);
-  --alert-wash: rgb(180 30 20 / 0.07);
+  --alert-wash: rgb(185 28 28 / 0.07);
+  /* Body-size secondary text that passes WCAG AA on the canvas (globals' --ui-muted-ink does not). */
+  --auth-muted: #5f5f66;
 
   --font-slip: var(--font-geist-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  --text-sm: 0.8125rem;
-  --text-base: 0.9375rem;
-  --text-md: 1.0625rem;
-  --text-lg: 1.25rem;
-  --text-xl: 1.75rem;
-  --text-display: 2.75rem;
+  /* Type scale in rem, anchored on the Egg body size of 14px (0.875rem). */
+  --text-sm: 0.75rem;
+  --text-base: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.5rem;
+  --text-display: 2.25rem;
   --track-tight: -0.02em;
   --track-display: -0.03em;
 
+  /* 4px grid. */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -33,16 +38,17 @@
 }
 
 .dark {
-  --ink-1: oklch(0.96 0 0);
-  --ink-2: oklch(0.82 0 0);
-  --ink-3: oklch(0.68 0 0);
-  --paper: oklch(0.17 0 0);
-  --raised: oklch(0.22 0 0);
-  --rule-strong: rgb(255 255 255 / 0.26);
+  --ink-1: #f5f5f5;
+  --ink-2: #d4d4d8;
+  --ink-3: #a1a1aa;
+  --paper: #111113;
+  --raised: #1b1b1f;
+  --rule-strong: rgb(255 255 255 / 0.3);
   --rule: rgb(255 255 255 / 0.16);
   --rule-soft: rgb(255 255 255 / 0.09);
   --wash: rgb(255 255 255 / 0.05);
   --wash-strong: rgb(255 255 255 / 0.09);
   --alert: oklch(0.72 0.17 25);
-  --alert-wash: rgb(255 90 70 / 0.12);
+  --alert-wash: rgb(239 68 68 / 0.14);
+  --auth-muted: #a1a1aa;
 }

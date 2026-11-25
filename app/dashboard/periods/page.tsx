@@ -250,11 +250,7 @@ export default function PeriodsPage() {
   return (
     <section className={styles.page} aria-busy={loading}>
       <LoadingStatus loading={loading} label="Buchungszeiträume werden geladen…" />
-      {error ? (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      ) : null}
+      {error ? <InlineError message={error} /> : null}
       <article className={styles.summaryPanel}>
         <header className={styles.header}>
           <div>

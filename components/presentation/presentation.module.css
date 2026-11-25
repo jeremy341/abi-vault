@@ -1,1076 +1,656 @@
-.adaptiveShell {
+/*
+ * Dashboard shell: one responsive implementation.
+ *   desktop  256px sidebar, 56px topbar
+ *   tablet   88px icon rail, 56px topbar
+ *   phone    56px topbar, fixed five-item bottom dock, 'Mehr' sheet
+ * Borders are box-shadows (Egg convention). Colour comes only from --ui-* tokens.
+ * Breakpoints are chosen in JS by usePresentationMode; the fallback skeleton
+ * uses the matching media query so it previews the right layout pre-hydration.
+ */
+
+.shell {
+  --shell-sidebar: 16rem;
+  --shell-rail: 5.5rem;
+  --shell-topbar: 3.5rem;
+  --shell-dock: 4rem;
+  display: grid;
   min-height: 100dvh;
   background: var(--ui-canvas);
   color: var(--ui-ink);
+  font-family: var(--ui-font);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4286;
+  letter-spacing: -0.02em;
 }
 
-.presentationFallback {
-  display: grid;
-  min-height: 100dvh;
-  grid-template-columns: 5.5rem minmax(0, 1fr);
-  overflow: hidden;
-  background: var(--ui-canvas);
-  padding: 0.625rem;
+.desktop {
+  grid-template-columns: var(--shell-sidebar) minmax(0, 1fr);
 }
 
-.presentationFallbackRail,
-.presentationFallbackWorkspace {
-  min-height: 0;
-  border: 1px solid var(--ui-border-subtle);
-  background: var(--ui-surface);
+.tablet {
+  grid-template-columns: var(--shell-rail) minmax(0, 1fr);
 }
 
-.presentationFallbackRail {
-  display: grid;
-  align-content: start;
-  justify-items: center;
-  gap: 1.15rem;
-  border-radius: var(--radius-card) 0 0 var(--radius-card);
-  padding: 1rem 0.75rem;
+.phone {
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.presentationFallbackRail > span:not(.presentationFallbackLogo) {
-  width: 1.6rem;
-  height: 1.6rem;
-  border-radius: var(--radius-control);
-  background: var(--ui-border-subtle);
-}
-
-.presentationFallbackLogo {
-  width: 2.1rem;
-  height: 2.1rem;
-  border-radius: var(--radius-control);
-  background: var(--ui-ink);
-}
-
-.presentationFallbackWorkspace {
+.workspace {
   display: flex;
+  min-width: 0;
   flex-direction: column;
-  overflow: hidden;
-  border-radius: 0 var(--radius-card) var(--radius-card) 0;
 }
 
-.presentationFallbackTopbar {
-  display: flex;
-  min-height: 4.25rem;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.65rem;
-  border-bottom: 1px solid var(--ui-border-subtle);
-  padding: 0 1.25rem;
-}
+/* Focus and skip link --------------------------------------------------- */
 
-.presentationFallbackTopbar span {
-  width: 2.5rem;
-  height: 2.5rem;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--radius-card);
-  background: var(--ui-canvas);
-}
-
-.presentationFallbackContent {
-  display: grid;
-  align-content: start;
-  gap: 1rem;
-  padding: 1.25rem;
-}
-
-.presentationFallbackContent span {
-  width: 100%;
-  height: 4rem;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--radius-card);
-  background: var(--ui-canvas);
-}
-
-@media (min-width: 1400px) {
-  .presentationFallback {
-    grid-template-columns: 15.5rem minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 767px) {
-  .presentationFallback {
-    grid-template-columns: 1fr;
-    padding: 0;
-  }
-
-  .presentationFallbackRail {
-    display: none;
-  }
-
-  .presentationFallbackWorkspace {
-    border: 0;
-    border-radius: 0;
-  }
-
-  .presentationFallbackTopbar {
-    min-height: 4.25rem;
-    padding-inline: 1rem;
-  }
-
-  .presentationFallbackContent {
-    padding: 1rem;
-  }
+.shell :focus-visible {
+  outline: 2px solid var(--ui-border-focus);
+  outline-offset: 2px;
 }
 
 .skipLink {
-  position: fixed;
-  z-index: 100;
+  position: absolute;
+  inset-inline-start: 1rem;
   top: 0.5rem;
-  left: 0.5rem;
-  padding: 0.65rem 0.85rem;
-  border-radius: var(--radius-control);
+  z-index: 100;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 1rem;
+  border-radius: var(--ui-control-radius);
   background: var(--ui-ink);
-  color: var(--ui-surface);
-  font-size: 0.75rem;
+  color: var(--ui-canvas);
   font-weight: 600;
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(-120%);
+  text-decoration: none;
+  transform: translateY(-200%);
 }
 
 .skipLink:focus-visible {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translateY(0);
+  transform: none;
 }
 
-.desktopShell {
-  display: grid;
+@media (prefers-reduced-motion: no-preference) {
+  .skipLink {
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
+}
+
+/* Sidebar (desktop) and rail (tablet) ----------------------------------- */
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: flex;
   height: 100dvh;
-  grid-template-columns: 15.5rem minmax(0, 1fr);
-  overflow: hidden;
+  min-height: 0;
+  flex-direction: column;
+  gap: 1rem;
+  overflow-y: auto;
+  padding: 1rem 0.75rem;
   background: var(--ui-canvas);
-  padding: 0.75rem;
+  box-shadow: inset -1px 0 0 var(--ui-border-subtle);
 }
 
-.desktopSidebar,
-.desktopWorkspace {
-  min-height: 0;
-  border: 1px solid var(--ui-border-subtle);
-  background: var(--ui-surface);
-}
-
-.desktopSidebar {
+.brand {
   display: flex;
-  flex-direction: column;
-  border-radius: var(--radius-card) 0 0 var(--radius-card);
-  background: color-mix(in srgb, var(--ui-surface) 96%, var(--ui-canvas));
-  padding: 1rem 0.8rem;
-}
-
-.desktopBrand {
-  display: flex;
-  min-height: 3.5rem;
+  min-height: 44px;
   align-items: center;
-  padding-inline: 0.55rem;
+  padding-inline: 0.5rem;
 }
 
-.desktopActionControl {
-  position: relative;
-}
-
-.desktopActionMenu,
-.desktopNotificationPanel {
-  position: absolute;
-  z-index: 40;
-  display: grid;
-  overflow: hidden;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--radius-control);
-  background: var(--ui-surface);
-  box-shadow: 0 14px 32px rgb(0 0 0 / 0.13);
-}
-
-.desktopActionMenu,
-.desktopNotificationPanel {
-  top: calc(100% + 0.45rem);
-  right: 0;
-  width: 14rem;
-}
-
-.desktopActionMenu > button,
-.desktopActionMenu > a {
+.navigation {
   display: flex;
-  min-height: 2.75rem;
-  align-items: center;
-  gap: 0.6rem;
-  border: 0;
-  border-bottom: 1px solid var(--ui-border-subtle);
-  background: transparent;
-  padding: 0.55rem 0.65rem;
-  color: var(--ui-ink);
-  font: inherit;
-  font-size: 0.6875rem;
-  text-align: left;
-}
-
-.desktopActionMenu > :last-child {
-  border-bottom: 0;
-}
-
-.desktopActionMenu > button:hover,
-.desktopActionMenu > a:hover {
-  background: color-mix(in srgb, var(--ui-ink) 5%, transparent);
-}
-
-.desktopActionMenu > button > span {
-  display: grid;
-  gap: 0.08rem;
-}
-
-.desktopActionMenu small {
-  color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
-}
-
-.desktopActionMenu svg {
-  width: 1rem;
-  height: 1rem;
-}
-
-.desktopNotificationPanel {
-  gap: 0.2rem;
-  padding: 0.9rem;
-}
-
-.desktopNotificationPanel strong {
-  font-size: 0.75rem;
-}
-
-.desktopNotificationPanel p {
-  margin: 0;
-  color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
-}
-
-.desktopNavigation {
-  display: grid;
-  gap: 1.1rem;
-  margin-top: 1.25rem;
-}
-
-.desktopNavGroup {
-  display: grid;
-  gap: 0.35rem;
-}
-
-.desktopNavGroup h2 {
-  margin: 0;
-  padding-inline: 0.75rem;
-  color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.desktopNavGroup > div {
-  display: grid;
-  gap: 0.16rem;
-}
-
-.desktopNavLink {
-  position: relative;
-  display: flex;
-  min-height: 2.75rem;
-  align-items: center;
-  gap: 0.7rem;
-  border-radius: var(--radius-control);
-  padding: 0 0.75rem;
-  color: var(--ui-muted-ink);
-  font-size: 0.75rem;
-  font-weight: 600;
-  transition:
-    background-color 140ms ease,
-    color 140ms ease,
-    transform 140ms ease;
-}
-
-.desktopNavLink::before {
-  position: absolute;
-  top: 0.7rem;
-  bottom: 0.7rem;
-  left: -0.8rem;
-  width: 2px;
-  border-radius: 999px;
-  background: transparent;
-  content: "";
-}
-
-.desktopNavLink svg {
-  width: 1.05rem;
-  height: 1.05rem;
-  stroke-width: 1.75;
-}
-
-.desktopNavLink:hover {
-  background: rgb(0 0 0 / 0.035);
-  color: var(--ui-ink);
-  transform: translateX(1px);
-}
-
-.desktopNavLinkActive {
-  background: rgb(0 0 0 / 0.055);
-  color: var(--ui-ink);
-}
-
-.desktopNavLinkActive::before {
-  background: var(--ui-ink);
-}
-
-.desktopSidebarFooter {
-  margin-top: auto;
-  border-top: 1px solid var(--ui-border-subtle);
-  padding-top: 0.65rem;
-}
-
-.desktopSidebarFooter button {
-  min-height: 2.75rem;
-  padding-inline: 0.75rem;
-}
-
-.desktopWorkspace {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  overflow: hidden;
-  border-left: 0;
-  border-radius: 0 var(--radius-card) var(--radius-card) 0;
-}
-
-.desktopTopbar {
-  display: flex;
-  min-height: 5rem;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
-  border-bottom: 1px solid var(--ui-border-subtle);
-  padding: 0.75rem 1.5rem;
-}
-
-.desktopTitle {
-  min-width: 0;
-}
-
-.desktopTitle h1 {
-  overflow: hidden;
-  margin: 0;
-  font-size: clamp(1.35rem, 1.8vw, 1.75rem);
-  font-weight: 600;
-  letter-spacing: 0;
-  line-height: 1.05;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.desktopTitle p {
-  overflow: hidden;
-  margin: 0.28rem 0 0;
-  color: var(--ui-muted-ink);
-  font-size: 0.75rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.desktopActions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.desktopCohort,
-.desktopIconButton {
-  display: inline-flex;
-  min-height: 2.75rem;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--radius-control);
-  background: var(--ui-surface);
-  color: var(--ui-ink);
-}
-
-.desktopCohort {
-  gap: 0.5rem;
-  padding-inline: 0.8rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.desktopIconButton {
-  min-width: 2.75rem;
-}
-
-.desktopCohort svg,
-.desktopIconButton svg {
-  width: 1rem;
-  height: 1rem;
-}
-
-.desktopContent {
-  display: flex;
-  min-height: 0;
   flex: 1 1 auto;
   flex-direction: column;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  gap: 1rem;
 }
 
-@media (max-width: 1500px) and (min-width: 1280px) {
-  .desktopShell {
-    grid-template-columns: 14rem minmax(0, 1fr);
-  }
-}
-
-@media (min-width: 2200px) {
-  .desktopShell {
-    grid-template-columns: 17rem minmax(0, 1fr);
-  }
-
-  .desktopTopbar {
-    padding-inline: 2rem;
-  }
-}
-
-.tabletShell {
-  display: grid;
-  height: 100dvh;
-  grid-template-columns: 5.5rem minmax(0, 1fr);
-  overflow: hidden;
-  background: var(--ui-canvas);
-  padding: 0.625rem;
-}
-
-.tabletRail,
-.tabletWorkspace {
-  min-height: 0;
-  border: 1px solid var(--ui-border-subtle);
-  background: var(--ui-surface);
-}
-
-.tabletRail {
-  z-index: 2;
+.navGroup {
   display: flex;
   flex-direction: column;
-  border-radius: var(--radius-card) 0 0 var(--radius-card);
-  padding: max(0.75rem, env(safe-area-inset-top)) 0.55rem
-    max(0.75rem, env(safe-area-inset-bottom));
+  gap: 2px;
 }
 
-.tabletBrand {
+.navGroup h2 {
+  margin: 0;
+  padding: 0.5rem 0.625rem 0.25rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+  color: var(--ui-muted-ink);
+}
+
+.navLink {
   display: flex;
-  min-height: 3.75rem;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0 0.625rem;
+  border-radius: var(--ui-control-radius);
+  color: var(--ui-ink);
+  text-decoration: none;
+  transition: background-color var(--dur-press) var(--ease-out);
+}
+
+.navLink svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+}
+
+.navLink:hover {
+  background: var(--ui-tone-soft);
+}
+
+.navLinkActive,
+.navLinkActive:hover {
+  background: var(--ui-tone-soft);
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--ui-ink);
+}
+
+.rail {
+  align-items: stretch;
+  padding: 1rem 0.5rem;
+  gap: 0.75rem;
+}
+
+.rail .brand {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.railNavigation {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.25rem;
+}
+
+.railLink {
+  display: flex;
+  min-height: 56px;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-}
-
-.tabletNav {
-  display: grid;
   gap: 0.25rem;
-  margin-top: 0.65rem;
-}
-
-.tabletNavLink {
-  position: relative;
-  display: grid;
-  min-height: 3.65rem;
-  place-items: center;
-  gap: 0.15rem;
-  border-radius: var(--radius-card);
+  padding: 0.375rem 0.125rem;
+  border-radius: var(--ui-control-radius);
   color: var(--ui-muted-ink);
   font-size: 0.6875rem;
+  line-height: 0.875rem;
   font-weight: 500;
-  line-height: 0.75rem;
-  text-align: center;
-  transition:
-    background-color 160ms ease,
-    color 160ms ease,
-    transform 160ms ease;
+  text-decoration: none;
 }
 
-.tabletNavLink svg {
-  width: 1.2rem;
-  height: 1.2rem;
-  stroke-width: 1.7;
+.railLink svg {
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
-.tabletNavLink:hover {
-  background: rgb(0 0 0 / 0.035);
+.railLink span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.railLink:hover {
+  background: var(--ui-tone-soft);
   color: var(--ui-ink);
 }
 
-.tabletNavLink:active {
-  transform: scale(0.97);
+.railLinkActive,
+.railLinkActive:hover {
+  background: var(--ui-tone-soft);
+  color: var(--ui-ink);
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--ui-ink);
 }
 
-.tabletNavLinkActive {
-  background: var(--ui-ink);
-  color: var(--ui-surface);
-}
-
-.tabletNavLinkActive:hover {
-  background: var(--ui-ink);
-  color: var(--ui-surface);
-}
-
-.tabletRailFooter {
+.sidebarFooter {
   display: flex;
-  justify-content: center;
-  margin-top: auto;
+  justify-content: flex-start;
 }
 
-.tabletRailFooter button {
-  width: 3.65rem;
-  min-height: 3.5rem;
+.rail .sidebarFooter {
   justify-content: center;
-  padding: 0;
 }
 
-.tabletRailFooter button span {
+/* Topbar ---------------------------------------------------------------- */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  min-height: var(--shell-topbar);
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-inline: var(--ui-page-padding-inline);
+  background: var(--ui-canvas);
+  box-shadow: inset 0 -1px 0 var(--ui-border-subtle);
+}
+
+.title {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.title h1 {
+  margin: 0;
+  overflow: hidden;
+  font-size: 1rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title p {
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--ui-muted-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phoneTopbarTitle {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.actionControl {
+  position: relative;
+}
+
+.iconButton {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--ui-control-radius);
+  background: transparent;
+  color: var(--ui-ink);
+  cursor: pointer;
+}
+
+.iconButton:hover {
+  background: var(--ui-tone-soft);
+}
+
+.iconButton svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.cohortButton {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: var(--ui-control-radius);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px var(--ui-border);
+}
+
+.cohortButton:hover {
+  background: var(--ui-tone-soft);
+}
+
+.cohortButton svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 40;
+  display: flex;
+  min-width: 15rem;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.375rem;
+  border-radius: var(--ui-card-radius);
+  background: var(--ui-surface);
+  box-shadow: 0 0 0 1px var(--ui-border), 0 8px 24px rgb(0 0 0 / 0.12);
+}
+
+.popover > strong {
+  padding: 0.5rem 0.625rem 0;
+  font-size: 0.875rem;
+}
+
+.popover > p {
+  margin: 0;
+  padding: 0 0.625rem 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--ui-muted-ink);
+}
+
+.menuItem {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.625rem;
+  border: 0;
+  border-radius: var(--ui-control-radius);
+  background: transparent;
+  color: var(--ui-ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menuItem:hover {
+  background: var(--ui-tone-soft);
+}
+
+.menuItem svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+.menuItem span {
+  display: flex;
+  flex-direction: column;
+}
+
+.menuItem small {
+  font-size: 0.75rem;
+  color: var(--ui-muted-ink);
+}
+
+/* Content --------------------------------------------------------------- */
+
+.content {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  padding: 1.5rem var(--ui-page-padding-inline) var(--ui-page-padding-bottom);
+}
+
+.phoneHeading {
+  margin-bottom: 1rem;
+}
+
+.phoneHeading h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.phoneHeading p {
+  margin: 0.25rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--ui-muted-ink);
+}
+
+/* Phone: dock and sheet ------------------------------------------------- */
+
+.phone .content {
+  padding-top: 1rem;
+  padding-bottom: calc(var(--shell-dock) + env(safe-area-inset-bottom) + 1.5rem);
+}
+
+.phone .topbar {
+  padding-top: env(safe-area-inset-top);
+  min-height: calc(var(--shell-topbar) + env(safe-area-inset-top));
+}
+
+.dock {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  height: calc(var(--shell-dock) + env(safe-area-inset-bottom));
+  padding: 0 0.25rem env(safe-area-inset-bottom);
+  background: var(--ui-canvas);
+  box-shadow: inset 0 1px 0 var(--ui-border-subtle);
+}
+
+.dockItem {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  padding: 0.375rem 0.125rem;
+  border: 0;
+  border-radius: var(--ui-control-radius);
+  background: transparent;
+  color: var(--ui-muted-ink);
+  font: inherit;
+  font-size: 0.6875rem;
+  line-height: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.dockItem svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+}
+
+.dockItem span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dockItemActive {
+  color: var(--ui-ink);
+  font-weight: 600;
+}
+
+/* Active dock item: a short bar on top, so state is not colour alone. */
+.dockItemActive::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 30%;
+  right: 30%;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ui-ink);
+}
+
+.sheet {
+  padding: 0.75rem var(--ui-page-padding-inline) calc(1.5rem + env(safe-area-inset-bottom));
+  background: var(--ui-surface);
+}
+
+.sheetHandle {
+  width: 2.5rem;
+  height: 0.25rem;
+  margin: 0 auto 0.5rem;
+  border-radius: var(--ui-badge-radius);
+  background: var(--ui-border);
+}
+
+.sheetGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.sheetLink {
+  display: flex;
+  min-height: 44px;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--ui-control-radius);
+  color: var(--ui-ink);
+  font-weight: 500;
+  text-decoration: none;
+  box-shadow: 0 0 0 1px var(--ui-border);
+}
+
+.sheetLink svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+}
+
+.sheetLink:hover {
+  background: var(--ui-tone-soft);
+}
+
+.sheetLinkActive,
+.sheetLinkActive:hover {
+  font-weight: 600;
+  background: var(--ui-tone-soft);
+  box-shadow: inset 2px 0 0 var(--ui-ink), 0 0 0 1px var(--ui-border);
+}
+
+.sheetFooter {
+  margin-top: 1rem;
+}
+
+/* Fallback skeleton (before hydration): mirrors the final layout ------- */
+
+.fallback .fallbackSidebar {
+  display: flex;
+  height: 100dvh;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 0.75rem;
+  box-shadow: inset -1px 0 0 var(--ui-border-subtle);
+}
+
+.fallback .fallbackSidebar > span:not(.fallbackLogo) {
+  height: 2.75rem;
+  border-radius: var(--ui-control-radius);
+  background: var(--ui-tone-soft);
+}
+
+.fallbackLogo {
+  width: 2rem;
+  height: 2rem;
+  margin: 0.25rem 0.5rem 0.5rem;
+  border-radius: var(--ui-control-radius);
+  background: var(--ui-tone-soft);
+}
+
+.fallbackTopbar {
+  display: flex;
+  min-height: var(--shell-topbar);
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: var(--ui-page-padding-inline);
+  box-shadow: inset 0 -1px 0 var(--ui-border-subtle);
+}
+
+.fallbackTopbar span {
+  height: 2.25rem;
+  width: 6rem;
+  border-radius: var(--ui-control-radius);
+  background: var(--ui-tone-soft);
+}
+
+.fallbackTopbar span:last-child {
+  width: 2.75rem;
+}
+
+.fallbackContent {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.5rem var(--ui-page-padding-inline);
+}
+
+.fallbackContent span {
+  height: 5.5rem;
+  border-radius: var(--ui-card-radius);
+  background: var(--ui-tone-soft);
+}
+
+.fallbackDock {
   display: none;
 }
 
-.tabletWorkspace {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  overflow: hidden;
-  border-left: 0;
-  border-radius: 0 var(--radius-card) var(--radius-card) 0;
-}
-
-.tabletTopbar {
-  display: flex;
-  min-height: 5rem;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.8rem 1.25rem;
-}
-
-.tabletTitle {
-  min-width: 0;
-}
-
-.tabletTitle h1,
-.phoneTitle h1 {
-  margin: 0;
-  overflow: hidden;
-  color: var(--ui-ink);
-  font-weight: 600;
-  letter-spacing: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tabletTitle h1 {
-  font-size: clamp(1.55rem, 2.7vw, 2rem);
-  line-height: 1.05;
-}
-
-.tabletTitle p,
-.phoneTitle p {
-  overflow: hidden;
-  margin: 0.28rem 0 0;
-  color: var(--ui-muted-ink);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tabletTitle p {
-  font-size: 0.75rem;
-}
-
-.tabletActions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 0.45rem;
-}
-
-.tabletActionControl {
-  position: relative;
-}
-
-.tabletCohort,
-.iconButton {
-  display: inline-flex;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--radius-card);
-  background: var(--ui-surface);
-  color: var(--ui-ink);
-}
-
-.tabletCohort {
-  gap: 0.5rem;
-  padding-inline: 0.8rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.tabletCohort svg,
-.iconButton svg {
-  width: 1rem;
-  height: 1rem;
-}
-
-.tabletActionMenu,
-.tabletNotificationPanel {
-  position: absolute;
-  z-index: 40;
-  top: calc(100% + 0.45rem);
-  right: 0;
-  overflow: hidden;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--radius-control);
-  background: var(--ui-surface);
-  box-shadow: 0 14px 32px rgb(0 0 0 / 0.13);
-}
-
-.tabletActionMenu {
-  display: grid;
-  width: 14rem;
-}
-
-.tabletActionMenu > button,
-.tabletActionMenu > a {
-  display: flex;
-  min-height: 2.75rem;
-  align-items: center;
-  gap: 0.6rem;
-  border: 0;
-  border-bottom: 1px solid var(--ui-border-subtle);
-  background: transparent;
-  padding: 0.55rem 0.65rem;
-  color: var(--ui-ink);
-  font: inherit;
-  font-size: 0.6875rem;
-  text-align: left;
-}
-
-.tabletActionMenu > :last-child {
-  border-bottom: 0;
-}
-
-.tabletActionMenu > button:hover,
-.tabletActionMenu > a:hover {
-  background: rgb(0 0 0 / 0.035);
-}
-
-.tabletActionMenu > button > span {
-  display: grid;
-  gap: 0.08rem;
-}
-
-.tabletActionMenu small,
-.tabletNotificationPanel p {
-  color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
-}
-
-.tabletActionMenu svg {
-  width: 1rem;
-  height: 1rem;
-}
-
-.tabletNotificationPanel {
-  display: grid;
-  width: 14rem;
-  gap: 0.2rem;
-  padding: 0.9rem;
-}
-
-.tabletNotificationPanel strong {
-  font-size: 0.75rem;
-}
-
-.tabletNotificationPanel p {
-  margin: 0;
-  font-size: 0.6875rem;
-}
-
-.tabletContent {
-  display: flex;
-  min-height: 0;
-  flex: 1 1 auto;
-  flex-direction: column;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-
-.tabletContent > * {
-  min-height: 0;
-  flex: 1 1 auto;
-}
-
-.tabletContent :global(.ui-pagination-buttons button),
-.phoneContent :global(.ui-pagination-buttons button) {
-  width: 2.75rem;
-  height: 2.75rem;
-}
-
-.phoneShell {
-  display: flex;
-  height: 100dvh;
-  overflow: hidden;
-  flex-direction: column;
-  background: var(--ui-canvas);
-}
-
-.phoneTopbar {
-  z-index: 20;
-  display: grid;
-  min-height: calc(4.25rem + env(safe-area-inset-top));
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.75rem;
-  flex: 0 0 auto;
-  border-bottom: 1px solid var(--ui-border-subtle);
-  background: color-mix(in srgb, var(--ui-surface) 94%, transparent);
-  padding: max(0.6rem, env(safe-area-inset-top)) 1rem 0.6rem;
-  backdrop-filter: blur(16px);
-}
-
-.phoneTitle h1 {
-  font-size: 1rem;
-  line-height: 1.25rem;
-}
-
-.phoneTitle p {
-  max-width: 16rem;
-  font-size: 0.6875rem;
-  line-height: 0.95rem;
-}
-
-.phoneActions {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.phoneActions .iconButton {
-  border: 0;
-  background: transparent;
-}
-
-.phoneActions :global(.cl-userButtonTrigger) {
-  width: 2.75rem;
-  height: 2.75rem;
-}
-
-.phoneActions :global(.cl-avatarBox) {
-  width: 1.75rem;
-  height: 1.75rem;
-}
-
-.phoneContent {
-  display: flex;
-  width: 100%;
-  min-width: 0;
-  min-height: 0;
-  flex: 1 1 auto;
-  flex-direction: column;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding-bottom: calc(5.2rem + env(safe-area-inset-bottom));
-}
-
-.phoneContent > * {
-  width: 100%;
-  max-width: 100%;
-  min-height: 0;
-  flex: 1 1 auto;
-}
-
-.phoneNav {
-  position: fixed;
-  z-index: 40;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: grid;
-  min-height: calc(4.5rem + env(safe-area-inset-bottom));
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  border-top: 1px solid var(--ui-border-subtle);
-  background: color-mix(in srgb, var(--ui-surface) 96%, transparent);
-  padding: 0.35rem 0.35rem max(0.35rem, env(safe-area-inset-bottom));
-  backdrop-filter: blur(18px);
-}
-
-.phoneNavLink,
-.phoneMoreButton {
-  display: grid;
-  min-width: 0;
-  min-height: 3.75rem;
-  place-items: center;
-  gap: 0.12rem;
-  border: 0;
-  border-radius: var(--radius-card);
-  background: transparent;
-  color: var(--ui-muted-ink);
-  font: inherit;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  line-height: 0.8rem;
-}
-
-.phoneNavLink svg,
-.phoneMoreButton svg {
-  width: 1.25rem;
-  height: 1.25rem;
-  stroke-width: 1.8;
-}
-
-.phoneNavLinkActive {
-  background: rgb(0 0 0 / 0.055);
-  color: var(--ui-ink);
-}
-
-:global(.dark) .phoneNavLinkActive {
-  background: rgb(255 255 255 / 0.1);
-}
-
-.phoneNavLink:active,
-.phoneMoreButton:active {
-  transform: scale(0.96);
-}
-
-.phoneSheet {
-  right: 0;
-  left: 0;
-  max-height: min(78dvh, 38rem);
-  overflow: auto;
-  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
-  overscroll-behavior: contain;
-}
-
-.phoneSheetHandle {
-  position: relative;
-  width: 5rem;
-  height: 2.5rem;
-  margin: 0 auto;
-  border-radius: 999px;
-  background: transparent;
-  touch-action: none;
-}
-
-.phoneSheetHandle::before {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 2.5rem;
-  height: 0.25rem;
-  border-radius: 999px;
-  background: var(--ui-border);
-  content: "";
-  transform: translate(-50%, -50%);
-}
-
-.phoneSheetGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.65rem;
-  padding: 0.25rem 1rem 1rem;
-}
-
-.phoneSheetLink {
-  display: flex;
-  min-height: 4.5rem;
-  align-items: center;
-  gap: 0.7rem;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--radius-sheet);
-  padding: 0.75rem;
-  color: var(--ui-ink);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.phoneSheetLink svg {
-  width: 1.2rem;
-  height: 1.2rem;
-}
-
-.phoneSheetLinkActive {
-  border-color: var(--ui-ink);
-  background: var(--ui-ink);
-  color: var(--ui-surface);
-}
-
-.phoneSheetFooter {
-  border-top: 1px solid var(--ui-border-subtle);
-}
-
-.phoneSheetFooter button {
-  min-height: 3rem;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tabletNavLink,
-  .phoneNavLink,
-  .phoneMoreButton {
-    transition: none;
+@media (max-width: 767px) {
+  .fallback {
+    grid-template-columns: minmax(0, 1fr);
   }
-}
 
-@media (prefers-reduced-transparency: reduce) {
-  .phoneTopbar,
-  .phoneNav {
-    background: var(--ui-surface);
-    backdrop-filter: none;
-  }
-}
-
-/* The responsive hook intentionally uses a desktop server snapshot for
-   hydration safety. Hide that provisional shell before the client media query
-   selects the phone or tablet shell, preventing a PC-sidebar flash on reload. */
-@media (max-width: 767px),
-  (min-width: 768px) and (max-width: 1279px),
-  (min-width: 1280px) and (max-width: 1399px) and (min-height: 800px) {
-  .desktopShell {
+  .fallback .fallbackSidebar {
     display: none;
   }
-}
 
-
-/* Motion restored from the redesign, connected to the original shell. */
-.desktopActionMenu, .desktopNotificationPanel, .tabletActionMenu, .tabletNotificationPanel {
-  transform-origin: top right;
-  animation: menu-in var(--dur-fast) var(--ease-out);
-}
-@keyframes menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes menu-fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-.desktopCohort, .desktopIconButton, .tabletCohort, .iconButton {
-  transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-press) var(--ease-out);
-}
-.desktopCohort:active, .desktopIconButton:active, .tabletCohort:active, .iconButton:active { transform: scale(0.97); }
-.desktopNavLink { transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
-.desktopNavLink:hover { transform: none; }
-.desktopNavLink::before {
-  background: var(--ui-ink);
-  transform: scaleY(0);
-  transition: transform var(--dur-base) var(--ease-out);
-}
-.desktopNavLinkActive::before { transform: scaleY(1); }
-.tabletNavLink { transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-press) var(--ease-out); }
-.tabletNavLink::before {
-  position: absolute;
-  top: 0.75rem;
-  bottom: 0.75rem;
-  left: 0;
-  width: 2px;
-  background: currentColor;
-  content: "";
-  transform: scaleY(0);
-  transition: transform var(--dur-base) var(--ease-out);
-}
-.tabletNavLinkActive::before { transform: scaleY(1); }
-.phoneShell { timeline-scope: --phone-scroll; }
-.phoneContent { scroll-timeline: --phone-scroll block; }
-.phoneContent > .phoneLargeTitle { flex: none; padding: 1rem 1rem 0.75rem; }
-.phoneTitleCompact { margin: 0; color: var(--ui-ink); font-size: 1rem; font-weight: 600; }
-@supports (animation-timeline: scroll()) {
-  .phoneTopbar {
-    border-bottom-color: transparent;
-    animation: phone-bar-rule linear both;
-    animation-timeline: --phone-scroll;
-    animation-range: 0 3rem;
+  .fallbackDock {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.5rem;
+    height: calc(var(--shell-dock) + env(safe-area-inset-bottom));
+    align-items: center;
+    padding: 0 0.5rem env(safe-area-inset-bottom);
+    background: var(--ui-canvas);
+    box-shadow: inset 0 1px 0 var(--ui-border-subtle);
   }
 
-  .phoneTitleCompact {
-    opacity: 0;
-    animation: phone-title-in linear both;
-    animation-timeline: --phone-scroll;
-    animation-range: 1.5rem 3.5rem;
+  .fallbackDock span {
+    height: 2.25rem;
+    border-radius: var(--ui-control-radius);
+    background: var(--ui-tone-soft);
   }
 }
 
-@supports not (animation-timeline: scroll()) {
-  .phoneLargeTitle {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-  }
-}
-
-@keyframes phone-bar-rule {
-  to {
-    border-bottom-color: var(--ui-border-subtle);
-  }
-}
-
-@keyframes phone-title-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.phoneNavIndicator {
-  position: absolute;
-  top: -1px;
-  left: 0;
-  display: flex;
-  width: 20%;
-  height: 2px;
-  justify-content: center;
-  pointer-events: none;
-  transform: translateX(calc(var(--active-index, 0) * 100%));
-  transition:
-    transform var(--dur-base) var(--ease-sheet),
-    opacity var(--dur-fast) var(--ease-out);
-}
-
-.phoneNavIndicator::after {
-  width: 2.5rem;
-  height: 2px;
-  background: var(--ui-ink);
-  content: "";
-}
-
-.phoneNav[data-active="none"] .phoneNavIndicator {
-  opacity: 0;
-}
-.phoneNavLink, .phoneMoreButton { transition: color var(--dur-fast) var(--ease-out), transform var(--dur-press) var(--ease-out); }
-.phoneNavLink:active, .phoneMoreButton:active { transform: scale(0.94); }
 @media (prefers-reduced-motion: reduce) {
-  .desktopNavLink::before, .tabletNavLink::before, .phoneNavIndicator { transition: opacity var(--dur-fast) linear; }
-  .desktopActionMenu, .desktopNotificationPanel, .tabletActionMenu, .tabletNotificationPanel { animation: menu-fade var(--dur-fast) linear; }
-  .desktopCohort, .desktopIconButton, .tabletCohort, .iconButton, .tabletNavLink, .phoneNavLink, .phoneMoreButton { transition: color var(--dur-fast) linear; }
-  .desktopCohort:active, .desktopIconButton:active, .tabletCohort:active, .iconButton:active, .tabletNavLink:active, .phoneNavLink:active, .phoneMoreButton:active { transform: none; }
+  .navLink,
+  .skipLink {
+    transition: none;
+  }
 }

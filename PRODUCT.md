@@ -37,9 +37,20 @@ A finance workspace built around a class cash box and its receipts, with roles, 
 - Reports and CSV exports.
 - Member roles and invitation links.
 - Admin-only accounting periods.
-- Direct bank connections and Open Banking are deferred and out of scope.
-- Product name shown in the UI: Abi Vault. The app currently shows "Abi Manager" in places and must be aligned.
+- Bankverbindungen: optional, read-only import of bank transactions for the class account. Strict rules apply, see the section below.
+- Product name in the UI, page titles and metadata: Abi Vault.
 - Open: which words the class uses for cash counting, receipts and bookings (Kassensturz, Beleg, Buchung) has not been confirmed.
+
+## Bankverbindungen
+
+Bankverbindungen lets an admin or supervisor connect the class bank account so that its transactions can be read and reviewed in Abi Vault. It is an assistant for bookkeeping, not an automatic ledger. These rules are binding for every screen, API and job:
+
+- **Visibility.** Students never see connected balances, bank transactions, account identifiers or connection status. Only admin and supervisor roles see the Bankverbindungen area at all.
+- **Consent.** A connection starts only after an explicit consent step in German. The step states which bank account is linked, what is read (balances and transactions), for which purpose, and that consent can be revoked at any time. Consent is recorded with who gave it and when.
+- **Revocation.** Revoking consent (Widerruf) ends further imports immediately and removes the stored connection. Already imported entries stay in the ledger only as normal bookings that a person accepted; they are not refreshed from the bank afterwards.
+- **Review only.** Imported transactions are suggestions (Vorschläge zur Prüfung). They never enter the ledger automatically. A person with the right role accepts, edits or rejects each suggestion, and the accepted booking records that person as its author.
+- **No card data.** Card numbers (PAN) are never stored or displayed. Account identifiers are shown masked, with only the last characters visible.
+- **Scope.** Bankverbindungen does not move money, initiate payments or change balances on its own.
 
 ## Brand Commitments
 

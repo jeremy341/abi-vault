@@ -14,6 +14,7 @@ import {
 import { useEffect, useState } from "react";
 import styles from "./settings.module.css";
 import { LoadingStatus } from "@/components/ui/loading-state";
+import { InlineError } from "@/components/ledger";
 import phoneStyles from "./settings-phone.module.css";
 import { usePresentationMode } from "@/hooks/use-presentation-mode";
 import { getCommitteeSettingsForCurrentOrganization } from "@/features/finance/actions/queries";
@@ -401,10 +402,10 @@ export default function SettingsPage() {
   return (
     <section className={styles.page} aria-busy={loading}>
       <LoadingStatus loading={loading} label="Einstellungen werden geladen…" />
-      {loadError ? <p className="mb-3 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">{loadError}</p> : null}
+      {loadError ? <InlineError message={loadError} /> : null}
       <aside className={styles.settingsNav} data-ui-slot="toolbar">
         <div className={styles.workspaceCard}>
-          <span className={styles.workspaceMark}>A</span>
+          <span className={styles.workspaceMark}>AV</span>
           <div>
             <strong>Abi 2026</strong>
             <span>Finanz-Arbeitsbereich</span>

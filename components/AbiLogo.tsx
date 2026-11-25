@@ -16,20 +16,21 @@ export default function AbiLogo({
   return (
     <Link
       href="/"
-      className={`flex items-center ${isLarge ? "gap-3" : "gap-2.5"} ${className}`}
-      aria-label="Abi Manager Startseite"
+      className={`brand-link flex min-h-11 items-center ${isLarge ? "gap-3" : "gap-2.5"} rounded-[6px] ${className}`}
+      aria-label="Abi Vault Startseite"
     >
       <span
-        className={`brand-link flex items-center justify-center rounded-lg bg-ink font-semibold text-white dark:bg-black dark:text-white ${isLarge ? "h-10 w-10 text-base" : "h-8 w-8 text-sm"}`}
+        aria-hidden="true"
+        className={`flex items-center justify-center rounded-[6px] bg-[var(--ui-ink)] font-semibold text-[var(--ui-canvas)] ${isLarge ? "h-10 w-10 text-base" : "h-8 w-8 text-sm"}`}
       >
         A
       </span>
 
       {compact ? null : (
         <span
-          className={`${isLarge ? "text-base" : "text-sm"} font-semibold tracking-tight`}
+          className={`${isLarge ? "text-base" : "text-sm"} font-semibold tracking-[-0.02em] text-[var(--ui-ink)]`}
         >
-          Abi Manager
+          Abi Vault
         </span>
       )}
     </Link>

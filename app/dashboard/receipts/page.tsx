@@ -638,15 +638,17 @@ function PhoneReceiptsView({
                 {receipt.status}
               </small>
             </span>
-            <RowActionMenu
-              label={receipt.file}
-              canEdit={receipt.canEdit}
-              canDelete={receipt.canDelete}
-              onEdit={() => onEdit(receipt)}
-              onDelete={() => onDelete(receipt)}
-              onReceipt={() => onReview(receipt)}
-              receiptLabel={receipt.status === "Zu prüfen" ? "Beleg prüfen" : "Beleg ansehen"}
-            />
+            <div className={phoneStyles.rowAction}>
+              <RowActionMenu
+                label={receipt.file}
+                canEdit={receipt.canEdit}
+                canDelete={receipt.canDelete}
+                onEdit={() => onEdit(receipt)}
+                onDelete={() => onDelete(receipt)}
+                onReceipt={() => onReview(receipt)}
+                receiptLabel={receipt.status === "Zu prüfen" ? "Beleg prüfen" : "Beleg ansehen"}
+              />
+            </div>
           </article>
           )) : <div className={phoneStyles.empty}>Keine Belege gefunden.</div>}
         </LoadingCollection>
@@ -970,7 +972,7 @@ export default function ReceiptsPage() {
     >
       <LoadingStatus loading={loading} label="Belege werden geladen…" />
       {refreshing && !loading ? <span className="sr-only" role="status">Belege werden aktualisiert…</span> : null}
-      {loadError ? <p className="mb-3 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">{loadError}</p> : null}
+      {loadError ? <p className={styles.alert} role="alert">{loadError}</p> : null}
       {mode === "phone" ? (
         <PhoneReceiptsView
           loading={loading}
@@ -1099,7 +1101,7 @@ export default function ReceiptsPage() {
                   <EmptyState
                     title="Keine Belege gefunden"
                     description="Ändere die Suche oder setze die Filter zurück."
-                    action={<button type="button" onClick={() => { setQuery(""); setStatus("Alle"); setPeriod("Alle"); setPage(1); }}>Filter zurücksetzen</button>}
+                    action={<button type="button" className={styles.secondaryButton} onClick={() => { setQuery(""); setStatus("Alle"); setPeriod("Alle"); setPage(1); }}>Filter zurücksetzen</button>}
                   />
                 ) : null}
                 {!loading && visible.map((receipt) => (
@@ -1146,15 +1148,17 @@ export default function ReceiptsPage() {
                       )}
                       {receipt.status}
                     </span>
-                    <RowActionMenu
-                      label={receipt.file}
-                      canEdit={receipt.canEdit}
-                      canDelete={receipt.canDelete}
-                      onEdit={() => openEditReceipt(receipt)}
-                      onDelete={() => openArchiveReceipt(receipt)}
-                      onReceipt={() => { void openReviewReceipt(receipt); }}
-                      receiptLabel={receipt.status === "Zu prüfen" ? "Beleg prüfen" : "Beleg ansehen"}
-                    />
+                    <span className={styles.actionCell}>
+                      <RowActionMenu
+                        label={receipt.file}
+                        canEdit={receipt.canEdit}
+                        canDelete={receipt.canDelete}
+                        onEdit={() => openEditReceipt(receipt)}
+                        onDelete={() => openArchiveReceipt(receipt)}
+                        onReceipt={() => { void openReviewReceipt(receipt); }}
+                        receiptLabel={receipt.status === "Zu prüfen" ? "Beleg prüfen" : "Beleg ansehen"}
+                      />
+                    </span>
                   </div>
                 ))}
               </div>
@@ -1208,22 +1212,22 @@ export default function ReceiptsPage() {
                 {selectedFile ? (
                   <div className={styles.uploadPreview}>
                     {filePreviewUrl ? (
-                      <button type="button" className={styles.uploadPreviewButton} onClick={() => setImagePreviewOpen(true)} aria-label={`Open full preview of ${selectedFile.name}`}>
-                        <Image unoptimized width={1200} height={900} src={filePreviewUrl} alt={`Preview of ${selectedFile.name}`} className={styles.uploadPreviewImage} />
+                      <button type="button" className={styles.uploadPreviewButton} onClick={() => setImagePreviewOpen(true)} aria-label={`Vorschau von ${selectedFile.name} öffnen`}>
+                        <Image unoptimized width={1200} height={900} src={filePreviewUrl} alt={`Vorschau von ${selectedFile.name}`} className={styles.uploadPreviewImage} />
                       </button>
                     ) : <FileText className={styles.uploadPreviewIcon} aria-hidden="true" />}
                     <div className={styles.uploadPreviewMeta}>
                       <strong>{selectedFile.name}</strong>
-                      <span>{selectedFile.type === "application/pdf" ? "PDF document" : "Image file"}</span>
+                      <span>{selectedFile.type === "application/pdf" ? "PDF-Dokument" : "Bilddatei"}</span>
                     </div>
-                    <button type="button" className={styles.removeFileButton} onClick={removeSelectedFile} aria-label="Remove selected file"><X aria-hidden="true" /></button>
+                    <button type="button" className={styles.removeFileButton} onClick={removeSelectedFile} aria-label="Ausgewählte Datei entfernen"><X aria-hidden="true" /></button>
                   </div>
                 ) : (
                   <button type="button" className={styles.uploadArea} onClick={() => fileInput.current?.click()}>
-                    <Upload />
-                    <strong>Drop receipt here</strong>
-                    <span>PDF or JPG/PNG up to 5 MB. On mobile, the camera is also available.</span>
-                    <span className={styles.uploadButton}>Choose file</span>
+                    <Upload aria-hidden="true" />
+                    <strong>Beleg auswählen</strong>
+                    <span>PDF, JPG oder PNG bis 5 MB. Auf dem Handy ist auch die Kamera verfügbar.</span>
+                    <span className={styles.uploadButton}>Datei wählen</span>
                   </button>
                 )}
               </>
@@ -1246,7 +1250,7 @@ export default function ReceiptsPage() {
               />
             )}
           </div>
-          {uploadError ? <p className="mb-3 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">{uploadError}</p> : null}
+          {uploadError ? <p className={`${styles.alert} ${styles.modalAlert}`} role="alert">{uploadError}</p> : null}
           <footer className={styles.modalFooter}>
             <DialogCloseButton
               className={styles.secondaryButton}
@@ -1267,6 +1271,38 @@ export default function ReceiptsPage() {
         </Dialog>
       ) : null}
 
+      {imagePreviewOpen && filePreviewUrl && selectedFile ? (
+        <div
+          className={styles.imageLightbox}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Vollansicht von ${selectedFile.name}`}
+          tabIndex={-1}
+          onClick={() => setImagePreviewOpen(false)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") setImagePreviewOpen(false);
+          }}
+        >
+          <button
+            type="button"
+            className={styles.imageLightboxClose}
+            onClick={() => setImagePreviewOpen(false)}
+            aria-label="Vorschau schließen"
+          >
+            <X aria-hidden="true" />
+          </button>
+          <Image
+            unoptimized
+            width={1600}
+            height={1200}
+            src={filePreviewUrl}
+            alt={`Vollansicht von ${selectedFile.name}`}
+            className={styles.imageLightboxImage}
+            onClick={(event) => event.stopPropagation()}
+          />
+        </div>
+      ) : null}
+
       {archiveTarget ? (
         <Dialog
           label="Beleg archivieren"
@@ -1279,37 +1315,6 @@ export default function ReceiptsPage() {
               <h2>Beleg archivieren?</h2>
               <p>Die Datei bleibt für die Nachvollziehbarkeit erhalten und wird aus der aktiven Liste entfernt.</p>
             </div>
-            {imagePreviewOpen && filePreviewUrl && selectedFile ? (
-              <div
-                className={styles.imageLightbox}
-                role="dialog"
-                aria-modal="true"
-                aria-label={`Full preview of ${selectedFile.name}`}
-                tabIndex={-1}
-                onClick={() => setImagePreviewOpen(false)}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") setImagePreviewOpen(false);
-                }}
-              >
-                <button
-                  type="button"
-                  className={styles.imageLightboxClose}
-                  onClick={() => setImagePreviewOpen(false)}
-                  aria-label="Close image preview"
-                >
-                  <X aria-hidden="true" />
-                </button>
-                <Image
-                  unoptimized
-                  width={1600}
-                  height={1200}
-                  src={filePreviewUrl}
-                  alt={`Full preview of ${selectedFile.name}`}
-                  className={styles.imageLightboxImage}
-                  onClick={(event) => event.stopPropagation()}
-                />
-              </div>
-            ) : null}
             <DialogCloseButton
               className={styles.closeButton}
               disabled={saving}
@@ -1329,7 +1334,7 @@ export default function ReceiptsPage() {
             </label>
             {actionError ? (
               <p
-                className="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-700 dark:text-red-300"
+                className={`${styles.alert} ${styles.modalAlert}`}
                 role="alert"
               >
                 {actionError}

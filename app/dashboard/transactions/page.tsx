@@ -6,6 +6,7 @@ import {
   ArrowDown,
   ArrowUp,
   CalendarDays,
+  ChevronsUpDown,
   HandCoins,
   Equal,
   FileText,
@@ -119,11 +120,6 @@ function mapTransaction(item: ServerTransaction): Transaction {
 }
 
 
-const toneClasses = {
-  violet: styles.violet,
-  green: styles.green,
-  orange: styles.orange,
-};
 const parseDate = (value: string) => {
   const [day, month, year] = value.split(".").map(Number);
   return new Date(year, month - 1, day);
@@ -275,7 +271,7 @@ function CashRegisterCombobox({
       <div className={styles.cashRegisterCombobox}>
         <button type="button" className={styles.cashRegisterTrigger} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
           <span>{selected?.name ?? "Kasse auswählen"}</span>
-          <span aria-hidden="true">⌄</span>
+          <ChevronsUpDown aria-hidden="true" />
         </button>
         {open ? (
           <div className={styles.cashRegisterMenu}>
@@ -432,15 +428,17 @@ function PhoneTransactionsView({
                     <small>{transaction.date}</small>
                   </span>
                 </button>
-                <RowActionMenu
-                  label={transaction.title}
-                  canEdit={transaction.canEdit}
-                  canDelete={transaction.canDelete}
-                  onEdit={() => onEdit(transaction)}
-                  onDelete={() => onDelete(transaction)}
-                  onReceipt={transaction.receiptId ? () => onReceipt(transaction) : undefined}
-                  receiptLabel={transaction.receiptId ? transaction.reviewStatus === "Zu prüfen" ? "Beleg prüfen" : "Beleg ansehen" : undefined}
-                />
+                <div className={phoneStyles.rowAction}>
+                  <RowActionMenu
+                    label={transaction.title}
+                    canEdit={transaction.canEdit}
+                    canDelete={transaction.canDelete}
+                    onEdit={() => onEdit(transaction)}
+                    onDelete={() => onDelete(transaction)}
+                    onReceipt={transaction.receiptId ? () => onReceipt(transaction) : undefined}
+                    receiptLabel={transaction.receiptId ? transaction.reviewStatus === "Zu prüfen" ? "Beleg prüfen" : "Beleg ansehen" : undefined}
+                  />
+                </div>
               </article>
             ))}
           </div>
@@ -923,7 +921,7 @@ export default function TransactionsPage() {
     >
       <LoadingStatus loading={loading} label="Transaktionen werden geladen…" />
       {refreshing && !loading ? <span className="sr-only" role="status">Transaktionen werden aktualisiert…</span> : null}
-      {loadError ? <p className="mb-3 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">{loadError}</p> : null}
+      {loadError ? <p className={styles.alert} role="alert">{loadError}</p> : null}
       {mode === "phone" ? (
         <PhoneTransactionsView
           loading={loading}
@@ -1097,7 +1095,7 @@ export default function TransactionsPage() {
                     icon={<Search aria-hidden="true" />}
                     title="Keine Transaktionen gefunden"
                     description="Ändere die Suche oder setze die Filter zurück."
-                    action={<button type="button" onClick={resetFilters}>Filter zurücksetzen</button>}
+                    action={<button type="button" className={styles.secondaryButton} onClick={resetFilters}>Filter zurücksetzen</button>}
                   />
                 ) : visible.map((transaction) => {
                   const Icon = transaction.icon;
@@ -1116,9 +1114,7 @@ export default function TransactionsPage() {
                       }}
                     >
                       <span className={styles.transactionName}>
-                        <span
-                          className={`${styles.iconBubble} ${toneClasses[transaction.tone]}`}
-                        >
+                        <span className={styles.iconBubble}>
                           <Icon />
                         </span>
                         <span className={styles.transactionIdentity}>
@@ -1128,7 +1124,7 @@ export default function TransactionsPage() {
                       </span>
                       <span data-label="Kategorie">
                         <span
-                          className={`ui-badge ${styles.categoryTag} ${toneClasses[transaction.tone]}`}
+                          className={`ui-badge ${styles.categoryTag}`}
                         >
                           {transaction.category}
                         </span>
@@ -1164,15 +1160,17 @@ export default function TransactionsPage() {
                           <span>—</span>
                         )}
                       </span>
-                      <RowActionMenu
-                        label={transaction.title}
-                        canEdit={transaction.canEdit}
-                        canDelete={transaction.canDelete}
-                        onEdit={() => openEdit(transaction)}
-                        onDelete={() => openArchive(transaction)}
-                        onReceipt={transaction.receiptId ? () => { void openReceiptReview(transaction); } : undefined}
-                        receiptLabel={transaction.receiptId ? transaction.reviewStatus === "Zu prüfen" ? "Beleg prüfen" : "Beleg ansehen" : undefined}
-                      />
+                      <span className={styles.actionCell}>
+                        <RowActionMenu
+                          label={transaction.title}
+                          canEdit={transaction.canEdit}
+                          canDelete={transaction.canDelete}
+                          onEdit={() => openEdit(transaction)}
+                          onDelete={() => openArchive(transaction)}
+                          onReceipt={transaction.receiptId ? () => { void openReceiptReview(transaction); } : undefined}
+                          receiptLabel={transaction.receiptId ? transaction.reviewStatus === "Zu prüfen" ? "Beleg prüfen" : "Beleg ansehen" : undefined}
+                        />
+                      </span>
                     </div>
                   );
                 })}
@@ -1353,6 +1351,7 @@ export default function TransactionsPage() {
                             ? styles.segmentActive
                             : ""
                         }
+                        aria-pressed={draftReceiptFilter === value}
                         onClick={() => setDraftReceiptFilter(value)}
                       >
                         {value}
@@ -1374,6 +1373,7 @@ export default function TransactionsPage() {
                             ? styles.segmentActive
                             : ""
                         }
+                        aria-pressed={draftReviewFilter === value}
                         onClick={() => setDraftReviewFilter(value)}
                       >
                         {value}
@@ -1492,7 +1492,7 @@ export default function TransactionsPage() {
               </label>
             ) : null}
           </div>
-          {formError ? <p className="mb-3 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">{formError}</p> : null}
+          {formError ? <p className={`${styles.alert} ${styles.modalAlert}`} role="alert">{formError}</p> : null}
           <div className={styles.modalFooter}>
             <span />
             <div>
@@ -1584,7 +1584,7 @@ export default function TransactionsPage() {
               <span>Grund</span>
               <textarea value={archiveReason} onChange={(event) => setArchiveReason(event.target.value)} placeholder="Warum soll die Transaktion archiviert werden?" rows={3} />
             </label>
-            {actionError ? <p className="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">{actionError}</p> : null}
+            {actionError ? <p className={`${styles.alert} ${styles.modalAlert}`} role="alert">{actionError}</p> : null}
           </div>
           <div className={styles.modalFooter}>
             <span />

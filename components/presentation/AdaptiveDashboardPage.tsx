@@ -1,15 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
-  FileText,
-  HandCoins,
-  MoreHorizontal,
   Plus,
   ReceiptText,
   Target,
@@ -18,14 +15,26 @@ import {
 import AccountCard from "@/components/dashboard/AccountCard";
 import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
 import {
-  dashboardCategories,
+  CategoryRow,
+  DashboardError,
+  GoalCard,
+  GoalRow,
+  MetricCell,
+  PanelHeader,
+  ReviewRow,
+  TransactionRow,
+  type DashboardCategoryView,
+  type DashboardGoalView,
+  type DashboardReviewView,
+  type DashboardTransactionView,
 } from "@/components/dashboard/DashboardPanels";
 import { usePresentationMode } from "@/hooks/use-presentation-mode";
-import styles from "@/app/dashboard/dashboard-adaptive.module.css";
-import desktopStyles from "@/app/dashboard/dashboard-desktop.module.css";
 import { useDashboardSnapshot, type DashboardSnapshot } from "@/hooks/use-dashboard-snapshot";
 import { InlineLoading, LoadingCollection, LoadingStatus, LoadingText } from "@/components/ui/loading-state";
 import { mapWalletToCashRegisterCard, type CashRegisterWallet } from "@/lib/finance/cash-register-card";
+import styles from "@/app/dashboard/dashboard-adaptive.module.css";
+import desktopStyles from "@/app/dashboard/dashboard-desktop.module.css";
+import shared from "@/app/dashboard/dashboard.module.css";
 
 function displayMinor(value: string) {
   return (Number(value) / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
@@ -43,19 +52,17 @@ function formatLastTransaction(date: string | undefined) {
   return `${time}, vor ${days} Tagen`;
 }
 
-function displayDashboardTransactions(snapshot: DashboardSnapshot | null) {
+function displayDashboardTransactions(snapshot: DashboardSnapshot | null): DashboardTransactionView[] {
   if (!snapshot) return [];
   return snapshot.transactions.map((item) => ({
     title: item.title,
     category: item.category,
     date: item.date,
     amount: `${Number(item.amountMinor) >= 0 ? "+" : ""}${displayMinor(item.amountMinor)}`,
-    tone: Number(item.amountMinor) >= 0 ? "green" : "violet",
-    icon: Number(item.amountMinor) >= 0 ? HandCoins : FileText,
   }));
 }
 
-function displayDashboardGoals(snapshot: DashboardSnapshot | null) {
+function displayDashboardGoals(snapshot: DashboardSnapshot | null): DashboardGoalView[] {
   if (!snapshot) return [];
   return snapshot.goals.map((goal) => {
     const target = Number(goal.target_amount_minor) / 100;
@@ -70,21 +77,78 @@ function displayDashboardGoals(snapshot: DashboardSnapshot | null) {
   });
 }
 
-function displayDashboardCategories(snapshot: DashboardSnapshot | null) {
+function displayDashboardCategories(snapshot: DashboardSnapshot | null): DashboardCategoryView[] {
   if (!snapshot) return [];
-  return snapshot.categories.map((item, index) => ({
+  return snapshot.categories.map((item) => ({
     title: item.name,
     amount: displayMinor(item.amountMinor),
     progress: item.progress,
-    color: dashboardCategories[index % dashboardCategories.length]?.color ?? "bg-black",
-    bubble: dashboardCategories[index % dashboardCategories.length]?.bubble ?? "bg-black/[0.04] text-ink",
-    icon: dashboardCategories[index % dashboardCategories.length]?.icon ?? MoreHorizontal,
   }));
+}
+
+function displayDashboardReviews(snapshot: DashboardSnapshot | null): DashboardReviewView[] {
+  if (!snapshot) return [];
+  return snapshot.transactions
+    .filter((item) => item.reviewStatus !== "Geprüft")
+    .map((item) => ({
+      title: item.title,
+      detail: item.receipt ? "Belegstatus offen" : "Bargeldzahlung ohne Beleg",
+      href: "/dashboard/transactions",
+    }));
 }
 
 function primaryCashWallet(snapshot: DashboardSnapshot | null) {
   return snapshot?.wallets.find((wallet) => wallet.type === "cash") ?? null;
 }
+
+function sumIncome(snapshot: DashboardSnapshot | null) {
+  if (!snapshot) return 0;
+  return snapshot.transactions
+    .filter((item) => Number(item.amountMinor) >= 0)
+    .reduce((sum, item) => sum + Number(item.amountMinor), 0);
+}
+
+function sumExpenses(snapshot: DashboardSnapshot | null) {
+  if (!snapshot) return 0;
+  return snapshot.transactions
+    .filter((item) => Number(item.amountMinor) < 0)
+    .reduce((sum, item) => sum + Math.abs(Number(item.amountMinor)), 0);
+}
+
+type DashboardViewProps = {
+  snapshot: DashboardSnapshot | null;
+  loading: boolean;
+  error: string | null;
+  retry: () => void;
+};
+
+/* Shared section pieces ------------------------------------------------- */
+
+function EmptyNote({ children }: { children: ReactNode }) {
+  return <p className={shared.txMeta}>{children}</p>;
+}
+
+function ReviewSection({ items, className }: { items: DashboardReviewView[]; className?: string }) {
+  return (
+    <article className={`${shared.panel} ${className ?? ""}`}>
+      <PanelHeader
+        title="Zu prüfen"
+        description="Aufgaben mit Handlungsbedarf"
+        value={<span className={shared.panelValue}>{items.length}</span>}
+      />
+      <div className={shared.list}>
+        {items.length ? items.map((item) => <ReviewRow key={item.title} item={item} />) : <EmptyNote>Keine offenen Prüfungen.</EmptyNote>}
+      </div>
+    </article>
+  );
+}
+
+function CashBalanceLabel({ loading, cashWallet }: { loading: boolean; cashWallet: { name: string } | null }) {
+  if (loading) return <>Kasse wird geladen…</>;
+  return <>{cashWallet?.name ?? "Keine Kasse angelegt"}</>;
+}
+
+/* Desktop --------------------------------------------------------------- */
 
 function DashboardCashCarousel({
   snapshot,
@@ -104,40 +168,61 @@ function DashboardCashCarousel({
   const wallets = snapshot?.wallets.filter((wallet) => wallet.type === "cash") ?? [];
   if (loading) {
     return (
-      <div className={desktopStyles.cashCardCarousel} aria-busy="true">
-        <div className={desktopStyles.cashCardCarouselCard}>
-          <InlineLoading label="Kasse wird geladen…" />
-        </div>
+      <div className={`${desktopStyles.carousel} ${desktopStyles.carouselSingle}`} aria-busy="true">
+        <InlineLoading label="Kasse wird geladen…" />
       </div>
     );
   }
-  if (error) return <div className={desktopStyles.cashCardCarousel} aria-hidden="true" />;
-  if (!wallets.length) return <Link href="/dashboard/funds" className={desktopStyles.accountCard} aria-label="Kasse anlegen"><AccountCard variant="add" /></Link>;
+  if (error) return <div className={`${desktopStyles.carousel} ${desktopStyles.carouselSingle}`} aria-hidden="true" />;
+  if (!wallets.length) {
+    return (
+      <Link href="/dashboard/funds" className={desktopStyles.accountLink} aria-label="Kasse anlegen">
+        <AccountCard variant="add" />
+      </Link>
+    );
+  }
+
   const selectedIndex = wallets.findIndex((wallet) => wallet.id === selectedWalletId);
   const safeIndex = selectedIndex >= 0 ? selectedIndex : 0;
   const wallet = wallets[safeIndex];
   const card = mapWalletToCashRegisterCard(wallet);
+  const hasMany = wallets.length > 1;
+
   return (
-    <div className={desktopStyles.cashCardCarousel}>
-      {wallets.length > 1 ? <button type="button" aria-label="Vorherige Kasse" onClick={() => onSelectWallet(wallets[(safeIndex - 1 + wallets.length) % wallets.length].id)}><ChevronLeft aria-hidden="true" /></button> : null}
-      <button type="button" className={desktopStyles.cashCardCarouselCard} aria-label={`${wallet.name} anzeigen`} onClick={() => onPreview(wallet)}><AccountCard cardColor={card.details.color} details={card.details} /></button>
-      {wallets.length > 1 ? <button type="button" aria-label="Nächste Kasse" onClick={() => onSelectWallet(wallets[(safeIndex + 1) % wallets.length].id)}><ChevronRight aria-hidden="true" /></button> : null}
+    <div className={`${desktopStyles.carousel} ${hasMany ? "" : desktopStyles.carouselSingle}`}>
+      {hasMany ? (
+        <button
+          type="button"
+          className={desktopStyles.carouselButton}
+          aria-label="Vorherige Kasse"
+          onClick={() => onSelectWallet(wallets[(safeIndex - 1 + wallets.length) % wallets.length].id)}
+        >
+          <ChevronLeft aria-hidden="true" />
+        </button>
+      ) : null}
+      <button
+        type="button"
+        className={desktopStyles.carouselCard}
+        aria-label={`${wallet.name} anzeigen`}
+        onClick={() => onPreview(wallet)}
+      >
+        <AccountCard cardColor={card.details.color} details={card.details} />
+      </button>
+      {hasMany ? (
+        <button
+          type="button"
+          className={desktopStyles.carouselButton}
+          aria-label="Nächste Kasse"
+          onClick={() => onSelectWallet(wallets[(safeIndex + 1) % wallets.length].id)}
+        >
+          <ChevronRight aria-hidden="true" />
+        </button>
+      ) : null}
     </div>
   );
 }
 
-function displayDashboardReviews(snapshot: DashboardSnapshot | null) {
-  if (!snapshot) return [];
-  return snapshot.transactions
-    .filter((item) => item.reviewStatus !== "Geprüft")
-    .map((item) => ({
-      title: item.title,
-      detail: item.receipt ? "Belegstatus offen" : "Bargeldzahlung ohne Beleg",
-      href: "/dashboard/transactions",
-    }));
-}
-
-function DesktopDashboard({ snapshot, loading, error, retry }: { snapshot: DashboardSnapshot | null; loading: boolean; error: string | null; retry: () => void }) {
+function DesktopDashboard({ snapshot, loading, error, retry }: DashboardViewProps) {
   const [cardPreviewOpen, setCardPreviewOpen] = useState(false);
   const [selectedCashWalletId, setSelectedCashWalletId] = useState<string | null>(null);
   const transactionItems = displayDashboardTransactions(snapshot);
@@ -148,61 +233,68 @@ function DesktopDashboard({ snapshot, loading, error, retry }: { snapshot: Dashb
   const cashWallet = cashWallets.find((wallet) => wallet.id === selectedCashWalletId) ?? cashWallets[0] ?? null;
   const cashCard = cashWallet ? mapWalletToCashRegisterCard(cashWallet) : null;
   const cashBalance = cashWallet ? Number(cashWallet.balanceMinor) : 0;
-  const incomeTotal = snapshot ? snapshot.transactions.filter((item) => Number(item.amountMinor) >= 0).reduce((sum, item) => sum + Number(item.amountMinor), 0) : 0;
-  const expenseTotal = snapshot ? snapshot.transactions.filter((item) => Number(item.amountMinor) < 0).reduce((sum, item) => sum + Math.abs(Number(item.amountMinor)), 0) : 0;
+  const incomeTotal = sumIncome(snapshot);
+  const expenseTotal = sumExpenses(snapshot);
   const lastTransaction = formatLastTransaction(snapshot?.transactions[0]?.date);
+  const walletHint = loading ? "Kassen werden geladen…" : cashWallet ? `Aus ${cashWallet.name}` : "Keine Daten";
 
   return (
     <section className={desktopStyles.page} aria-label="Finanzübersicht" aria-busy={loading}>
       <LoadingStatus loading={loading} label="Finanzübersicht wird geladen…" />
-      {error ? (
-        <div
-          className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-700 dark:text-red-300"
-          role="alert"
-        >
-          <span>{error}</span>
-          <button
-            type="button"
-            className="rounded-md border border-current px-2.5 py-1.5 text-xs font-semibold"
-            onClick={retry}
-          >
-            Erneut laden
-          </button>
-        </div>
-      ) : null}
-      <div className={desktopStyles.metrics} aria-label="Finanzkennzahlen" data-ui-slot="summary">
-        <div>
-          <span>Gesamt verfügbar</span>
-          <strong><LoadingText loading={loading}>{displayMinor(String(cashBalance))}</LoadingText></strong>
-          <small>{loading ? "Kassen werden geladen…" : cashWallet?.name ?? "Keine Kasse angelegt"}</small>
-        </div>
-        <div>
-          <span>Einnahmen</span>
-          <strong><LoadingText loading={loading}>{displayMinor(String(incomeTotal))}</LoadingText></strong>
-          <small>{loading ? "Kassen werden geladen…" : cashWallet ? `Aus ${cashWallet.name}` : "Keine Daten"}</small>
-        </div>
-        <div>
-          <span>Ausgaben</span>
-          <strong><LoadingText loading={loading}>{displayMinor(String(expenseTotal))}</LoadingText></strong>
-          <small>{loading ? "Kassen werden geladen…" : cashWallet ? `Aus ${cashWallet.name}` : "Keine Daten"}</small>
-        </div>
-        <div>
-          <span>Offene Prüfung</span>
-          <strong><LoadingText loading={loading}>{reviewItems.length} Vorgänge</LoadingText></strong>
-          <small>{reviewItems.length ? "Aktive Prüfungen" : "Keine offenen Prüfungen"}</small>
-        </div>
+      {error ? <DashboardError message={error} onRetry={retry} /> : null}
+
+      <div className={desktopStyles.metrics} role="group" aria-label="Finanzkennzahlen" data-ui-slot="summary">
+        <MetricCell
+          label="Gesamt verfügbar"
+          value={<LoadingText loading={loading}>{displayMinor(String(cashBalance))}</LoadingText>}
+          hint={loading ? "Kassen werden geladen…" : cashWallet?.name ?? "Keine Kasse angelegt"}
+        />
+        <MetricCell
+          label="Einnahmen"
+          value={<LoadingText loading={loading}>{displayMinor(String(incomeTotal))}</LoadingText>}
+          hint={walletHint}
+        />
+        <MetricCell
+          label="Ausgaben"
+          value={<LoadingText loading={loading}>{displayMinor(String(expenseTotal))}</LoadingText>}
+          hint={walletHint}
+        />
+        <MetricCell
+          label="Offene Prüfung"
+          value={<LoadingText loading={loading}>{reviewItems.length} Vorgänge</LoadingText>}
+          hint={reviewItems.length ? "Aktive Prüfungen" : "Keine offenen Prüfungen"}
+        />
       </div>
 
       <div className={desktopStyles.workspace} data-ui-slot="content">
         <div className={desktopStyles.primaryColumn}>
-          <article className={desktopStyles.accountPanel} data-ui-slot="primary-panel">
-            <DashboardCashCarousel snapshot={snapshot} loading={loading} error={error} selectedWalletId={cashWallet?.id ?? null} onSelectWallet={setSelectedCashWalletId} onPreview={() => setCardPreviewOpen(true)} />
+          <article className={`${shared.panel} ${desktopStyles.cashPanel}`} data-ui-slot="primary-panel">
+            <DashboardCashCarousel
+              snapshot={snapshot}
+              loading={loading}
+              error={error}
+              selectedWalletId={cashWallet?.id ?? null}
+              onSelectWallet={setSelectedCashWalletId}
+              onPreview={() => setCardPreviewOpen(true)}
+            />
             <div className={desktopStyles.accountSummary}>
               <div>
-                <span className={desktopStyles.eyebrow}>{loading ? "Kasse wird geladen…" : cashWallet?.name ?? "Keine Kasse angelegt"}</span>
-                <strong><LoadingText loading={loading}>{displayMinor(String(cashBalance))}</LoadingText></strong>
+                <span className={desktopStyles.eyebrow}>
+                  <CashBalanceLabel loading={loading} cashWallet={cashWallet} />
+                </span>
+                <strong>
+                  <LoadingText loading={loading}>{displayMinor(String(cashBalance))}</LoadingText>
+                </strong>
                 <Link className={desktopStyles.accountActivity} href="/dashboard/transactions">
-                  {loading ? "Kassendaten werden geladen…" : cashWallet ? <>Letzte Transaktion: <LoadingText loading={loading}>{lastTransaction}</LoadingText></> : "Lege eine Kasse an, um Transaktionen zu verwalten."}
+                  {loading ? (
+                    "Kassendaten werden geladen…"
+                  ) : cashWallet ? (
+                    <>
+                      Letzte Transaktion: <LoadingText loading={loading}>{lastTransaction}</LoadingText>
+                    </>
+                  ) : (
+                    "Lege eine Kasse an, um Transaktionen zu verwalten."
+                  )}
                 </Link>
               </div>
               <div className={desktopStyles.accountActions}>
@@ -216,124 +308,68 @@ function DesktopDashboard({ snapshot, loading, error, retry }: { snapshot: Dashb
             </div>
           </article>
 
-          <article className={desktopStyles.transactionsPanel}>
-            <header className={desktopStyles.panelHeader}>
-              <div>
-                <h2>Letzte Transaktionen</h2>
-                <p>Aktuelle Bewegungen aus allen Kassen</p>
-              </div>
-              <Link href="/dashboard/transactions">
-                Alle anzeigen <ArrowRight aria-hidden="true" />
-              </Link>
-            </header>
-            <div className={desktopStyles.transactionHeader}>
+          <article className={shared.panel} data-ui-slot="list-panel">
+            <PanelHeader
+              title="Letzte Transaktionen"
+              description="Aktuelle Bewegungen aus allen Kassen"
+              action={
+                <Link href="/dashboard/transactions">
+                  Alle anzeigen <ArrowRight aria-hidden="true" />
+                </Link>
+              }
+            />
+            <div className={desktopStyles.txHeader} aria-hidden="true">
               <span>Transaktion</span>
               <span>Kategorie</span>
               <span>Datum</span>
               <span>Betrag</span>
             </div>
-            <div className={desktopStyles.transactionRows} data-ui-slot="list-body">
-              <LoadingCollection loading={loading} knownItemCount={transactionItems.length} emptyHeight="100%" label="Transaktionen werden geladen…">
-                {transactionItems.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <div
-                      className={desktopStyles.transactionRow}
-                      key={item.title}
-                    >
-                      <span className={desktopStyles.transactionName}>
-                        <Icon aria-hidden="true" />
-                        <strong>{item.title}</strong>
-                      </span>
-                      <span>{item.category}</span>
-                      <span>{item.date}</span>
-                      <b
-                        className={
-                          item.amount.startsWith("+")
-                            ? desktopStyles.positive
-                            : desktopStyles.negative
-                        }
-                      >
-                        {item.amount}
-                      </b>
-                    </div>
-                  );
-                })}
+            <div className={shared.list} data-ui-slot="list-body">
+              <LoadingCollection loading={loading} knownItemCount={transactionItems.length} emptyHeight="12rem" label="Transaktionen werden geladen…">
+                {transactionItems.map((item, index) => (
+                  <TransactionRow key={`${item.title}-${index}`} item={item} variant="table" />
+                ))}
               </LoadingCollection>
             </div>
           </article>
         </div>
 
         <aside className={desktopStyles.secondaryColumn} data-ui-slot="secondary-panel">
-          <article className={desktopStyles.goalsPanel}>
-            <header className={desktopStyles.panelHeader}>
-              <div>
-                <h2>Ziele</h2>
-                <p>Fortschritt der wichtigsten Vorhaben</p>
-              </div>
-              <Link href="/dashboard/goals">
-                Öffnen <ArrowRight aria-hidden="true" />
-              </Link>
-            </header>
-            <div className={desktopStyles.goalRows}>
+          <article className={shared.panel}>
+            <PanelHeader
+              title="Ziele"
+              description="Fortschritt der wichtigsten Vorhaben"
+              action={
+                <Link href="/dashboard/goals">
+                  Öffnen <ArrowRight aria-hidden="true" />
+                </Link>
+              }
+            />
+            <div className={shared.list}>
               <LoadingCollection loading={loading} knownItemCount={goalItems.length} emptyHeight="8rem" label="Ziele werden geladen…">
                 {goalItems.map((goal) => (
-                  <div className={desktopStyles.goalRow} key={goal.title}>
-                    <span>
-                      <strong>{goal.title}</strong>
-                      <small>{goal.saved}</small>
-                    </span>
-                    <div>
-                      <i style={{ width: `${goal.progress}%` }} />
-                    </div>
-                    <b>{goal.progress}%</b>
-                  </div>
+                  <GoalRow key={goal.title} goal={goal} />
                 ))}
               </LoadingCollection>
             </div>
           </article>
 
-          <article className={desktopStyles.spendingPanel}>
-            <header className={desktopStyles.panelHeader}>
-              <div>
-                <h2>Ausgaben</h2>
-                <p>Nach Kategorie</p>
-              </div>
-              <span className={desktopStyles.panelValue}>{displayMinor(String(expenseTotal))}</span>
-            </header>
-            <div className={desktopStyles.spendingRows}>
+          <article className={shared.panel}>
+            <PanelHeader
+              title="Ausgaben"
+              description="Nach Kategorie"
+              value={<span className={shared.panelValue}>{displayMinor(String(expenseTotal))}</span>}
+            />
+            <div className={shared.list}>
               <LoadingCollection loading={loading} knownItemCount={categoryItems.length} emptyHeight="7rem" label="Ausgaben werden geladen…">
                 {categoryItems.map((item) => (
-                  <div className={desktopStyles.spendingRow} key={item.title}>
-                    <span>{item.title}</span>
-                    <div>
-                      <i style={{ width: `${item.progress}%` }} />
-                    </div>
-                    <b>{item.progress}%</b>
-                  </div>
+                  <CategoryRow key={item.title} item={item} />
                 ))}
               </LoadingCollection>
             </div>
           </article>
 
-          <article className={desktopStyles.reviewPanel}>
-            <header className={desktopStyles.panelHeader}>
-              <div>
-                <h2>Zu prüfen</h2>
-                <p>Aufgaben mit Handlungsbedarf</p>
-              </div>
-              <span className={desktopStyles.reviewCount}>{reviewItems.length}</span>
-            </header>
-            <div className={desktopStyles.reviewRows}>
-              {reviewItems.map((item) => (
-                <Link href={item.href} key={item.title}>
-                  <FileText aria-hidden="true" />
-                  <span><strong>{item.title}</strong><small>{item.detail}</small></span>
-                  <ArrowRight aria-hidden="true" />
-                </Link>
-              ))}
-            </div>
-          </article>
+          <ReviewSection items={reviewItems} />
         </aside>
       </div>
 
@@ -349,9 +385,7 @@ function DesktopDashboard({ snapshot, loading, error, retry }: { snapshot: Dashb
               <h2>{cashWallet?.name ?? "Kasse"}</h2>
               <p>Kartenvorschau</p>
             </div>
-            <DialogCloseButton
-              aria-label="Dialog schließen"
-            >
+            <DialogCloseButton aria-label="Dialog schließen">
               <X aria-hidden="true" />
             </DialogCloseButton>
           </header>
@@ -367,7 +401,9 @@ function DesktopDashboard({ snapshot, loading, error, retry }: { snapshot: Dashb
   );
 }
 
-function TabletDashboard({ snapshot, loading, error, retry }: { snapshot: DashboardSnapshot | null; loading: boolean; error: string | null; retry: () => void }) {
+/* Tablet ---------------------------------------------------------------- */
+
+function TabletDashboard({ snapshot, loading, error, retry }: DashboardViewProps) {
   const transactionItems = displayDashboardTransactions(snapshot);
   const goalItems = displayDashboardGoals(snapshot);
   const categoryItems = displayDashboardCategories(snapshot);
@@ -375,98 +411,88 @@ function TabletDashboard({ snapshot, loading, error, retry }: { snapshot: Dashbo
   const cashWallet = primaryCashWallet(snapshot);
   const cashBalance = cashWallet ? Number(cashWallet.balanceMinor) : 0;
   const lastTransaction = formatLastTransaction(snapshot?.transactions[0]?.date);
-  const incomeTotal = snapshot ? snapshot.transactions.filter((item) => Number(item.amountMinor) >= 0).reduce((sum, item) => sum + Number(item.amountMinor), 0) : 0;
-  const expenseTotal = snapshot ? snapshot.transactions.filter((item) => Number(item.amountMinor) < 0).reduce((sum, item) => sum + Math.abs(Number(item.amountMinor)), 0) : 0;
+  const incomeTotal = sumIncome(snapshot);
+  const expenseTotal = sumExpenses(snapshot);
+
+  let card: ReactNode;
+  if (cashWallet) {
+    card = (
+      <AccountCard
+        details={{
+          accountName: cashWallet.name,
+          cardNumber: cashWallet.cardNumberVisual ?? undefined,
+          holder: cashWallet.cardHolderVisual ?? undefined,
+          expiry: cashWallet.cardExpiryVisual ?? undefined,
+        }}
+        cardColor={cashWallet.cardColorVisual ?? undefined}
+      />
+    );
+  } else if (loading) {
+    card = <InlineLoading label="Kasse wird geladen…" />;
+  } else if (error) {
+    card = null;
+  } else {
+    card = (
+      <Link href="/dashboard/funds" aria-label="Kasse anlegen" className={desktopStyles.accountLink}>
+        <AccountCard variant="add" />
+      </Link>
+    );
+  }
+
   return (
-    <section className={styles.tabletPage} aria-busy={loading}>
+    <section className={styles.tabletPage} aria-label="Finanzübersicht" aria-busy={loading}>
       <LoadingStatus loading={loading} label="Finanzübersicht wird geladen…" />
-      {error ? (
-        <div
-          className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-700 dark:text-red-300"
-          role="alert"
-        >
-          <span>{error}</span>
-          <button
-            type="button"
-            className="rounded-md border border-current px-2.5 py-1.5 text-xs font-semibold"
-            onClick={retry}
-          >
-            Erneut laden
-          </button>
-        </div>
-      ) : null}
-      <div className={styles.tabletMetricStrip} aria-label="Finanzkennzahlen" data-ui-slot="summary">
-        <div className={styles.tabletMetric}>
-          <span>Kassenbestand</span>
-          <strong><LoadingText loading={loading}>{displayMinor(String(cashBalance))}</LoadingText></strong>
-        </div>
-        <div className={styles.tabletMetric}>
-          <span>Einnahmen</span>
-          <strong><LoadingText loading={loading}>{displayMinor(String(incomeTotal))}</LoadingText></strong>
-        </div>
-        <div className={styles.tabletMetric}>
-          <span>Ausgaben</span>
-          <strong><LoadingText loading={loading}>{displayMinor(String(expenseTotal))}</LoadingText></strong>
-        </div>
-        <div className={styles.tabletMetric}>
-          <span>Zu prüfen</span>
-          <strong><LoadingText loading={loading}>{reviewItems.length} Vorgänge</LoadingText></strong>
-        </div>
+      {error ? <DashboardError message={error} onRetry={retry} /> : null}
+
+      <div className={styles.tabletMetrics} role="group" aria-label="Finanzkennzahlen" data-ui-slot="summary">
+        <MetricCell label="Kassenbestand" value={<LoadingText loading={loading}>{displayMinor(String(cashBalance))}</LoadingText>} />
+        <MetricCell label="Einnahmen" value={<LoadingText loading={loading}>{displayMinor(String(incomeTotal))}</LoadingText>} />
+        <MetricCell label="Ausgaben" value={<LoadingText loading={loading}>{displayMinor(String(expenseTotal))}</LoadingText>} />
+        <MetricCell label="Zu prüfen" value={<LoadingText loading={loading}>{reviewItems.length} Vorgänge</LoadingText>} />
       </div>
 
       <div className={styles.tabletWorkspace} data-ui-slot="content">
         <div className={styles.tabletPrimary}>
-          <article className={styles.tabletAccount}>
-            <div className={styles.tabletCardSlot}>
-              {cashWallet ? <AccountCard details={{ accountName: cashWallet.name, cardNumber: cashWallet.cardNumberVisual ?? undefined, holder: cashWallet.cardHolderVisual ?? undefined, expiry: cashWallet.cardExpiryVisual ?? undefined }} cardColor={cashWallet.cardColorVisual ?? undefined} /> : loading ? <InlineLoading label="Kasse wird geladen…" /> : error ? null : <Link href="/dashboard/funds" aria-label="Kasse anlegen"><AccountCard variant="add" /></Link>}
-            </div>
+          <article className={`${shared.panel} ${styles.tabletAccount}`} data-ui-slot="primary-panel">
+            <div className={styles.tabletCardSlot}>{card}</div>
             <div className={styles.tabletBalance}>
-              <span>{loading ? "Kasse wird geladen…" : cashWallet?.name ?? "Keine Kasse angelegt"}</span>
-              <strong><LoadingText loading={loading}>{displayMinor(String(cashBalance))}</LoadingText></strong>
+              <span>
+                <CashBalanceLabel loading={loading} cashWallet={cashWallet} />
+              </span>
+              <strong>
+                <LoadingText loading={loading}>{displayMinor(String(cashBalance))}</LoadingText>
+              </strong>
               <Link className={styles.tabletActivity} href="/dashboard/transactions">
-                {loading ? "Kassendaten werden geladen…" : <>Letzte Transaktion: <LoadingText loading={loading}>{lastTransaction}</LoadingText></>}
+                {loading ? "Kassendaten werden geladen…" : (
+                  <>
+                    Letzte Transaktion: <LoadingText loading={loading}>{lastTransaction}</LoadingText>
+                  </>
+                )}
               </Link>
               <div className={styles.tabletActions}>
-                <Link
-                  href="/dashboard/transactions"
-                  className={styles.tabletAction}
-                >
+                <Link href="/dashboard/transactions">
                   <Plus aria-hidden="true" /> Transaktion
                 </Link>
-                <Link
-                  href="/dashboard/receipts"
-                  className={styles.tabletAction}
-                >
+                <Link href="/dashboard/receipts">
                   <ReceiptText aria-hidden="true" /> Beleg
                 </Link>
               </div>
             </div>
           </article>
 
-          <article className={styles.tabletTransactions}>
-            <header className={styles.tabletPanelHeader}>
-              <h2>Letzte Transaktionen</h2>
-              <Link href="/dashboard/transactions">
-                Alle anzeigen{" "}
-                <ArrowRight aria-hidden="true" className="size-4" />
-              </Link>
-            </header>
-            <div className={styles.tabletTransactionList} data-ui-slot="list-body">
-              <LoadingCollection loading={loading} knownItemCount={transactionItems.length} emptyHeight="100%" label="Transaktionen werden geladen…">
-                {transactionItems.slice(0, 6).map((item) => (
-                  <div className={styles.tabletTransaction} key={item.title}>
-                    <span>{item.title}</span>
-                    <small>{item.category}</small>
-                    <b
-                      className={
-                        item.amount.startsWith("+")
-                          ? styles.positive
-                          : styles.negative
-                      }
-                    >
-                      {item.amount}
-                    </b>
-                  </div>
+          <article className={shared.panel}>
+            <PanelHeader
+              title="Letzte Transaktionen"
+              action={
+                <Link href="/dashboard/transactions">
+                  Alle anzeigen <ArrowRight aria-hidden="true" />
+                </Link>
+              }
+            />
+            <div className={shared.list} data-ui-slot="list-body">
+              <LoadingCollection loading={loading} knownItemCount={transactionItems.length} emptyHeight="8rem" label="Transaktionen werden geladen…">
+                {transactionItems.slice(0, 6).map((item, index) => (
+                  <TransactionRow key={`${item.title}-${index}`} item={item} variant="compact" />
                 ))}
               </LoadingCollection>
             </div>
@@ -474,69 +500,48 @@ function TabletDashboard({ snapshot, loading, error, retry }: { snapshot: Dashbo
         </div>
 
         <aside className={styles.tabletSecondary} data-ui-slot="secondary-panel">
-          <article className={styles.tabletGoals}>
-            <header className={styles.tabletSectionHeader}>
-              <h2>Ziele</h2>
-              <Link href="/dashboard/goals">
-                Öffnen <ArrowRight aria-hidden="true" className="size-4" />
-              </Link>
-            </header>
-            <div className={styles.tabletGoalList}>
-              {goalItems.map((goal) => (
-                <div className={styles.tabletGoal} key={goal.title}>
-                  <strong>{goal.title}</strong>
-                  <span>{goal.progress}%</span>
-                  <div className={styles.tabletGoalTrack} aria-hidden="true">
-                    <i style={{ width: `${goal.progress}%` }} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </article>
-
-          <article className={styles.tabletSpending}>
-            <header className={styles.tabletSectionHeader}>
-              <h2>Ausgaben</h2>
-              <span className={styles.sectionMeta}>Nach Kategorie</span>
-            </header>
-            <div className={styles.tabletSpendingList}>
-              {categoryItems.map((item) => (
-                <div className={styles.tabletSpendingRow} key={item.title}>
-                  <strong>{item.title}</strong>
-                  <div
-                    className={styles.tabletSpendingTrack}
-                    aria-hidden="true"
-                  >
-                    <i style={{ width: `${item.progress}%` }} />
-                  </div>
-                  <span>{item.progress}%</span>
-                </div>
-              ))}
-            </div>
-          </article>
-
-          <article className={styles.tabletAttention}>
-            <header className={styles.tabletSectionHeader}>
-              <h2>Aufmerksamkeit</h2>
-              <span className={styles.sectionMeta}>{reviewItems.length} offen</span>
-            </header>
-            <div className={styles.tabletAttentionList}>
-              {reviewItems.map((item) => (
-                <Link href={item.href} className={styles.tabletAttentionRow} key={item.title}>
-                  <FileText aria-hidden="true" />
-                  <span><strong>{item.title}</strong></span>
-                  <ArrowRight aria-hidden="true" />
+          <article className={shared.panel}>
+            <PanelHeader
+              title="Ziele"
+              action={
+                <Link href="/dashboard/goals">
+                  Öffnen <ArrowRight aria-hidden="true" />
                 </Link>
-              ))}
+              }
+            />
+            <div className={shared.list}>
+              <LoadingCollection loading={loading} knownItemCount={goalItems.length} emptyHeight="6rem" label="Ziele werden geladen…">
+                {goalItems.map((goal) => (
+                  <GoalRow key={goal.title} goal={goal} />
+                ))}
+              </LoadingCollection>
             </div>
           </article>
+
+          <article className={shared.panel}>
+            <PanelHeader
+              title="Ausgaben"
+              description="Nach Kategorie"
+            />
+            <div className={shared.list}>
+              <LoadingCollection loading={loading} knownItemCount={categoryItems.length} emptyHeight="6rem" label="Ausgaben werden geladen…">
+                {categoryItems.map((item) => (
+                  <CategoryRow key={item.title} item={item} />
+                ))}
+              </LoadingCollection>
+            </div>
+          </article>
+
+          <ReviewSection items={reviewItems} />
         </aside>
       </div>
     </section>
   );
 }
 
-function PhoneDashboard({ snapshot, loading, error, retry }: { snapshot: DashboardSnapshot | null; loading: boolean; error: string | null; retry: () => void }) {
+/* Phone ----------------------------------------------------------------- */
+
+function PhoneDashboard({ snapshot, loading, error, retry }: DashboardViewProps) {
   const transactionItems = displayDashboardTransactions(snapshot);
   const goalItems = displayDashboardGoals(snapshot);
   const reviewItems = displayDashboardReviews(snapshot);
@@ -545,38 +550,31 @@ function PhoneDashboard({ snapshot, loading, error, retry }: { snapshot: Dashboa
   const cashHasCount = Boolean(cashWallet?.lastCountAt);
   const cashCountMatches = cashHasCount && Math.abs(Number(cashWallet?.lastCountDifferenceMinor ?? 0)) < 0.01;
   const lastTransaction = formatLastTransaction(snapshot?.transactions[0]?.date);
+
   return (
-    <section className={styles.phonePage} aria-busy={loading}>
+    <section className={styles.phonePage} aria-label="Finanzübersicht" aria-busy={loading}>
       <LoadingStatus loading={loading} label="Finanzübersicht wird geladen…" />
-      {error ? (
-        <div
-          className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-700 dark:text-red-300"
-          role="alert"
-        >
-          <span>{error}</span>
-          <button
-            type="button"
-            className="rounded-md border border-current px-2.5 py-1.5 text-xs font-semibold"
-            onClick={retry}
-          >
-            Erneut laden
-          </button>
-        </div>
-      ) : null}
-      <div className={styles.phoneBalanceHero} data-ui-slot="summary">
+      {error ? <DashboardError message={error} onRetry={retry} /> : null}
+
+      <div className={styles.phoneHero} data-ui-slot="summary">
         <span className={styles.phoneEyebrow}>Gesamt verfügbar</span>
-        <strong><LoadingText loading={loading}>{displayMinor(String(cashBalance))}</LoadingText></strong>
+        <strong>
+          <LoadingText loading={loading}>{displayMinor(String(cashBalance))}</LoadingText>
+        </strong>
         <div className={styles.phoneBalanceMeta}>
-          <span>{loading ? "Kasse wird geladen…" : cashWallet?.name ?? "Keine Kasse angelegt"}</span>
-          {cashWallet ? <b>{!cashHasCount ? "Noch nicht geprüft" : cashCountMatches ? "Abgleich stimmt" : "Abweichung prüfen"}</b> : null}
+          <span>
+            <CashBalanceLabel loading={loading} cashWallet={cashWallet} />
+          </span>
+          {cashWallet ? (
+            <b>
+              {!cashHasCount ? "Noch nicht geprüft" : cashCountMatches ? "Abgleich stimmt" : "Abweichung prüfen"}
+            </b>
+          ) : null}
         </div>
       </div>
 
       <nav className={styles.phoneQuickActions} aria-label="Schnellaktionen" data-ui-slot="toolbar">
-        <Link
-          href="/dashboard/transactions"
-          className={styles.phoneQuickAction}
-        >
+        <Link href="/dashboard/transactions" className={styles.phoneQuickAction}>
           <Plus aria-hidden="true" /> Transaktion
         </Link>
         <Link href="/dashboard/receipts" className={styles.phoneQuickAction}>
@@ -590,91 +588,61 @@ function PhoneDashboard({ snapshot, loading, error, retry }: { snapshot: Dashboa
       <div className={styles.phoneAccountStrip}>
         <div>
           <Link href="/dashboard/funds">
-            <strong>{loading ? "Kasse wird geladen…" : cashWallet?.name ?? "Keine Kasse angelegt"}</strong>
+            <strong>
+              <CashBalanceLabel loading={loading} cashWallet={cashWallet} />
+            </strong>
           </Link>
           <Link href="/dashboard/transactions">
             <span>{loading ? "Kassendaten werden geladen…" : `Letzte Transaktion: ${lastTransaction}`}</span>
           </Link>
         </div>
-        <b><LoadingText loading={loading}>{displayMinor(String(cashBalance))}</LoadingText></b>
+        <b>
+          <LoadingText loading={loading}>{displayMinor(String(cashBalance))}</LoadingText>
+        </b>
       </div>
 
-      <section className={styles.phoneSection}>
-        <header className={styles.phoneSectionHeader}>
-          <h2>Zuletzt</h2>
-          <Link href="/dashboard/transactions">
-            Alle <ArrowRight aria-hidden="true" className="size-4" />
-          </Link>
-        </header>
-        <div className={styles.phoneTransactionList} data-ui-slot="list-body">
+      <section className={`${shared.panel} ${styles.phoneSection}`}>
+        <PanelHeader
+          title="Zuletzt"
+          action={
+            <Link href="/dashboard/transactions">
+              Alle <ArrowRight aria-hidden="true" />
+            </Link>
+          }
+        />
+        <div className={shared.list} data-ui-slot="list-body">
           <LoadingCollection loading={loading} knownItemCount={transactionItems.length} emptyHeight="4rem" label="Transaktionen werden geladen…">
-            {transactionItems.slice(0, 4).map((item) => (
-              <div className={styles.phoneTransaction} key={item.title}>
-                <span>
-                  <strong>{item.title}</strong>
-                  <small>
-                    {item.category}, {item.date}
-                  </small>
-                </span>
-                <b
-                  className={
-                    item.amount.startsWith("+")
-                      ? styles.positive
-                      : styles.negative
-                  }
-                >
-                  {item.amount}
-                </b>
-              </div>
+            {transactionItems.slice(0, 4).map((item, index) => (
+              <TransactionRow key={`${item.title}-${index}`} item={item} variant="compact" />
             ))}
           </LoadingCollection>
         </div>
       </section>
 
-      <section className={styles.phoneSection}>
-        <header className={styles.phoneSectionHeader}>
-          <h2>Sparziele</h2>
-          <Link href="/dashboard/goals">
-            Verwalten <ArrowRight aria-hidden="true" className="size-4" />
-          </Link>
-        </header>
-        <div className={styles.phoneGoalScroller}>
+      <section className={`${shared.panel} ${styles.phoneSection}`}>
+        <PanelHeader
+          title="Sparziele"
+          action={
+            <Link href="/dashboard/goals">
+              Verwalten <ArrowRight aria-hidden="true" />
+            </Link>
+          }
+        />
+        <div className={styles.phoneGoals}>
           <LoadingCollection loading={loading} knownItemCount={goalItems.length} emptyHeight="5rem" label="Ziele werden geladen…">
             {goalItems.map((goal) => (
-              <article className={styles.phoneGoal} key={goal.title}>
-                <header>
-                  <strong>{goal.title}</strong>
-                  <span>{goal.progress}%</span>
-                </header>
-                <strong>{goal.target}</strong>
-                <p>{goal.saved}</p>
-                <div className={styles.phoneGoalTrack} aria-hidden="true">
-                  <i style={{ width: `${goal.progress}%` }} />
-                </div>
-              </article>
+              <GoalCard key={goal.title} goal={goal} />
             ))}
           </LoadingCollection>
         </div>
       </section>
 
-      <section className={styles.phoneSection}>
-        <header className={styles.phoneSectionHeader}>
-          <h2>Zu prüfen</h2>
-          <span className={styles.sectionMeta}>{reviewItems.length} Vorgänge</span>
-        </header>
-        <div className={styles.phoneAttentionList}>
-          {reviewItems.map((item) => (
-            <Link href={item.href} className={styles.phoneAttentionRow} key={item.title}>
-              <FileText aria-hidden="true" />
-              <span>{item.title}</span>
-              <ArrowRight aria-hidden="true" />
-            </Link>
-          ))}
-        </div>
-      </section>
+      <ReviewSection items={reviewItems} className={styles.phoneSection} />
     </section>
   );
 }
+
+/* Entry ----------------------------------------------------------------- */
 
 export default function AdaptiveDashboardPage() {
   const mode = usePresentationMode();

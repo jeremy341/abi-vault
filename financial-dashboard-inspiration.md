@@ -19,7 +19,7 @@ The supplied frame is a light personal-finance dashboard called Cloudcash. It us
 - Light gray secondary text
 - Data presented as approachable summaries rather than dense reports
 
-## What works for Abi Manager
+## What works for Abi Vault
 
 The strongest ideas to borrow are:
 
@@ -35,7 +35,7 @@ This direction is especially useful for students who may not be comfortable with
 
 ## What we should change
 
-The reference is oriented toward one person managing personal money. Abi Manager is shared by a class and needs more transparency:
+The reference is oriented toward one person managing personal money. Abi Vault is shared by a class and needs more transparency:
 
 - Replace “Cards” with “Current funds” or “Available balance”
 - Replace “Outcome statistics” with “Money out by category”
@@ -46,7 +46,7 @@ The reference is oriented toward one person managing personal money. Abi Manager
 - Add the active school year or finance period
 - Keep the goal cards, but add target date, owner, and amount remaining
 
-## Recommended Abi Manager adaptation
+## Recommended Abi Vault adaptation
 
 ### Page structure
 
@@ -69,7 +69,7 @@ Use cards sparingly. Recommended cards:
 - Open receipts
 - One active goal card
 
-Avoid turning every small number into a card. The reference is visually attractive, but too many rounded surfaces would make Abi Manager feel decorative rather than trustworthy.
+Avoid turning every small number into a card. The reference is visually attractive, but too many rounded surfaces would make Abi Vault feel decorative rather than trustworthy.
 
 ### Color system
 
@@ -98,4 +98,4 @@ Do not use a different bright color for every dashboard card. Color should commu
 
 ## Decision
 
-Use this reference for Abi Manager’s spacious layout, approachable typography, goal progress, transaction history, and light visual tone. Combine it with Finebank’s stronger navigation and admin structure. The final design should be a simple class-finance workspace: light main content, a controlled sidebar, clear totals, visible goals, and transparent records.
+Use this reference for Abi Vault’s spacious layout, approachable typography, goal progress, transaction history, and light visual tone. Combine it with Finebank’s stronger navigation and admin structure. The final design should be a simple class-finance workspace: light main content, a controlled sidebar, clear totals, visible goals, and transparent records.

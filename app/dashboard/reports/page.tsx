@@ -480,7 +480,7 @@ export default function ReportsPage() {
     <TooltipProvider>
       <section className={styles.page} aria-busy={loading}>
         <LoadingStatus loading={loading} label="Berichte werden geladen…" />
-        {reportError ? <p className="mb-3 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">{reportError}</p> : null}
+        {reportError ? <p className="mb-3 rounded-[6px] border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">{reportError}</p> : null}
         <Tabs defaultValue="overview" className={styles.reportWorkspace}>
           <header className={styles.referenceTabsHeader}>
             <TabsList variant="line" className={styles.workspaceTabs}>

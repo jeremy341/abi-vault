@@ -1,203 +1,312 @@
+/*
+ * Beleg prüfen: review dialog shared by Buchungen and Belege.
+ * Modal on desktop and tablet, bottom sheet on phone (motion.css). Neutral surfaces, box-shadow
+ * borders, tokens from globals.css. Approve and reject are words with icons, never colour alone.
+ */
+
 .overlay {
   position: fixed;
   inset: 0;
   z-index: 50;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 1rem;
   background: var(--ui-review-overlay);
-  backdrop-filter: blur(4px);
+  color: var(--ui-ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
 }
 
 .dialog {
-  width: min(52rem, 100%);
-  max-height: min(92dvh, 48rem);
-  overflow: auto;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--radius-sheet);
+  display: flex;
+  width: min(40rem, 100%);
+  max-height: min(90dvh, 56rem);
+  flex-direction: column;
+  gap: 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--ui-card-radius);
   background: var(--ui-surface);
-  box-shadow: var(--ui-review-dialog-shadow);
-  color: var(--ui-ink);
-  animation: receipt-review-enter 180ms cubic-bezier(0.23, 1, 0.32, 1);
+  padding: 1.25rem;
+  box-shadow: 0 0 0 1px var(--ui-border), var(--ui-review-dialog-shadow);
 }
 
-.header,
-.footer {
+.header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1.25rem 1.35rem;
 }
 
-.header {
-  border-bottom: 1px solid var(--ui-border-subtle);
+.header > div {
+  display: grid;
+  min-width: 0;
+  gap: 0.2rem;
 }
 
 .eyebrow {
-  display: block;
-  margin-bottom: 0.35rem;
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .header h2 {
   margin: 0;
-  font-size: 1.25rem;
-  letter-spacing: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .header p {
-  max-width: 34rem;
-  margin: 0.35rem 0 0;
+  margin: 0;
   overflow: hidden;
   color: var(--ui-muted-ink);
   font-size: 0.8125rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .closeButton {
   display: inline-flex;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
   flex: none;
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: var(--ui-control-radius);
   background: transparent;
   color: var(--ui-muted-ink);
   cursor: pointer;
 }
 
-.closeButton:hover { background: var(--ui-surface-control-muted); color: var(--ui-ink); }
-.closeButton:focus-visible { outline: 2px solid var(--ui-ring); outline-offset: 2px; }
-.closeButton svg { width: 1.1rem; }
+.closeButton:hover:not(:disabled) {
+  background: var(--ui-tone-soft);
+  color: var(--ui-ink);
+}
+
+.closeButton svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+/* Preview ----------------------------------------------------------------- */
 
 .previewFrame {
   display: grid;
-  min-height: min(42dvh, 24rem);
-  max-height: 42dvh;
-  margin: 1.1rem 1.35rem;
-  overflow: hidden;
+  min-height: 14rem;
+  max-height: 55dvh;
   place-items: center;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--radius-card);
-  background: var(--ui-surface-muted);
+  overflow: hidden;
+  border-radius: var(--ui-control-radius);
+  background: var(--ui-tone-soft);
+  box-shadow: inset 0 0 0 1px var(--ui-border-subtle);
+  aspect-ratio: 4 / 3;
 }
 
-.previewFrame img,
 .previewFrame iframe {
+  width: 100%;
+  height: 100%;
+  min-height: 14rem;
+  border: 0;
+  background: var(--ui-surface);
+}
+
+.previewFrame img {
   display: block;
   width: 100%;
   height: 100%;
-  min-height: min(42dvh, 24rem);
-  border: 0;
   object-fit: contain;
 }
 
 .previewState {
   display: grid;
-  max-width: 18rem;
   justify-items: center;
-  gap: 0.65rem;
-  padding: 2rem;
+  gap: 0.5rem;
+  padding: 1.25rem;
   color: var(--ui-muted-ink);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   text-align: center;
 }
 
-.previewState svg { width: 1.35rem; color: var(--ui-warning-strong); }
+.previewState svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+/* Metadata ---------------------------------------------------------------- */
 
 .meta {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.65rem;
-  padding: 0 1.35rem 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
 }
 
-.meta div {
+.meta > div {
+  display: grid;
   min-width: 0;
-  padding: 0.7rem 0.75rem;
-  border-radius: var(--radius-control);
-  background: var(--ui-surface-muted);
+  gap: 0.15rem;
 }
 
-.meta span,
-.meta strong,
-.meta small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.meta span { margin-bottom: 0.25rem; color: var(--ui-muted-ink); font-size: 0.6875rem; }
-.meta strong { font-size: 0.75rem; }
-.meta small { margin-top: 0.2rem; color: var(--ui-muted-ink); font-size: 0.6875rem; }
+.meta > div > span {
+  color: var(--ui-muted-ink);
+  font-size: 0.75rem;
+}
+
+.meta > div > strong {
+  min-width: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.meta > div > small {
+  color: var(--ui-muted-ink);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
 
 .downloadLink {
   display: inline-flex;
+  min-height: 2.75rem;
   align-items: center;
-  gap: 0.4rem;
-  margin: 0 1.35rem 1rem;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: var(--ui-control-radius);
+  background: var(--ui-surface);
+  padding: 0 1rem;
   color: var(--ui-ink);
-  font-size: 0.75rem;
+  box-shadow: 0 0 0 1px var(--ui-border);
+  font-size: 0.875rem;
   font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 0.2rem;
+  text-decoration: none;
 }
 
-.downloadLink svg { width: 0.95rem; }
-.error { margin: 0 1.35rem 1rem; color: var(--ui-negative-strong); font-size: 0.8125rem; }
-.footer { align-items: center; border-top: 1px solid var(--ui-border-subtle); }
-.footerHint { color: var(--ui-muted-ink); font-size: 0.75rem; }
-.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+.downloadLink:hover {
+  background: var(--ui-tone-soft);
+}
+
+.downloadLink svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.error {
+  margin: 0;
+  border-radius: var(--ui-control-radius);
+  background: var(--ui-negative-soft);
+  padding: 0.625rem 0.75rem;
+  color: var(--ui-negative-strong);
+  box-shadow: inset 0 0 0 1px var(--ui-negative-border);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+:global(.dark) .error {
+  color: #f87171;
+}
+
+/* Footer and decisions ---------------------------------------------------- */
+
+.footer {
+  display: grid;
+  gap: 0.625rem;
+  border-top: 1px solid var(--ui-table-border);
+  padding-top: 1rem;
+}
+
+.footerHint {
+  color: var(--ui-muted-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
 
 .decisionButton {
   display: inline-flex;
-  min-height: 2.65rem;
+  min-height: 2.75rem;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--radius-control);
-  padding: 0.55rem 0.8rem;
+  gap: 0.4rem;
+  border: 0;
+  border-radius: var(--ui-control-radius);
   background: var(--ui-surface);
+  padding: 0 0.75rem;
   color: var(--ui-ink);
-  cursor: pointer;
+  box-shadow: 0 0 0 1px var(--ui-border);
   font: inherit;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   font-weight: 600;
-  transition: background-color 160ms ease-out, border-color 160ms ease-out, transform 120ms ease-out;
+  cursor: pointer;
+  transition: opacity 180ms ease, transform 120ms ease;
 }
 
-.decisionButton:hover { background: var(--ui-surface-control-muted); }
-.decisionButton:active { transform: scale(0.97); }
-.decisionButton:focus-visible { outline: 2px solid var(--ui-ring); outline-offset: 2px; }
-.decisionButton svg { width: 0.9rem; }
-.decisionButton.current { box-shadow: inset 0 0 0 1px currentColor; }
-.decisionButton.approved { border-color: var(--ui-positive-border); color: var(--ui-positive-strong); }
-.decisionButton.rejected { border-color: var(--ui-negative-border); color: var(--ui-negative-strong); }
-.decisionButton.pending { border-color: var(--ui-warning-border); color: var(--ui-warning-strong); }
-
-@keyframes receipt-review-enter {
-  from { opacity: 0; transform: translateY(0.5rem) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+.decisionButton svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
 }
 
-@media (max-width: 640px) {
-  .overlay { padding: 0; place-items: end center; }
-  .dialog { width: 100%; max-height: 94dvh; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; }
-  .previewFrame { min-height: 34dvh; max-height: 34dvh; margin-inline: 1rem; }
-  .previewFrame img,
-  .previewFrame iframe { min-height: 34dvh; }
-  .meta { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 1rem; }
-  .downloadLink { margin-inline: 1rem; }
-  .footer { display: grid; align-items: stretch; padding: 1rem; }
-  .actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .decisionButton { padding-inline: 0.35rem; }
+.decisionButton:hover:not(:disabled):not(.current) {
+  background: var(--ui-tone-soft);
+}
+
+.decisionButton:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.decisionButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* The current status is the filled button and carries aria-current; the word stays visible. */
+.current {
+  background: var(--ui-ink);
+  color: var(--ui-surface);
+  box-shadow: none;
+}
+
+.current:hover:not(:disabled) {
+  background: var(--ui-ink);
+  opacity: 0.9;
+}
+
+.approved,
+.pending,
+.rejected {
+  font-weight: 600;
+}
+
+.dialog button:focus-visible,
+.dialog a:focus-visible {
+  outline: 2px solid var(--ui-ink);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dialog { animation: none; }
-  .decisionButton { transition-duration: 0.01ms; }
+  .decisionButton {
+    transition: none;
+  }
+
+  .decisionButton:active:not(:disabled) {
+    transform: none;
+  }
 }

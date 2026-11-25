@@ -3,6 +3,8 @@
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 
+/* The visible label names the theme the button switches to, so no aria-label is needed:
+   the accessible name matches what sighted users read (WCAG 2.5.3). */
 export default function ThemeToggle() {
   const { dark, toggleTheme } = useTheme();
 
@@ -10,12 +12,9 @@ export default function ThemeToggle() {
     <button
       type="button"
       onClick={toggleTheme}
-      className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm text-black/55 transition-colors hover:bg-black/[0.04] hover:text-ink dark:text-white/65 dark:hover:bg-white/[0.08] dark:hover:text-white"
-      aria-label={
-        dark ? "Helles Design aktivieren" : "Dunkles Design aktivieren"
-      }
+      className="ui-focus-ring flex min-h-11 w-full items-center gap-3 rounded-[6px] px-4 text-sm font-medium text-[var(--ui-ink)] transition-colors hover:bg-[var(--ui-tone-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-border-focus)]"
     >
-      {dark ? <Sun className="size-5" /> : <Moon className="size-5" />}
+      {dark ? <Sun className="size-5" aria-hidden="true" /> : <Moon className="size-5" aria-hidden="true" />}
       <span>{dark ? "Helles Design" : "Dunkles Design"}</span>
     </button>
   );

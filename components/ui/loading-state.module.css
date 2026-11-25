@@ -1,7 +1,11 @@
+/* Skeleton and spinner states. Skeleton blocks take the shape of the final content so the layout
+   does not jump when data arrives. Only transform animates; reduced motion stops the sweep. */
 .loadingBlock {
   position: relative;
   isolation: isolate;
   overflow: hidden;
+  width: 100%;
+  min-height: inherit;
   border-radius: var(--radius-control);
   background: var(--ui-border-subtle);
 }
@@ -16,7 +20,7 @@
   position: relative;
   isolation: isolate;
   border-radius: var(--radius-control);
-  clip-path: inset(0 round 0.45rem);
+  clip-path: inset(0 round 6px);
   color: transparent !important;
   user-select: none;
 }
@@ -37,17 +41,13 @@
   animation: loading-sweep 1.5s var(--ease-in-out) infinite;
 }
 
-.loadingBlock {
-  width: 100%;
-  min-height: inherit;
-}
-
 .collectionLoading {
   display: grid;
   grid-column: 1 / -1;
   align-self: stretch;
   place-items: center;
   width: 100%;
+  min-height: 8rem;
   color: var(--ui-muted-ink);
 }
 
@@ -55,9 +55,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.55rem;
+  gap: 0.5rem;
   color: var(--ui-muted-ink);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
 }
 
 .spinner {
@@ -93,10 +94,9 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .loadingText::after,
-  .loadingBlock::after {
-    animation: none;
+@keyframes loading-pulse {
+  50% {
+    opacity: 0.35;
   }
 }
 
@@ -111,11 +111,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .spinner { animation: loading-pulse 1.6s ease-in-out infinite; }
-}
+  .loadingText::after,
+  .loadingBlock::after {
+    animation: none;
+  }
 
-@keyframes loading-pulse {
-  50% {
-    opacity: 0.35;
+  /* A slow opacity pulse replaces the spinning ring. */
+  .spinner {
+    animation: loading-pulse 1.6s ease-in-out infinite;
   }
 }

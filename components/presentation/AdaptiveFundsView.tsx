@@ -546,16 +546,16 @@ function Reconciliation({ props }: { props: AdaptiveFundsViewProps }) {
       <dl className={styles.detailRows}>
         <div>
           <dt>Soll</dt>
-          <dd>{hasCashBox ? euro(cashBox.balance) : "—"}</dd>
+          <dd>{hasCashBox ? euro(cashBox.balance) : "k. A."}</dd>
         </div>
         <div>
           <dt>Ist</dt>
-          <dd>{hasCashBox ? euro(cashBox.balance + cashBox.difference) : "—"}</dd>
+          <dd>{hasCashBox ? euro(cashBox.balance + cashBox.difference) : "k. A."}</dd>
         </div>
         <div>
           <dt>Differenz</dt>
           <dd className={matched ? styles.positive : hasCashBox && hasCount ? styles.negative : ""}>
-            {hasCashBox && hasCount ? euro(cashBox.difference) : "—"}
+            {hasCashBox && hasCount ? euro(cashBox.difference) : "k. A."}
           </dd>
         </div>
       </dl>

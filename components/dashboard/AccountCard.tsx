@@ -4,7 +4,7 @@ import Image from "next/image";
 import styles from "./AccountCard.module.css";
 import { maskCardNumber } from "@/lib/card-format";
 
-type AccountCardVariant = "bank" | "add";
+type AccountCardVariant = "cash" | "add";
 export type AccountCardDetails = {
   accountName: string;
   cardNumber: string;
@@ -20,7 +20,7 @@ type AccountCardProps = {
 };
 
 export default function AccountCard({
-  variant = "bank",
+  variant = "cash",
   cardColor,
   details,
 }: AccountCardProps) {
@@ -29,7 +29,7 @@ export default function AccountCard({
     ? maskCardNumber(details.cardNumber)
     : "•••• •••• •••• ••••";
   const holder = details?.holder || "Nicht festgelegt";
-  const expiry = details?.expiry || "—";
+  const expiry = details?.expiry || "k. A.";
   const isLightCard = cardColor === "#e9e9e7";
   function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
     if (event.pointerType === "touch") return;
@@ -71,7 +71,7 @@ export default function AccountCard({
         />
       ) : (
         <div
-          className={`${styles.card} ${isLightCard ? styles.cardLight : ""} relative aspect-[340/196] w-full max-w-[340px] overflow-hidden rounded-[20px] shadow-[0_14px_24px_-5px_rgb(0_0_0_/_30%)] min-[2200px]:max-w-[440px]`}
+          className={`${styles.card} ${isLightCard ? styles.cardLight : ""} relative aspect-[340/196] w-full max-w-[340px] overflow-hidden rounded-[8px] shadow-[0_14px_24px_-5px_rgb(0_0_0_/_30%)] min-[2200px]:max-w-[440px]`}
           style={
             cardColor
               ? ({ "--card-color": cardColor } as React.CSSProperties)
@@ -100,9 +100,12 @@ export default function AccountCard({
           <div
             className={`relative z-10 flex h-full flex-col justify-between px-5 py-4 sm:px-6 sm:py-5 min-[2200px]:px-8 min-[2200px]:py-7 ${isLightCard ? "text-black" : "text-white"}`}
           >
-            <span className={styles.cardName}>
-              {accountName}
-            </span>
+            <div className="flex items-start justify-between gap-3">
+              <span className={styles.cardName}>
+                {accountName}
+              </span>
+              <span className={styles.cardTag}>Kasse</span>
+            </div>
 
             <strong
               className={`${styles.cardNumber} whitespace-nowrap font-medium tracking-[0.1em] tabular-nums`}
@@ -113,7 +116,7 @@ export default function AccountCard({
             <div className={styles.cardMeta}>
               <div>
                 <span className={`${styles.cardMetaLabel} ${isLightCard ? "text-black/55" : "text-white/75"}`}>
-                  Inhaber
+                  Verantwortlich
                 </span>
                 <span className={styles.cardMetaValue}>{holder}</span>
               </div>

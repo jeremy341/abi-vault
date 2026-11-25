@@ -1,3 +1,5 @@
+/* Personen, phone composition. Stacked sections, 44px targets, sheet dialogs. */
+
 .pageShell {
   display: flex;
   min-height: 100%;
@@ -7,56 +9,85 @@
 .root {
   display: grid;
   min-height: 100%;
-  grid-template-rows: auto auto auto minmax(12rem, 1fr) auto;
+  gap: 1rem;
+  padding: 0 1rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
   color: var(--ui-ink);
-  padding: 0 1rem 1rem;
+  font-size: 0.875rem;
+  line-height: 1.43;
+  letter-spacing: -0.02em;
+  font-weight: 500;
 }
 
+.root button,
+.root input {
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.root :focus-visible {
+  outline: 2px solid var(--brand, var(--ui-ink));
+  outline-offset: 2px;
+}
+
+/* Summary: three figures in one hairline-bordered strip. */
 .summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-block: 1px solid var(--ui-border-subtle);
-  margin-top: 0.5rem;
+  border-radius: var(--ui-card-radius);
+  background: var(--ui-surface);
+  box-shadow: 0 0 0 1px var(--ui-border-subtle);
 }
 
-.summary div {
+.summary > div {
   display: grid;
-  gap: 0.15rem;
-  border-right: 1px solid var(--ui-border-subtle);
-  padding: 0.8rem 0.65rem;
+  min-width: 0;
+  gap: 0.25rem;
+  padding: 0.875rem 0.75rem;
 }
 
-.summary div:last-child {
-  border-right: 0;
+.summary > div + div {
+  box-shadow: inset 1px 0 0 var(--ui-border-subtle);
 }
 
 .summary span {
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: var(--ui-meta-size);
+  line-height: 1.3;
 }
 
 .summary strong {
-  font-size: 1.25rem;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 1.5rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
 }
 
 .toolbar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.55rem;
-  padding: 0.8rem 0;
+  grid-template-columns: minmax(0, 1fr) 2.75rem;
+  gap: 0.5rem;
 }
 
 .search {
   display: flex;
-  min-height: 3rem;
+  min-height: var(--ui-control-height);
+  min-width: 0;
   align-items: center;
-  gap: 0.55rem;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--radius-card);
-  padding: 0 0.8rem;
+  gap: 0.5rem;
+  border-radius: var(--ui-control-radius);
+  padding: 0 0.75rem;
+  background: var(--ui-surface-muted);
+  box-shadow: 0 0 0 1px var(--ui-border);
+}
+
+.search:focus-within {
+  box-shadow: 0 0 0 2px var(--brand, var(--ui-ink));
 }
 
 .search svg {
+  flex: none;
   width: 1rem;
   height: 1rem;
   color: var(--ui-muted-ink);
@@ -66,160 +97,172 @@
   min-width: 0;
   flex: 1;
   border: 0;
-  outline: 0;
   background: transparent;
   color: var(--ui-ink);
-  font: inherit;
-  font-size: 0.75rem;
+  outline: none;
 }
 
-.search:focus-within {
-  border-color: var(--ui-border-focus);
-  outline: 2px solid rgb(0 0 0 / 0.12);
-  outline-offset: 2px;
+.search input::placeholder {
+  color: var(--ui-muted-ink);
 }
 
 .addButton {
   display: inline-flex;
-  min-width: 3rem;
-  min-height: 3rem;
+  width: 2.75rem;
+  height: var(--ui-control-height);
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: var(--radius-card);
+  border-radius: var(--ui-control-radius);
   background: var(--ui-ink);
-  color: var(--ui-surface);
+  color: var(--ui-canvas);
+  cursor: pointer;
+}
+
+.addButton:disabled {
+  opacity: 0.5;
 }
 
 .addButton svg {
-  width: 1.1rem;
-  height: 1.1rem;
+  width: 1.125rem;
+  height: 1.125rem;
 }
 
 .sectionHeader {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.65rem 0 0.35rem;
+  padding-top: 0.25rem;
 }
 
 .sectionHeader h2 {
   margin: 0;
   font-size: 1rem;
   font-weight: 600;
-  letter-spacing: 0;
 }
 
 .sectionHeader span {
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: var(--ui-meta-size);
 }
 
+/* People list: rows with hairline dividers; status is a glyph plus label. */
 .people {
   display: grid;
-}
-
-.empty {
-  display: grid;
-  min-height: 12rem;
-  place-items: center;
-  color: var(--ui-muted-ink);
-  font-size: 0.75rem;
-  text-align: center;
+  border-radius: var(--ui-card-radius);
+  background: var(--ui-surface);
+  box-shadow: 0 0 0 1px var(--ui-border-subtle);
+  overflow: hidden;
 }
 
 .person {
   display: grid;
-  min-height: 4.4rem;
-  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  min-height: 3.75rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.7rem;
-  border-bottom: 1px solid var(--ui-border-subtle);
+  gap: 0.75rem;
+  padding: 0.625rem 0.875rem;
+}
+
+.person + .person {
+  box-shadow: inset 0 1px 0 var(--ui-border-subtle);
 }
 
 .avatar {
   display: inline-flex;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.25rem;
+  height: 2.25rem;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--ui-ink) 7%, transparent);
+  border-radius: 999px;
+  background: var(--ui-tone-soft);
+  color: var(--ui-ink);
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
   font-size: 0.75rem;
   font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--ui-border-subtle);
 }
 
 .identity {
   display: grid;
   min-width: 0;
-  gap: 0.15rem;
+  gap: 0.125rem;
 }
 
-.identity strong {
-  overflow: hidden;
-  font-size: 0.8125rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.identity strong,
+.identity span {
+  overflow-wrap: anywhere;
 }
 
-.identity span,
-.status {
+.identity span {
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: var(--ui-meta-size);
+  line-height: 1.35;
 }
 
 .status {
-  justify-self: end;
-  text-align: right;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--ui-badge-radius);
+  padding: 0.2rem 0.55rem;
+  background: var(--ui-surface-control-muted);
+  color: var(--ui-tone);
+  font-size: var(--ui-meta-size);
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 0 0 1px var(--ui-border-subtle);
 }
 
-.active {
-  color: var(--ui-positive);
+.status.active {
+  background: var(--ui-positive-soft);
+  color: var(--ui-positive-strong);
+  box-shadow: 0 0 0 1px var(--ui-positive-border);
 }
 
+.empty {
+  padding: 2rem 1rem;
+  color: var(--ui-muted-ink);
+  text-align: center;
+}
+
+/* Role overview: three equal cells. */
 .roles {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
-  border-top: 1px solid var(--ui-border-subtle);
-  margin-top: 0.9rem;
-  padding-top: 0.9rem;
 }
 
 .role {
   display: grid;
-  min-height: 4.5rem;
-  align-content: center;
-  gap: 0.15rem;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--radius-card);
-  padding: 0.65rem;
+  min-width: 0;
+  gap: 0.125rem;
+  border-radius: var(--ui-control-radius);
+  padding: 0.75rem;
+  background: var(--ui-surface);
+  box-shadow: 0 0 0 1px var(--ui-border-subtle);
 }
 
 .role strong {
-  font-size: 0.6875rem;
+  font-size: var(--ui-meta-size);
+  font-weight: 600;
+}
+
+.role b {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 1.125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .role span {
   color: var(--ui-muted-ink);
   font-size: 0.6875rem;
+  line-height: 1.3;
 }
 
-.role b {
-  font-size: 1rem;
-}
-
+/* Dialog on phone: the sheet is full width. */
 .phoneDialog {
-  position: fixed !important;
-  right: 0 !important;
-  bottom: 0 !important;
-  left: 0 !important;
-  width: 100% !important;
-  max-width: none !important;
-  max-height: 90dvh !important;
-  overflow: auto !important;
-  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0 !important;
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
-  overscroll-behavior: contain;
+  width: 100%;
+  max-width: none;
 }

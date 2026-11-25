@@ -33,7 +33,7 @@
   margin: 0;
   padding: 1rem;
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   text-align: center;
 }
 
@@ -45,7 +45,7 @@
   gap: 0.75rem;
   padding: 1rem;
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   text-align: center;
 }
 
@@ -122,7 +122,7 @@
 }
 
 .summaryRail span {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .summaryRail strong {
@@ -136,7 +136,7 @@
 }
 
 .summaryRail small {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .tabs {
@@ -195,8 +195,8 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--radius-card);
+  box-shadow: inset 0 0 0 1px var(--ui-border-subtle);
+  border-radius: 8px;
   background: var(--ui-surface);
 }
 
@@ -228,7 +228,7 @@
   overflow: hidden;
   margin: 0.12rem 0 0;
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -247,8 +247,8 @@
   height: 2.5rem;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--ui-border);
+  border-radius: 6px;
   background: var(--ui-surface);
   color: var(--ui-ink);
 }
@@ -271,16 +271,16 @@
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  border-radius: var(--radius-control);
+  border-radius: 6px;
   padding-inline: 0.75rem;
   font: inherit;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   white-space: nowrap;
 }
 
 .primaryAction {
-  border: 1px solid var(--ui-ink);
+  box-shadow: inset 0 0 0 1px var(--ui-ink);
   background: var(--ui-ink);
   color: var(--ui-surface);
 }
@@ -290,7 +290,7 @@
 }
 
 .secondaryAction {
-  border: 1px solid var(--ui-border);
+  box-shadow: inset 0 0 0 1px var(--ui-border);
   background: var(--ui-surface);
   color: var(--ui-ink);
 }
@@ -457,7 +457,7 @@
 .accountIdentity strong,
 .accountAmount strong {
   overflow: hidden;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -466,7 +466,7 @@
 .accountAmount small {
   overflow: hidden;
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -489,12 +489,12 @@
   border-top: 1px solid var(--ui-border-subtle);
   padding: 0.75rem 0.85rem;
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .accountListFooter strong {
   color: var(--ui-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -533,7 +533,7 @@
   width: min(100%, 21.25rem);
   justify-self: center;
   border: 0;
-  border-radius: var(--radius-card);
+  border-radius: 8px;
   background: transparent;
   padding: 0;
   text-align: left;
@@ -551,7 +551,7 @@
   align-items: center;
   justify-content: center;
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .balanceBlock {
@@ -566,7 +566,7 @@
 .balanceBlock > span,
 .cashHero span {
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .balanceBlock > strong,
@@ -579,7 +579,7 @@
 
 .balanceBlock > small {
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .balanceActions,
@@ -626,12 +626,12 @@
 .bankMetadata dt,
 .detailRows dt {
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .bankMetadata dd,
 .detailRows dd {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -706,7 +706,7 @@
   min-height: 2rem;
   border-bottom: 1px solid var(--ui-border-subtle);
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .activityRows {
@@ -719,7 +719,7 @@
   min-height: 2.45rem;
   border-bottom: 1px solid var(--ui-border-subtle);
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .activityRow:last-child {
@@ -769,13 +769,13 @@
 
 .auditRow strong,
 .auditRow b {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
 .auditRow small {
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .auditRow b {
@@ -861,8 +861,8 @@
   min-height: 3.65rem;
   align-items: center;
   gap: 0.55rem;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--ui-border-subtle);
+  border-radius: 6px;
   background: var(--ui-surface);
   padding: 0.55rem 0.7rem;
   color: var(--ui-ink);
@@ -872,7 +872,7 @@
 }
 
 .tabletAccountSelector button[aria-pressed="true"] {
-  border-color: var(--ui-ink);
+  box-shadow: inset 0 0 0 1px var(--ui-ink);
   background: color-mix(in srgb, var(--ui-ink) 4%, var(--ui-surface));
 }
 
@@ -896,12 +896,12 @@
 }
 
 .tabletAccountSelector strong {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .tabletAccountSelector small {
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .tabletAccountSelector .addAccountButton {
@@ -948,7 +948,7 @@
 
 .phoneBalanceHero > span {
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .phoneBalanceHero > strong {
@@ -974,7 +974,7 @@
   gap: 0.75rem;
   margin-top: 0.6rem;
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .phoneRoot .tabs {
@@ -1035,7 +1035,7 @@
 
 .phoneAccountSummary small {
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .phoneAccountSummary b {
@@ -1088,7 +1088,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: 6px;
   background: transparent;
   color: var(--ui-ink);
 }
@@ -1144,7 +1144,7 @@
 .phoneAuditRows small {
   overflow: hidden;
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1154,7 +1154,7 @@
 .phoneAccountRows b,
 .phoneAuditRows b {
   justify-self: end;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1223,11 +1223,11 @@
 
 .phoneBankDetails dt {
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .phoneBankDetails dd {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -1244,12 +1244,12 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--ui-border);
+  border-radius: 6px;
   background: var(--ui-surface);
   color: var(--ui-ink);
   font: inherit;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -1468,7 +1468,7 @@
     max-width: none !important;
     max-height: 94dvh !important;
     overflow-x: hidden !important;
-    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0 !important;
+    border-radius: 8px 8px 0 0 !important;
     padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
   }
 

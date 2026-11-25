@@ -22,7 +22,7 @@
 .hero span,
 .hero p {
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .hero strong {
@@ -69,7 +69,7 @@
 
 .sectionHeader span {
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .goals {
@@ -112,7 +112,7 @@
   align-items: center;
   gap: 0.45rem;
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .goalTrack {
@@ -137,7 +137,7 @@
   justify-content: space-between;
   gap: 0.75rem;
   color: var(--ui-muted-ink);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .addButton {
@@ -149,7 +149,7 @@
   gap: 0.5rem;
   margin-top: 0.85rem;
   border: 0;
-  border-radius: var(--radius-card);
+  border-radius: 8px;
   background: var(--ui-ink);
   color: var(--ui-surface);
   font: inherit;
@@ -172,7 +172,7 @@
   max-width: none !important;
   max-height: 94dvh !important;
   overflow: auto !important;
-  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0 !important;
+  border-radius: 8px 8px 0 0 !important;
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
   overscroll-behavior: contain;
 }

@@ -8,8 +8,8 @@ Hack Club Orchard's warm workspace language, adapted to a German school-committe
 
 ## Colour
 
-- Light: blush app ground `#f7eeee`, near-white surfaces `#fffafa`, raised `#fffbfb`, warm ink `#302627`, rose rules `#eddedd`, rose-red actions `#df3047` with hover `#cf193a` and deep text `#ad2c3a`.
-- Dark: brown-black ground `#180c0d`, surfaces `#1c1111`/`#241919`, warm borders `#2f2222`, ink `#f2ecec`, rose `#eb4b58`.
+- Light: black, white and grey only. Ground `#fafafa`, surfaces `#ffffff`, ink `#111111`, rules `#e3e3e3`, primary `#111111` on white.
+- Dark: the Orchard documentation site's dark scale verbatim. Ground `#0a0a0a`, surfaces `#1a1a1a`/`#222222`, borders `#242424`, ink `#ededed`, primary `#ededed` on `#0a0a0a`.
 - Semantic green, amber and red are reserved for financial direction, review state and errors. Colour never carries meaning alone; every status has a word or glyph.
 
 ## Type

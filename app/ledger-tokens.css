@@ -1,19 +1,19 @@
-/* Stable tokens for ledger primitives and the phone Zeiträume view, mapped to Orchard's warm palette. */
+/* Stable tokens for ledger primitives and the phone Zeiträume view, now greyscale. Dark uses the Orchard docs scale. */
 :root {
-  --ink-1: #302627;
-  --ink-2: #473a3b;
-  --ink-3: #594f50;
-  --paper: #f7eeee;
-  --raised: #fffafa;
-  --rule-strong: rgb(48 38 39 / 0.28);
-  --rule: rgb(48 38 39 / 0.14);
-  --rule-soft: rgb(48 38 39 / 0.075);
-  --wash: rgb(223 48 71 / 0.035);
-  --wash-strong: rgb(223 48 71 / 0.065);
+  --ink-1: #111111;
+  --ink-2: #3f3f3f;
+  --ink-3: #535253;
+  --paper: #ffffff;
+  --raised: #fafafa;
+  --rule-strong: rgb(17 17 17 / 0.28);
+  --rule: rgb(17 17 17 / 0.14);
+  --rule-soft: rgb(17 17 17 / 0.075);
+  --wash: rgb(17 17 17 / 0.035);
+  --wash-strong: rgb(17 17 17 / 0.065);
   --alert: #ad2c3a;
-  --alert-wash: rgb(223 48 71 / 0.08);
-  /* Secondary body text stays dark enough for readable contrast on the warm surfaces. */
-  --auth-muted: #594f50;
+  --alert-wash: rgb(173 44 58 / 0.08);
+  /* Secondary body text stays readable on white. */
+  --auth-muted: #535253;
 
   --font-slip: var(--ui-mono-font), "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   /* Type scale in rem, anchored on a readable 14px body size (0.875rem). */
@@ -36,17 +36,17 @@
 }
 
 .dark {
-  --ink-1: #f2ecec;
-  --ink-2: #d8cccc;
-  --ink-3: #a19594;
-  --paper: #180c0d;
-  --raised: #1c1111;
-  --rule-strong: rgb(242 236 236 / 0.32);
-  --rule: rgb(242 236 236 / 0.16);
-  --rule-soft: rgb(242 236 236 / 0.085);
-  --wash: rgb(235 75 88 / 0.06);
-  --wash-strong: rgb(235 75 88 / 0.1);
-  --alert: #ec7477;
-  --alert-wash: rgb(235 75 88 / 0.14);
-  --auth-muted: #a19594;
+  --ink-1: #ededed;
+  --ink-2: #b7b7b7;
+  --ink-3: #9b9a9a;
+  --paper: #1a1a1a;
+  --raised: #222222;
+  --rule-strong: rgb(237 237 237 / 0.32);
+  --rule: rgb(237 237 237 / 0.16);
+  --rule-soft: rgb(237 237 237 / 0.085);
+  --wash: rgb(237 237 237 / 0.05);
+  --wash-strong: rgb(237 237 237 / 0.09);
+  --alert: #eaaca6;
+  --alert-wash: rgb(234 172 166 / 0.14);
+  --auth-muted: #9b9a9a;
 }

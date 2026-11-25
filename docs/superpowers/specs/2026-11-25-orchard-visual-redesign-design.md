@@ -95,7 +95,7 @@ The concept seed's useful counterweights are retained as discipline only: warm c
 ## Direction contract
 
 THESIS: A school committee's shared money ledger, built with Orchard's warm workspace grammar rather than a cold banking dashboard or a spreadsheet.
-OWN-WORLD: Blush `#f7eeee` ground, near-white `#fffafa` surfaces, warm ink `#302627`, rose rules `#eddedd`, rose-red `#df3047` action scale; rounded 10/14/18/22/28px geometry, soft layered shadows, Plus Jakarta Sans with JetBrains Mono figures.
+OWN-WORLD: Revised by the user to black, white and grey. Light ground `#fafafa`, white surfaces, ink `#111111`; dark uses the Orchard docs scale verbatim (`#0a0a0a` ground, `#1a1a1a` surface, `#222222` raised, `#242424` border, `#ededed` ink). Rounded 10/14/18/22/28px geometry, soft layered shadows, Plus Jakarta Sans with JetBrains Mono figures.
 STORY: A member opens the workspace, sees the real class balance in a banner, and completes a bookkeeping task through one clear list and one supporting rail.
 FIRST VIEWPORT: Inset rounded rail with workspace selector/search/grouped nav and active pill; beside it a page banner with title, context and one action; below, a wide ledger panel with a distinct summary rail.
 FORM: Full Orchard adaptation, the user-pinned direction. Seed key: orchard-workspace.

@@ -6,8 +6,9 @@
   overflow: hidden;
   width: 100%;
   min-height: inherit;
+  border: 1px solid var(--ui-border-subtle);
   border-radius: var(--radius-control);
-  background: var(--ui-border-subtle);
+  background: var(--ui-surface-muted);
 }
 
 .textSlot {
@@ -33,12 +34,12 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgb(255 255 255 / 0.42) 50%,
+    rgb(223 48 71 / 0.09) 50%,
     transparent 100%
   );
   content: "";
   transform: translateX(-110%);
-  animation: loading-sweep 1.5s var(--ease-in-out) infinite;
+  animation: loading-sweep 1.5s var(--ease-out) infinite;
 }
 
 .collectionLoading {
@@ -94,18 +95,12 @@
   }
 }
 
-@keyframes loading-pulse {
-  50% {
-    opacity: 0.35;
-  }
-}
-
 :global(.dark) .loadingText::after,
 :global(.dark) .loadingBlock::after {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgb(255 255 255 / 0.12) 50%,
+    rgb(235 75 88 / 0.12) 50%,
     transparent 100%
   );
 }
@@ -116,8 +111,7 @@
     animation: none;
   }
 
-  /* A slow opacity pulse replaces the spinning ring. */
   .spinner {
-    animation: loading-pulse 1.6s ease-in-out infinite;
+    animation: none;
   }
 }

@@ -1,14 +1,14 @@
-/* Motion tokens follow the Egg system: every duration is under 300ms and only transform and
-   opacity animate. Presentation tokens stay in globals.css. Every block below has a reduced-motion
-   fallback. Infinite skeleton and spinner loops are the only exception; they are reduced too. */
+/* Orchard interaction timing: short transitions and a soft spring for discrete press feedback. */
 :root {
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
-  --dur-press: 100ms;
-  --dur-fast: 150ms;
-  --dur-base: 200ms;
-  --dur-slow: 280ms;
+  --ease-out: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-in-out: cubic-bezier(0.32, 0.72, 0, 1);
+  --spring-snap: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-sheet: var(--spring-snap);
+  --dur-press: 120ms;
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+  --dur-slow: 320ms;
+  --spring-snap-duration: 367ms;
 }
 
 .ui-dropdown-trigger {
@@ -22,11 +22,11 @@
 .ui-dropdown-menu-top { transform-origin: bottom; animation-name: ui-menu-in-up; }
 .ui-dropdown-option { transition: background-color var(--dur-press) var(--ease-out); }
 .ui-pagination-buttons button {
-  transition: background-color var(--dur-press) var(--ease-out), color var(--dur-press) var(--ease-out), transform var(--dur-press) var(--ease-out);
+  transition: background-color var(--dur-press) var(--ease-out), color var(--dur-press) var(--ease-out), transform var(--dur-press) var(--spring-snap);
 }
-.ui-pagination-buttons button:active:not(:disabled) { transform: scale(0.97); }
-.action-link { transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-press) var(--ease-out); }
-.action-link:active { transform: scale(0.97); }
+.ui-pagination-buttons button:active:not(:disabled) { transform: scale(0.985); }
+.action-link { transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-press) var(--spring-snap); }
+.action-link:active { transform: scale(0.985); }
 .brand-link { transition: opacity var(--dur-fast) var(--ease-out); }
 
 /* Hover on links and the logo changes opacity only. The lift and brightness from globals.css are
@@ -36,9 +36,9 @@
     transform: none;
     filter: none;
     opacity: 0.85;
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+    box-shadow: 0 4px 10px rgb(173 44 58 / 0.16);
   }
-  .action-link:hover:active { transform: scale(0.97); }
+  .action-link:hover:active { transform: scale(0.985); }
   .brand-link:hover { transform: none; filter: none; opacity: 0.82; box-shadow: none; }
 }
 .ui-skeleton::after { animation: ui-skeleton-wave 1.5s var(--ease-in-out) infinite; }
@@ -77,9 +77,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ui-skeleton::after, .field-shake { animation: none; }
-  .ui-dropdown-menu, .ui-dropdown-menu-top { animation: ui-fade-in var(--dur-fast) linear; }
+  .ui-dropdown-menu, .ui-dropdown-menu-top { animation: none; }
   .ui-dropdown-trigger svg, .action-link, .brand-link, .ui-pagination-buttons button { transition: none; }
-  .action-link:active, .action-link:hover:active, .ui-pagination-buttons button:active:not(:disabled) { transform: none; }
+  :root :where(button, a, [role="button"]):active:not(:disabled) { transform: none; }
 }
 
 /* Dialogs: one appear and leave motion for every Dialog. Uses the scale and translate
@@ -101,7 +101,7 @@
 }
 
 .ui-dialog-panel[data-variant="sheet"][data-phase="enter"] {
-  animation: ui-dialog-sheet-in var(--dur-slow) var(--ease-sheet);
+  animation: ui-dialog-sheet-in var(--spring-snap-duration) var(--spring-snap);
 }
 
 .ui-dialog-panel[data-variant="sheet"][data-phase="exit"] {

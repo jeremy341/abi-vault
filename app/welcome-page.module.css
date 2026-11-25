@@ -1,72 +1,106 @@
-/* Welcome screen. Monochrome: ink on canvas, borders as box-shadows, 6px controls, 44px targets. */
+/* Warm Orchard entry panel; the existing welcome copy and destination logic stay in the page. */
 .page {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  overflow-x: clip;
   background: var(--ui-canvas);
   color: var(--ui-ink);
+  font-family: var(--ui-font);
 }
 
 .header {
-  width: min(100%, 76rem);
+  width: min(100%, 80rem);
   margin-inline: auto;
+  padding: 1.25rem 1.25rem;
 }
 
 .hero {
-  min-height: 70vh;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 70dvh;
+  padding: 2rem 1.25rem calc(3rem + env(safe-area-inset-bottom));
 }
 
 .copy {
-  width: min(100%, 36rem);
+  position: relative;
+  width: min(100%, 42rem);
+  border: 1px solid var(--ui-border);
+  border-radius: 28px;
+  background: var(--ui-surface);
+  padding: clamp(2rem, 7vw, 4.5rem);
+  text-align: left;
+  box-shadow: var(--ui-dashboard-panel-shadow);
+}
+
+.copy::before {
+  display: block;
+  width: 2.75rem;
+  height: 0.25rem;
+  margin-bottom: 1.75rem;
+  border-radius: 999px;
+  background: var(--accent);
+  content: "";
 }
 
 .title {
   margin: 0;
   color: var(--ui-ink);
-  font-size: 2.25rem;
-  font-weight: 600;
-  line-height: 2.5rem;
-  letter-spacing: -0.03em;
+  font-size: clamp(2.25rem, 6vw, 3.5rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.045em;
   text-wrap: balance;
-}
-
-@media (min-width: 40rem) {
-  .title {
-    font-size: 3.5rem;
-    line-height: 3.75rem;
-  }
 }
 
 .lede {
   max-width: 32rem;
-  margin: 1rem auto 0;
+  margin: 1rem 0 0;
   color: var(--auth-muted);
   font-size: 1rem;
-  line-height: 1.5rem;
+  line-height: 1.6;
   text-wrap: pretty;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 0.75rem;
   margin-top: 2rem;
 }
 
-/* Overrides the shared .action-link: monochrome fill, 6px radius, 44px target. */
 .action {
   display: inline-flex;
-  min-width: 8rem;
-  min-height: 2.75rem;
-  width: auto;
+  min-width: 9rem;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
-  background: var(--ui-ink);
-  padding: 0 1.25rem;
-  color: var(--ui-canvas);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 0 1.125rem;
   font-size: 0.875rem;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  font-weight: 650;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    transform var(--dur-press) var(--spring-snap);
+}
+
+.primary {
+  background: var(--accent-hover);
+  color: var(--primary-foreground);
+  box-shadow: 0 4px 10px rgb(173 44 58 / 0.18);
+}
+
+.secondary {
+  border-color: var(--ui-border);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
 }
 
 .action:focus-visible {
@@ -74,23 +108,69 @@
   outline-offset: 3px;
 }
 
+@media (hover: hover) {
+  .actions .primary:hover {
+    background: var(--accent-deep);
+    opacity: 1;
+  }
+
+  .actions .secondary:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    opacity: 1;
+  }
+
+  :global(:root.dark) .actions .primary:hover {
+    background: var(--accent);
+  }
+}
+
+.actions .action:active {
+  transform: scale(0.985);
+}
+
 /* Phones: Anmelden and Registrieren share a row; the local-mode Übersicht shortcut spans below. */
 @media (max-width: 30rem) {
+  .header {
+    padding: 1rem 1.25rem;
+  }
+
+  .hero {
+    min-height: auto;
+    padding-top: 1rem;
+  }
+
+  .copy {
+    border-radius: 22px;
+    padding: 1.75rem 1.25rem;
+  }
+
+  .copy::before {
+    margin-bottom: 1.25rem;
+  }
+
   .actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: min(100%, 22rem);
-    margin-inline: auto;
   }
 
-  .action {
-    width: 100%;
+  .actions .action {
     min-width: 0;
-    padding-inline: 0.75rem;
+    padding-inline: 0.5rem;
   }
 
   /* A single link (Übersicht for signed-in visitors) takes the full row. */
   .actions > :only-child {
     grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action {
+    transition: none;
+  }
+
+  .actions .action:active {
+    transform: none;
   }
 }

@@ -1,7 +1,7 @@
 /*
  * Shared Finanzübersicht primitives. Every presentation mode composes these,
  * so panels, metrics, rows and bars look identical on desktop, tablet and phone.
- * Borders are box-shadows (Egg convention); colour comes only from --ui-* tokens.
+ * Orchard surfaces use the stable --ui-* colour contract and layered shadows.
  */
 
 .panel {
@@ -322,4 +322,101 @@
 .reviewRow:focus-visible {
   outline: 2px solid var(--ui-border-focus);
   outline-offset: 2px;
+}
+
+/* Orchard ledger surfaces ------------------------------------------------ */
+
+.panel {
+  gap: 0.875rem;
+  padding: clamp(1rem, 1.4vw, 1.25rem);
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--radius-panel);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-dashboard-panel-shadow);
+}
+
+.panelHeading h2 {
+  font-size: 1rem;
+  letter-spacing: -0.025em;
+}
+
+.panelAside a {
+  border-radius: 10px;
+}
+
+.metric {
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--radius-panel);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-card-shadow);
+}
+
+.txText strong {
+  letter-spacing: -0.01em;
+}
+
+.amount,
+.panelValue,
+.percent,
+.goalTarget {
+  font-family: var(--ui-mono-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.txRow,
+.txCompact,
+.goalRow,
+.categoryRow,
+.reviewRow {
+  padding-block: 0.625rem;
+  box-shadow: inset 0 1px 0 var(--ui-border-subtle);
+}
+
+.txCompact {
+  border-radius: 12px;
+}
+
+.reviewRow {
+  border-radius: 12px;
+  transition: background-color var(--dur-fast) var(--spring-snap);
+}
+
+.reviewRow:hover {
+  background: var(--ui-surface-control-muted);
+}
+
+.reviewRow > svg:first-child {
+  color: var(--brand-text);
+}
+
+.goalCard {
+  border-radius: var(--radius-card);
+  background: var(--ui-surface-muted);
+  box-shadow: inset 0 0 0 1px var(--ui-border-subtle);
+}
+
+.progressTrack {
+  height: 0.4375rem;
+  background: var(--ui-surface-control-muted);
+}
+
+.progressFill {
+  background: var(--accent);
+}
+
+.emptyNote {
+  margin: 0;
+  padding: 1rem 0.5rem;
+  color: var(--ui-muted-ink);
+  font-size: 0.8125rem;
+}
+
+.retryButton {
+  border-radius: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reviewRow {
+    transition: none;
+  }
 }

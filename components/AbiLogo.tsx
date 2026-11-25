@@ -16,12 +16,12 @@ export default function AbiLogo({
   return (
     <Link
       href="/"
-      className={`brand-link flex min-h-11 items-center ${isLarge ? "gap-3" : "gap-2.5"} rounded-[6px] ${className}`}
+      className={`brand-link flex min-h-11 items-center ${isLarge ? "gap-3" : "gap-2.5"} rounded-[10px] ${className}`}
       aria-label="Abi Vault Startseite"
     >
       <span
         aria-hidden="true"
-        className={`flex items-center justify-center rounded-[6px] bg-[var(--ui-ink)] font-semibold text-[var(--ui-canvas)] ${isLarge ? "h-10 w-10 text-base" : "h-8 w-8 text-sm"}`}
+        className={`flex items-center justify-center rounded-[14px] bg-[var(--accent-hover)] font-bold text-[var(--primary-foreground)] ${isLarge ? "h-10 w-10 text-base" : "h-8 w-8 text-sm"}`}
       >
         A
       </span>

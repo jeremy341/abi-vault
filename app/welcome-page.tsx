@@ -17,8 +17,8 @@ export default async function StartPage() {
   const links = welcomeLinksFor(signedIn);
 
   return (
-    <main className={`${styles.page} soft-grid flex min-h-[100dvh] flex-col overflow-hidden`}>
-      <header className={`${styles.header} px-6 py-6 sm:px-8 sm:py-8`}>
+    <main className={styles.page}>
+      <header className={styles.header}>
         <AbiLogo />
       </header>
 
@@ -32,7 +32,11 @@ export default async function StartPage() {
 
           <nav aria-label="Einstieg" className={styles.actions}>
             {links.map((link) => (
-              <Link key={link} href={linkContent[link].href} className={`action-link ${styles.action}`}>
+              <Link
+                key={link}
+                href={linkContent[link].href}
+                className={`action-link ${styles.action} ${link === "signUp" ? styles.secondary : styles.primary}`}
+              >
                 {linkContent[link].label}
               </Link>
             ))}

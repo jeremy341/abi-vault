@@ -1,20 +1,24 @@
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import "./motion.css";
 import "./ledger-tokens.css";
+import "./orchard-theme.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import ClerkThemeProvider from "@/components/clerk-theme-provider";
 
-const geistSans = Geist({
+// Orchard's type pairing, delivered through next/font (self-hosted at build).
+const geistSans = Plus_Jakarta_Sans({
   variable: "--font-geist-sans",
   subsets: ["latin"],
+  weight: "variable",
 });
 
-const geistMono = Geist_Mono({
+const geistMono = JetBrains_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  weight: "variable",
 });
 
 export const metadata: Metadata = {
@@ -27,7 +31,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#fafafa",
+  themeColor: "#f7eeee",
   colorScheme: "light dark",
 };
 

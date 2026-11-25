@@ -1,0 +1,261 @@
+/*
+ * Orchard visual world for Abi Vault.
+ * Loaded last so it remaps the stable --ui-* contract onto Hack Club Orchard's
+ * palette, geometry and motion. Adapted from Orchard's public design tokens at
+ * cf422b3c4790a85bc3cd4b449ecfb60d44b45ef4. No Orchard code or assets are used.
+ * All product copy stays German and every finance action stays unchanged.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Orchard neutral + accent scales (light) */
+  --neutral-app: #f7eeee;
+  --neutral-surface: #fffafa;
+  --neutral-raised: #fffbfb;
+  --neutral-border: #eddedd;
+  --neutral-ink: #302627;
+  --accent: #df3047;
+  --accent-hover: #cf193a;
+  --accent-soft: #f6e3e2;
+  --accent-deep: #ad2c3a;
+
+  --canvas: var(--neutral-app);
+  --surface: var(--neutral-surface);
+  --ink: var(--neutral-ink);
+  --muted: #f2e6e6;
+  --line: var(--neutral-border);
+  --soft: #faf6f5;
+  --background: var(--neutral-surface);
+  --foreground: var(--neutral-ink);
+  --card: var(--neutral-surface);
+  --card-foreground: var(--neutral-ink);
+  --popover: var(--neutral-raised);
+  --popover-foreground: var(--neutral-ink);
+  --primary: var(--accent);
+  --primary-foreground: #ffffff;
+  --secondary: #f2e6e6;
+  --secondary-foreground: var(--neutral-ink);
+  --muted-foreground: #594f50;
+  --accent-foreground: #4c1c1e;
+  --destructive: #c42b3e;
+  --destructive-foreground: #fffafa;
+  --border: var(--neutral-border);
+  --input: #d8cbcb;
+  --ring: var(--accent);
+  --chart-1: #ee9494;
+  --chart-2: #df3047;
+  --chart-3: #beb1b1;
+  --chart-4: #9c9191;
+  --chart-5: #594f50;
+  --sidebar: var(--neutral-surface);
+  --sidebar-foreground: var(--neutral-ink);
+  --sidebar-primary: var(--accent);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--accent-soft);
+  --sidebar-accent-foreground: #4c1c1e;
+  --sidebar-border: var(--neutral-border);
+  --sidebar-ring: var(--accent);
+
+  /* Geometry: Orchard's rounded, softly outlined material */
+  --radius-control: 0.625rem;
+  --radius-card: 0.875rem;
+  --radius-panel: 1.125rem;
+  --radius-widget: 1.375rem;
+  --radius-sheet: 1.75rem;
+  --radius: var(--radius-card);
+  --radius-sm: 0.5rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.125rem;
+  --radius-2xl: 1.375rem;
+
+  --ease-out: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+  --dur-press: 120ms;
+  --spring-snap: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring-snap-duration: 367ms;
+
+  --brand: var(--accent);
+  --brand-foreground: #ffffff;
+  --brand-soft: var(--accent-soft);
+  --brand-text: var(--accent-deep);
+  --link: var(--accent-deep);
+  --selected: var(--accent-soft);
+  --selected-foreground: #4c1c1e;
+  --primary-hover: var(--accent-hover);
+  --prose: #594f50;
+  --skeleton-base: #f2e6e6;
+  --skeleton-highlight: #eddfdf;
+  --grid-line: rgb(48 38 39 / 0.08);
+
+  /* The stable product contract, remapped */
+  --ui-font: var(--font-geist-sans), "Plus Jakarta Sans", sans-serif;
+  --ui-mono-font: var(--font-geist-mono), "JetBrains Mono", monospace;
+  --ui-ink: var(--neutral-ink);
+  --ui-muted-ink: #594f50;
+  --ui-canvas: var(--neutral-app);
+  --ui-surface: var(--neutral-surface);
+  --ui-border: var(--neutral-border);
+  --ui-border-subtle: #f4e9e9;
+  --ui-border-focus: var(--accent);
+  --ui-card-radius: var(--radius-card);
+  --ui-control-radius: var(--radius-control);
+  --ui-control-height: 2.75rem;
+  --ui-card-shadow: 0 0 0 1px var(--neutral-border), 0 1px 2px rgb(48 38 39 / 0.04);
+  --ui-dashboard-panel-shadow: 0 0 0 1px var(--neutral-border), 0 1px 2px rgb(48 38 39 / 0.04), 0 4px 12px rgb(48 38 39 / 0.04);
+  --ui-data-shadow: 0 0 0 1px var(--neutral-border);
+  --ui-modal-shadow: 0 0 0 1px rgb(48 38 39 / 0.08), 0 12px 24px rgb(48 38 39 / 0.10), 0 32px 64px rgb(48 38 39 / 0.14);
+  --ui-review-overlay: rgb(48 38 39 / 0.38);
+  --ui-review-dialog-shadow: var(--ui-modal-shadow);
+  --ui-surface-muted: #faf6f5;
+  --ui-surface-control-muted: #f7eeee;
+  --ui-ring: var(--accent);
+  --ui-warning-strong: #815b1e;
+  --ui-negative-strong: #ad2c3a;
+  --ui-positive-strong: #237542;
+  --ui-warning-border: rgb(129 91 30 / 0.28);
+  --ui-negative-border: rgb(173 44 58 / 0.28);
+  --ui-positive-border: rgb(35 117 66 / 0.28);
+  --ui-table-border: var(--neutral-border);
+  --ui-positive: #279753;
+  --ui-positive-soft: #def8e3;
+  --ui-negative: #e42933;
+  --ui-negative-soft: #f8edec;
+  --ui-warning: #f6ae36;
+  --ui-warning-soft: #f8efe2;
+  --ui-tone: #594f50;
+  --ui-tone-soft: rgb(48 38 39 / 0.045);
+  --ui-badge-radius: 999px;
+
+  --font-sans: var(--font-geist-sans), "Plus Jakarta Sans", sans-serif;
+  --font-mono: var(--font-geist-mono), "JetBrains Mono", monospace;
+  --font-heading: var(--font-geist-sans), "Plus Jakarta Sans", sans-serif;
+}
+
+:root.dark {
+  color-scheme: dark;
+
+  --neutral-app: #180c0d;
+  --neutral-surface: #1c1111;
+  --neutral-raised: #241919;
+  --neutral-border: #2f2222;
+  --neutral-ink: #f2ecec;
+  --accent: #eb4b58;
+  --accent-hover: #ec7477;
+  --accent-soft: #412021;
+  --accent-deep: #e8acab;
+
+  --canvas: var(--neutral-app);
+  --surface: var(--neutral-surface);
+  --ink: var(--neutral-ink);
+  --muted: #2a1d1e;
+  --line: var(--neutral-border);
+  --soft: #231819;
+  --background: var(--neutral-surface);
+  --foreground: var(--neutral-ink);
+  --card: var(--neutral-surface);
+  --card-foreground: var(--neutral-ink);
+  --popover: var(--neutral-raised);
+  --popover-foreground: var(--neutral-ink);
+  --primary: var(--accent);
+  --primary-foreground: #1b1414;
+  --secondary: #322425;
+  --secondary-foreground: var(--neutral-ink);
+  --muted-foreground: #a19594;
+  --accent-foreground: #f1e9e8;
+  --destructive: #ec7477;
+  --destructive-foreground: #1b1414;
+  --border: var(--neutral-border);
+  --input: #473839;
+  --ring: var(--accent);
+  --chart-1: #9a3e43;
+  --chart-2: #eb4b58;
+  --chart-3: #625354;
+  --chart-4: #8f8081;
+  --chart-5: #a19594;
+  --sidebar: var(--neutral-raised);
+  --sidebar-foreground: var(--neutral-ink);
+  --sidebar-primary: var(--accent);
+  --sidebar-primary-foreground: #1b1414;
+  --sidebar-accent: var(--accent-soft);
+  --sidebar-accent-foreground: #f1e9e8;
+  --sidebar-border: var(--neutral-border);
+  --sidebar-ring: var(--accent);
+
+  --brand: var(--accent);
+  --brand-foreground: #1b1414;
+  --brand-soft: var(--accent-soft);
+  --brand-text: var(--accent-deep);
+  --link: var(--accent-deep);
+  --selected: #412021;
+  --selected-foreground: #f1e9e8;
+  --primary-hover: #ec7477;
+  --prose: #a19594;
+  --skeleton-base: #2a1d1e;
+  --skeleton-highlight: #322425;
+  --grid-line: rgb(242 236 236 / 0.08);
+
+  --ui-ink: var(--neutral-ink);
+  --ui-muted-ink: #a19594;
+  --ui-canvas: var(--neutral-app);
+  --ui-surface: var(--neutral-surface);
+  --ui-border: var(--neutral-border);
+  --ui-border-subtle: #2a1d1e;
+  --ui-border-focus: var(--accent);
+  --ui-card-shadow: 0 0 0 1px var(--neutral-border), 0 1px 2px rgb(0 0 0 / 0.3);
+  --ui-dashboard-panel-shadow: 0 0 0 1px var(--neutral-border), 0 4px 12px rgb(0 0 0 / 0.3);
+  --ui-data-shadow: 0 0 0 1px var(--neutral-border);
+  --ui-modal-shadow: 0 0 0 1px rgb(255 255 255 / 0.09), 0 12px 24px rgb(0 0 0 / 0.4), 0 32px 64px rgb(0 0 0 / 0.5);
+  --ui-review-overlay: rgb(0 0 0 / 0.62);
+  --ui-surface-muted: #231819;
+  --ui-surface-control-muted: #241919;
+  --ui-ring: var(--accent);
+  --ui-warning-strong: #e7b36a;
+  --ui-negative-strong: #eaaca6;
+  --ui-positive-strong: #74d791;
+  --ui-warning-border: rgb(231 179 106 / 0.3);
+  --ui-negative-border: rgb(234 172 166 / 0.3);
+  --ui-positive-border: rgb(116 215 145 / 0.3);
+  --ui-positive: #3aa460;
+  --ui-positive-soft: #1e3023;
+  --ui-negative: #ee4848;
+  --ui-negative-soft: #331917;
+  --ui-warning: #f2af48;
+  --ui-warning-soft: #282016;
+  --ui-tone: #a19594;
+  --ui-tone-soft: rgb(255 255 255 / 0.06);
+}
+
+/* Orchard's quiet grain, pinned behind content and disabled for high contrast. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  opacity: 0.16;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.22'/%3E%3C/svg%3E");
+}
+
+:root.dark body::after {
+  opacity: 0.1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::after {
+    opacity: 0;
+  }
+}
+
+/* Orchard's spring feedback for discrete navigation and press states. */
+:where(button, a, [role="button"]):active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+@supports (corner-shape: superellipse(1.4)) {
+  :root {
+    --orchard-corner: superellipse(1.4);
+  }
+}

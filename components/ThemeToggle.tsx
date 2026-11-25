@@ -12,7 +12,7 @@ export default function ThemeToggle() {
     <button
       type="button"
       onClick={toggleTheme}
-      className="ui-focus-ring flex min-h-11 w-full items-center gap-3 rounded-[6px] px-4 text-sm font-medium text-[var(--ui-ink)] transition-colors hover:bg-[var(--ui-tone-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-border-focus)]"
+      className="ui-focus-ring flex min-h-11 w-full items-center gap-3 rounded-[10px] px-4 text-sm font-medium text-[var(--ui-ink)] transition-colors hover:bg-[var(--ui-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ui-border-focus)]"
     >
       {dark ? <Sun className="size-5" aria-hidden="true" /> : <Moon className="size-5" aria-hidden="true" />}
       <span>{dark ? "Helles Design" : "Dunkles Design"}</span>

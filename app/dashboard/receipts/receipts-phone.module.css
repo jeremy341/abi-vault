@@ -32,11 +32,11 @@
 }
 
 :global(.dark) .positive {
-  color: #4ade80;
+  color: var(--ui-positive-strong);
 }
 
 :global(.dark) .negative {
-  color: #f87171;
+  color: var(--ui-negative-strong);
 }
 
 /* Summary: three counts in one card. */
@@ -273,11 +273,11 @@
 }
 
 .rowSide > small.review {
-  color: #92400e;
+  color: var(--ui-warning-strong);
 }
 
 :global(.dark) .rowSide > small.review {
-  color: #fbbf24;
+  color: var(--ui-warning-strong);
 }
 
 .rowAction {

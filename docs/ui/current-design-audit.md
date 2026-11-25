@@ -10,7 +10,7 @@ Updated 2026-11-25. The locked visual source of truth is [`../planning/redesign-
 
 ## Source-confirmed foundation
 
-`app/globals.css` defines the Egg neutral ramp, border-shadow vocabulary, 4/6/8px core radii, 12px sheet radius, 256px sidebar, 56px topbar, 14px/20px body text, 44px shared control height, shared `--ui-*` tokens, dark-theme mappings, and reduced-motion hooks.
+`app/globals.css` holds the stable shadcn and `--ui-*` token names, and `app/orchard-theme.css` remaps them onto Hack Club Orchard's warm palette, rounded 10/14/18/22/28px geometry, layered shadows, Plus Jakarta Sans and JetBrains Mono. The workbench uses an inset rounded rail, a page banner, segmented view tabs, a wide main panel and a supporting side rail. Dark mode uses Orchard's brown-black scale. Motion uses Orchard easings and collapses under reduced-motion.
 
 These declarations confirm the styling contract only. They do not prove that every rebuilt page consumes it consistently or that rendered contrast and responsive layout pass acceptance.
 

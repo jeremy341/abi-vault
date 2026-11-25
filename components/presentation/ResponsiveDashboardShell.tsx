@@ -15,10 +15,12 @@ import {
   LayoutDashboard,
   MoreHorizontal,
   ReceiptText,
+  Search,
   Settings,
   Target,
   Users,
   WalletCards,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import AbiLogo from "@/components/AbiLogo";
@@ -39,9 +41,9 @@ import styles from "./presentation.module.css";
 
 /*
  * One responsive shell. The mode from usePresentationMode picks the chrome:
- *   desktop → 256px sidebar + 56px topbar
- *   tablet  → 88px icon rail + 56px topbar
- *   phone   → 56px topbar + five-item bottom dock ("Mehr" opens a sheet)
+ *   desktop → inset 256px workspace rail + utility bar
+ *   tablet  → 72px icon rail + utility bar
+ *   phone   → topbar + five-item bottom dock ("Mehr" opens a sheet)
  * Navigation data, routes and permission checks are shared across all three.
  */
 
@@ -124,7 +126,7 @@ const pageInformation: Record<string, { title: string; description: string }> = 
   },
 };
 
-type OpenMenu = "cohort" | "notifications" | null;
+type OpenMenu = "notifications" | null;
 
 function pageFor(pathname: string) {
   return pageInformation[pathname] ?? pageInformation["/dashboard"];
@@ -142,9 +144,15 @@ function NavLink({ item, active, compact }: { item: NavItem; active: boolean; co
     ? `${styles.railLink} ${active ? styles.railLinkActive : ""}`
     : `${styles.navLink} ${active ? styles.navLinkActive : ""}`;
   return (
-    <Link href={item.href} aria-current={active ? "page" : undefined} className={className}>
+    <Link
+      href={item.href}
+      aria-current={active ? "page" : undefined}
+      aria-label={compact ? item.label : undefined}
+      title={compact ? item.label : undefined}
+      className={className}
+    >
       <Icon aria-hidden="true" />
-      <span>{compact ? item.shortLabel : item.label}</span>
+      {compact ? null : <span>{item.label}</span>}
     </Link>
   );
 }
@@ -159,14 +167,41 @@ function SideNavigation({
   items: NavItem[];
 }) {
   const compact = mode === "tablet";
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const finance = items.filter((item) => item.group === "finance");
   const administration = items.filter((item) => item.group === "administration");
+
+  useEffect(() => {
+    if (!workspaceOpen) return;
+
+    function closeOnPointerDown() {
+      setWorkspaceOpen(false);
+    }
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setWorkspaceOpen(false);
+    }
+
+    document.addEventListener("pointerdown", closeOnPointerDown);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnPointerDown);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [workspaceOpen]);
 
   return (
     <aside className={`${styles.sidebar} ${compact ? styles.rail : ""}`} aria-label="Hauptnavigation">
       <div className={styles.brand}>
         <AbiLogo compact={compact} />
       </div>
+      <CohortControl
+        open={workspaceOpen}
+        onToggle={() => setWorkspaceOpen((open) => !open)}
+        onClose={() => setWorkspaceOpen(false)}
+        compact={compact}
+      />
+      <NavigationSearch items={items} compact={compact} />
       {compact ? (
         <nav className={styles.railNavigation}>
           {items.map((item) => (
@@ -190,7 +225,13 @@ function SideNavigation({
         </nav>
       )}
       <div className={styles.sidebarFooter}>
-        <ThemeToggle />
+        <div className={styles.accountArea}>
+          <div className={styles.accountProfile}>
+            <ClerkUserButton />
+            {compact ? null : <span>Konto</span>}
+          </div>
+          <ThemeToggle />
+        </div>
       </div>
     </aside>
   );
@@ -317,20 +358,35 @@ function NotificationControl({
   );
 }
 
-function CohortControl({ open, onToggle, onClose }: { open: boolean; onToggle: () => void; onClose: () => void }) {
+function CohortControl({
+  open,
+  onToggle,
+  onClose,
+  compact = false,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+  compact?: boolean;
+}) {
   return (
     <div className={styles.actionControl} onPointerDown={stopPointer}>
       <button
         type="button"
-        className={styles.cohortButton}
+        className={compact ? styles.workspaceButtonCompact : styles.workspaceButton}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Jahrgang Abi 2026 auswählen"
+        aria-label={compact ? "Arbeitsbereich Abi 2026 auswählen" : undefined}
         onClick={onToggle}
       >
         <CalendarDays aria-hidden="true" />
-        Abi 2026
-        <ChevronDown aria-hidden="true" />
+        {compact ? null : (
+          <span>
+            <strong>Abi 2026</strong>
+            <small>Arbeitsbereich</small>
+          </span>
+        )}
+        {compact ? null : <ChevronDown aria-hidden="true" />}
       </button>
       {open ? (
         <div className={styles.popover} role="menu" aria-label="Jahrgang auswählen">
@@ -341,13 +397,69 @@ function CohortControl({ open, onToggle, onClose }: { open: boolean; onToggle: (
               <small>Aktiver Jahrgang</small>
             </span>
           </button>
-          <Link href="/dashboard/settings" role="menuitem" className={styles.menuItem}>
+          <Link href="/dashboard/settings" role="menuitem" className={styles.menuItem} onClick={onClose}>
             <Settings aria-hidden="true" />
             <span>Jahrgang verwalten</span>
           </Link>
         </div>
       ) : null}
     </div>
+  );
+}
+
+function NavigationSearch({ items, compact }: { items: NavItem[]; compact: boolean }) {
+  const [query, setQuery] = useState("");
+  const normalizedQuery = query.trim().toLocaleLowerCase("de-DE");
+  const matches = items.filter((item) =>
+    !normalizedQuery || `${item.label} ${item.group}`.toLocaleLowerCase("de-DE").includes(normalizedQuery),
+  );
+
+  return (
+    <Sheet>
+      <SheetTrigger
+        className={`${styles.searchTrigger} ${compact ? styles.searchTriggerCompact : ""}`}
+        aria-label={compact ? "Bereiche durchsuchen" : undefined}
+      >
+        <Search aria-hidden="true" />
+        {compact ? null : <span>Suchen</span>}
+      </SheetTrigger>
+      <SheetContent side="top" className={styles.searchSheet} showCloseButton={false}>
+        <SheetHeader className={styles.searchHeader}>
+          <SheetTitle>Bereiche durchsuchen</SheetTitle>
+          <SheetDescription>Finde einen Bereich in Abi Vault.</SheetDescription>
+        </SheetHeader>
+        <SheetClose className={styles.searchClose} aria-label="Suche schließen">
+          <X aria-hidden="true" />
+        </SheetClose>
+        <label className={styles.searchField}>
+          <Search aria-hidden="true" />
+          <input
+            autoFocus
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Bereich suchen"
+            aria-label="Bereich suchen"
+          />
+        </label>
+        <nav className={styles.searchResults} aria-label="Suchergebnisse">
+          {matches.length ? matches.map((item) => {
+            const Icon = item.icon;
+            return (
+              <SheetClose
+                key={item.href}
+                nativeButton={false}
+                render={<Link href={item.href} className={styles.searchResult} />}
+              >
+                <Icon aria-hidden="true" />
+                <span>{item.label}</span>
+                <small>{item.group === "finance" ? "Finanzen" : "Verwaltung"}</small>
+              </SheetClose>
+            );
+          }) : <p className={styles.searchEmpty}>Keine passenden Bereiche gefunden.</p>}
+        </nav>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -375,23 +487,20 @@ function Topbar({ mode, pathname }: { mode: PresentationMode; pathname: string }
     setOpenMenu((current) => (current === menu ? null : menu));
 
   return (
-    <header className={styles.topbar}>
+    <header className={`${styles.topbar} ${pathname === "/dashboard" ? styles.topbarUtility : ""}`}>
       {mode === "phone" ? (
         <p className={styles.phoneTopbarTitle} aria-hidden="true">
           {page.title}
         </p>
-      ) : (
+      ) : pathname === "/dashboard" ? null : (
         <div className={styles.title}>
           <h1>{page.title}</h1>
           {mode === "desktop" ? <p>{page.description}</p> : null}
         </div>
       )}
       <div className={styles.actions}>
-        {mode === "phone" ? null : (
-          <CohortControl open={openMenu === "cohort"} onToggle={toggle("cohort")} onClose={() => setOpenMenu(null)} />
-        )}
         <NotificationControl mode={mode} open={openMenu === "notifications"} onToggle={toggle("notifications")} />
-        <ClerkUserButton />
+        {mode === "phone" ? <ClerkUserButton /> : null}
       </div>
     </header>
   );
@@ -478,7 +587,7 @@ export default function ResponsiveDashboardShell({
       <div className={styles.workspace}>
         <Topbar mode={mode} pathname={pathname} />
         <main id="dashboard-content" className={styles.content}>
-          {mode === "phone" ? <PhoneHeading pathname={pathname} /> : null}
+          {mode === "phone" && pathname !== "/dashboard" ? <PhoneHeading pathname={pathname} /> : null}
           {children}
         </main>
       </div>

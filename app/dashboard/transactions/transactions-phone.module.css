@@ -7,8 +7,8 @@
 .pageShell {
   --tone-pos: var(--ui-positive-strong);
   --tone-neg: var(--ui-negative-strong);
-  --tone-review: #92400e;
-  --wash-review: rgb(180 83 9 / 0.1);
+  --tone-review: var(--ui-warning-strong);
+  --wash-review: var(--ui-warning-soft);
 
   display: flex;
   width: 100%;
@@ -22,10 +22,10 @@
 }
 
 :global(.dark) .pageShell {
-  --tone-pos: #4ade80;
-  --tone-neg: #f87171;
-  --tone-review: #fbbf24;
-  --wash-review: rgb(251 191 36 / 0.14);
+  --tone-pos: var(--ui-positive-strong);
+  --tone-neg: var(--ui-negative-strong);
+  --tone-review: var(--ui-warning-strong);
+  --wash-review: var(--ui-warning-soft);
 }
 
 .root {
@@ -351,11 +351,11 @@
 }
 
 :global(.dark) .receiptStatusApproved {
-  background: rgb(74 222 128 / 0.14);
+  background: var(--wash-pos);
 }
 
 :global(.dark) .receiptStatusRejected {
-  background: rgb(248 113 113 / 0.14);
+  background: var(--wash-neg);
 }
 
 .rowAction {

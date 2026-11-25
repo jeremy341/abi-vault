@@ -1,17 +1,17 @@
 /*
  * Belege (receipts): desktop and tablet.
- * The same neutral Egg-style contract as Buchungen: box-shadow borders, corner tokens,
- * tabular Geist Mono amounts, 44px targets, visible focus, status always as text plus icon.
+ * The same warm Orchard contract as Buchungen: box-shadow borders, corner tokens,
+ * tabular JetBrains Mono amounts, 44px targets, visible focus, status always as text plus icon.
  * Phone uses receipts-phone.module.css.
  */
 
 .page {
   --tone-pos: var(--ui-positive-strong);
   --tone-neg: var(--ui-negative-strong);
-  --tone-review: #92400e;
+  --tone-review: var(--ui-warning-strong);
   --wash-pos: var(--ui-positive-soft);
   --wash-neg: var(--ui-negative-soft);
-  --wash-review: rgb(180 83 9 / 0.1);
+  --wash-review: var(--ui-warning-soft);
 
   display: flex;
   flex-direction: column;
@@ -28,12 +28,12 @@
 
 :global(.dark) .page,
 :global(.dark) .comboboxContent {
-  --tone-pos: #4ade80;
-  --tone-neg: #f87171;
-  --tone-review: #fbbf24;
-  --wash-pos: rgb(74 222 128 / 0.14);
-  --wash-neg: rgb(248 113 113 / 0.14);
-  --wash-review: rgb(251 191 36 / 0.14);
+  --tone-pos: var(--ui-positive-strong);
+  --tone-neg: var(--ui-negative-strong);
+  --tone-review: var(--ui-warning-strong);
+  --wash-pos: var(--ui-positive-soft);
+  --wash-neg: var(--ui-negative-soft);
+  --wash-review: var(--ui-warning-soft);
 }
 
 .tabletPage {

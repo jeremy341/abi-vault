@@ -4,7 +4,7 @@ The locked design specification is [`../planning/redesign-plan.md`](../planning/
 
 ## Direction
 
-Use Egg’s monochrome neutral language, crisp box-shadow borders, 4/6/8px core radii, 256px desktop sidebar, 56px topbar, and 14px/20px body type. Reserve 12px for sheets and use the dedicated pill token for badges. Apply semantic color only to functional states, focus, links, and data differentiation.
+Use Orchard’s warm neutral language: blush app ground, near-white surfaces, warm ink, rose rules and a rose-red action scale. Borders are soft box-shadow hairlines; radii are 10px controls, 14px cards, 18px panels, 22px widgets and 28px sheets, with full-radius pills for badges. The desktop workbench is an inset rounded rail beside a banner-led page with a wide main panel and a supporting rail. Apply semantic green/amber/red only to real financial direction and review state, never as decoration.
 
 ## Stable `--ui-*` contract
 
@@ -22,7 +22,7 @@ Current fixed values include `--ui-control-height: 2.75rem` (44px), `--ui-page-g
 
 ## Motion and interaction
 
-Egg motion tokens are `--dur-press: 100ms`, `--dur-fast: 150ms`, `--dur-base: 200ms`, `--dur-enter: 220ms`, `--dur-slow: 280ms`, `--stagger-step: 35ms`, `--ease-swift`, `--ease-snappy`, `--ease-move`, and `--ease-sheet`. Keep interaction transitions at or below 280ms and avoid decorative motion.
+Orchard motion uses `--dur-fast: 140ms`, `--dur-base: 220ms`, `--ease-out: cubic-bezier(.32,.72,0,1)` and the spring tokens in `app/orchard-theme.css`. Motion gives feedback for discrete navigation and press states only. Disable it under `prefers-reduced-motion` and avoid ambient loops.
 
 Use `.ui-focus-ring` for shared visible focus, `.ui-motion-safe` for reduced-motion-safe animation hooks, `.ui-data-table` for the shared data shadow, and `.ui-tabular` for aligned numeric data. Honor `prefers-reduced-motion`; do not use color as the sole state indicator. All touch targets must be at least 44×44px.
 

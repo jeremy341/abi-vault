@@ -1,0 +1,124 @@
+.page {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  overflow-x: clip;
+  background: var(--ui-canvas);
+  color: var(--ui-ink);
+  font-family: var(--ui-font);
+}
+
+.header {
+  width: min(100%, 80rem);
+  margin-inline: auto;
+  padding: 1.25rem;
+}
+
+.section {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-width: 0;
+  padding: 1.25rem 1.25rem calc(2rem + env(safe-area-inset-bottom));
+}
+
+.panel {
+  width: min(100%, 28rem);
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  padding: 1.375rem;
+  box-shadow: var(--ui-dashboard-panel-shadow);
+}
+
+.heading {
+  margin: 0;
+  color: var(--ui-ink);
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.description {
+  margin: 0.5rem 0 0;
+  color: var(--auth-muted);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.form {
+  margin-top: 1.5rem;
+}
+
+.status {
+  color: var(--auth-muted);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.action {
+  display: inline-flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--accent-hover);
+  padding: 0.625rem 1rem;
+  color: var(--primary-foreground);
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.25rem;
+  text-align: center;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-press) var(--spring-snap);
+}
+
+.action:focus-visible {
+  outline: 2px solid var(--ui-border-focus);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .action:hover {
+    background: var(--accent-deep);
+  }
+
+  :global(:root.dark) .action:hover {
+    background: var(--accent);
+  }
+}
+
+.action:active {
+  transform: scale(0.985);
+}
+
+@media (min-width: 40rem) {
+  .header {
+    padding: 1.5rem 2rem;
+  }
+
+  .section {
+    padding: 2rem 2rem calc(2.5rem + env(safe-area-inset-bottom));
+  }
+
+  .panel {
+    padding: 1.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action {
+    transition: none;
+  }
+
+  .action:active {
+    transform: none;
+  }
+}

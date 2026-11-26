@@ -124,9 +124,19 @@ describe("listTransactionsForCurrentOrganization", () => {
           createdBy: "user_1",
           canEdit: true,
           canDelete: true,
+          fromBank: false,
+          canAttach: true,
         },
       ],
     });
+  });
+
+  it("marks a booking that was accepted from a bank entry", async () => {
+    fake.canned.transactions = { data: [{ ...cashTransaction, idempotency_key: `bank:${"a".repeat(64)}` }], error: null };
+
+    const result = await listTransactionsForCurrentOrganization();
+
+    expect(result.ok && "fromBank" in result.items[0] && result.items[0].fromBank).toBe(true);
   });
 });
 

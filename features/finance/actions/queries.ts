@@ -26,6 +26,9 @@ export type TransactionListItem = {
   createdBy: string | null;
   canEdit: boolean;
   canDelete: boolean;
+  /** Accepted from a bank entry. This stays true after the connection is revoked. */
+  fromBank?: boolean;
+  canAttach?: boolean;
 };
 
 export type CashCountListItem = {
@@ -107,7 +110,7 @@ export async function listTransactionsForCurrentOrganization() {
 
   const { data, error } = await supabase
     .from("transactions")
-    .select("id, title, type, booked_at, amount_minor, category_id, from_wallet_id, to_wallet_id, created_by, created_at, correction_role, superseded_at")
+    .select("id, title, type, booked_at, amount_minor, category_id, from_wallet_id, to_wallet_id, created_by, created_at, correction_role, superseded_at, idempotency_key")
     .eq("organization_id", context.organizationId)
     .eq("status", "posted")
     .is("deleted_at", null)
@@ -165,6 +168,8 @@ export async function listTransactionsForCurrentOrganization() {
       createdBy: item.created_by,
       canEdit: membership.role === "admin" || item.created_by === context.clerkUserId,
       canDelete: membership.role === "admin",
+      fromBank: Boolean(item.idempotency_key?.startsWith("bank:")),
+      canAttach: true,
     })),
   };
 }
@@ -343,11 +348,21 @@ export async function listGoalsForCurrentOrganization() {
     .order("deadline");
   if (error) return { ok: false as const, error: "DATABASE_ERROR" as const };
   const ids = (goals ?? []).map((goal) => goal.id);
-  const { data: contributions } = ids.length
-    ? await supabase.from("goal_contributions").select("goal_id, allocated_amount_minor").in("goal_id", ids)
-    : { data: [] as { goal_id: string; allocated_amount_minor: number }[] };
+  const { data: contributions, error: contributionError } = ids.length
+    ? await supabase.from("goal_contributions").select("goal_id, transaction_id, allocated_amount_minor").in("goal_id", ids)
+    : { data: [] as { goal_id: string; transaction_id: string; allocated_amount_minor: number }[], error: null };
+  /* Money only counts while its booking is in effect: not deleted, not replaced by a correction. */
+  const bookingIds = [...new Set((contributions ?? []).map((contribution) => contribution.transaction_id))];
+  const { data: effective, error: effectiveError } = bookingIds.length
+    ? await supabase.from("transactions").select("id").in("id", bookingIds).eq("status", "posted").is("deleted_at", null).is("superseded_at", null)
+    : { data: [] as { id: string }[], error: null };
+  if (contributionError || effectiveError) return { ok: false as const, error: "DATABASE_ERROR" as const };
+  const counting = new Set((effective ?? []).map((booking) => booking.id));
   const saved = new Map<string, bigint>();
-  for (const contribution of contributions ?? []) saved.set(contribution.goal_id, (saved.get(contribution.goal_id) ?? BigInt(0)) + BigInt(String(contribution.allocated_amount_minor)));
+  for (const contribution of contributions ?? []) {
+    if (!counting.has(contribution.transaction_id)) continue;
+    saved.set(contribution.goal_id, (saved.get(contribution.goal_id) ?? BigInt(0)) + BigInt(String(contribution.allocated_amount_minor)));
+  }
   return {
     ok: true as const,
     items: (goals ?? []).map((goal) => ({

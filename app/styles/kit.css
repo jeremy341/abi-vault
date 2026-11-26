@@ -87,7 +87,7 @@
     --fill-hover: rgb(255 255 255 / 0.15);
     --fill-active: rgb(255 255 255 / 0.19);
     --hover: rgb(255 255 255 / 0.07);
-    --bg-raised: #262626;
+    --bg-raised: #2e2e2e;
     --success: #7fdb9d;
     --warning: #eabd6c;
     --danger: #ff9d99;
@@ -190,7 +190,7 @@
     flex-wrap: wrap;
     gap: 0.5rem;
     padding: 1rem var(--card-pad);
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--rule);
   }
   .ui-card-foot-hint { margin-right: auto; font-size: var(--fs-callout); color: var(--text-muted); }
 
@@ -219,7 +219,7 @@
     right: var(--card-pad, 1.5rem);
     left: var(--card-pad, 1.5rem);
     height: 1px;
-    background: var(--border);
+    background: var(--rule);
   }
   .ui-list > * { position: relative; }
   a.ui-row, button.ui-row { cursor: pointer; transition: background-color var(--t-fast) ease; }
@@ -533,7 +533,7 @@
   .ui-tab:active { transform: scale(0.97); }
   .ui-tab:focus-visible { outline-offset: -2px; }
   .ui-tab[data-active="true"] { background: var(--bg-raised); color: var(--text); font-weight: var(--w-semibold); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
-  :root.dark .ui-tab[data-active="true"] { background: #2e2e2e; }
+  :root.dark .ui-tab[data-active="true"] { background: #333333; }
   .ui-tab-count { font-size: var(--fs-caption); font-weight: var(--w-regular); color: var(--text-faint); font-variant-numeric: tabular-nums; }
 
   .ui-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 0.625rem; min-width: 0; }
@@ -676,7 +676,7 @@
   /* ------------------------------------------------------ Definition list */
   .ui-facts { display: flex; flex-direction: column; margin: 0; }
   .ui-facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: 0.75rem 0; }
-  .ui-facts > div + div { border-top: 1px solid var(--border); }
+  .ui-facts > div + div { border-top: 1px solid var(--rule); }
   .ui-facts dt { color: var(--text-muted); flex-shrink: 0; }
   .ui-facts dd { margin: 0; min-width: 0; text-align: right; font-weight: var(--w-medium); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 

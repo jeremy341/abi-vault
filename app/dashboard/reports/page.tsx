@@ -64,7 +64,7 @@ export default function ReportsPage() {
   const { snapshot: reportSnapshot, loading: snapshotLoading, error: snapshotError } = useReportSnapshot();
   const cashflow = (reportSnapshot?.cashflow ?? []).slice(-Number(months));
   const balance = (reportSnapshot?.analysisBalance ?? []).slice(-Number(months));
-  const categories = reportSnapshot?.categories ?? [];
+  const categories = [...(reportSnapshot?.categories ?? [])].sort((a, b) => b.amount - a.amount);
   const goals = reportSnapshot?.goals ?? [];
   const [kpiLoading, setKpiLoading] = useState(true);
   const [kpiError, setKpiError] = useState("");

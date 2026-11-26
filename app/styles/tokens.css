@@ -34,6 +34,8 @@
 
   --border: #e4e4e4;
   --border-strong: #d4d4d4;
+  /* Hairline inside a tinted block */
+  --rule: #e4e4e4;
 
   --fill: color-mix(in oklab, var(--ink) 6%, transparent);
   --fill-hover: color-mix(in oklab, var(--ink) 9%, transparent);
@@ -107,22 +109,23 @@
 :root.dark {
   color-scheme: dark;
 
+  /* The Orchard documentation site's dark scale. */
   --bg-app: #0a0a0a;
-  --bg-surface: #161616;
+  --bg-surface: #1a1a1a;
   --bg-raised: #222222;
-  --bg-sunken: #1d1d1d;
-  --bg-chrome: rgb(30 30 30 / 0.88);
+  --bg-sunken: #212121;
+  --bg-chrome: rgb(34 34 34 / 0.9);
 
-  /* Dark mode is for working at night: the hero lifts instead of inverting. */
-  --hero-bg: #1c1c1c;
+  /* Dark mode is for working at night: the hero lifts one step instead of inverting. */
+  --hero-bg: #222222;
   --hero-text: #ededed;
-  --hero-muted: #9c9c9c;
-  --hero-rule: rgb(255 255 255 / 0.09);
-  --hero-ring: #2e2e2e;
+  --hero-muted: #9b9a9a;
+  --hero-rule: #333333;
+  --hero-ring: #333333;
 
   --text: #ededed;
-  --text-muted: #a8a8a8;
-  --text-faint: #8f8f8f;
+  --text-muted: #9b9a9a;
+  --text-faint: #888888;
 
   --ink: #ededed;
   --accent: #ededed;
@@ -130,20 +133,21 @@
   --on-accent: #0a0a0a;
 
   --border: #242424;
-  --border-strong: #383838;
+  --border-strong: #333333;
+  --rule: #2e2e2e;
 
-  --success: #79d697;
-  --success-bg: #13281a;
-  --warning: #e6b866;
-  --warning-bg: #2b2112;
-  --danger: #f2928f;
-  --danger-bg: #2f1718;
+  --success: #74d791;
+  --success-bg: #131d16;
+  --warning: #e7b36a;
+  --warning-bg: #1f1a12;
+  --danger: #eaaca6;
+  --danger-bg: #281413;
 
-  --shadow-glass: 0 0 0 1px rgb(255 255 255 / 0.08), 0 1px 2px rgb(0 0 0 / 0.4),
+  --shadow-glass: 0 0 0 1px #333333, 0 1px 2px rgb(0 0 0 / 0.4),
     0 22px 48px -20px rgb(0 0 0 / 0.7);
-  --shadow-floating: 0 0 0 1px rgb(255 255 255 / 0.1), 0 4px 12px rgb(0 0 0 / 0.35),
+  --shadow-floating: 0 0 0 1px #333333, 0 4px 12px rgb(0 0 0 / 0.35),
     0 16px 36px rgb(0 0 0 / 0.45);
-  --shadow-overlay: 0 0 0 1px rgb(255 255 255 / 0.09), 0 12px 24px rgb(0 0 0 / 0.45),
+  --shadow-overlay: 0 0 0 1px #2e2e2e, 0 12px 24px rgb(0 0 0 / 0.45),
     0 32px 64px rgb(0 0 0 / 0.55);
   --scrim: rgb(0 0 0 / 0.66);
 }

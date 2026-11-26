@@ -1,3 +1,5 @@
+> Superseded on 2026-11-26. The current design is described in `DESIGN.md`.
+
 # Abi Vault Orchard Visual Redesign
 
 **Status:** Proposed design for approval  

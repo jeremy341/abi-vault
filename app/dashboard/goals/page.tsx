@@ -46,7 +46,7 @@ export default function GoalsPage() {
       target,
       saved,
       progress: target ? Math.round((saved / target) * 100) : 0,
-      date: new Date(`${goal.deadline}T00:00:00`).toLocaleDateString("de-DE"),
+      date: new Date(`${goal.deadline}T00:00:00`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }),
     };
   }));
   const [loading, setLoading] = useState(!initialSnapshot.data?.ok);
@@ -78,7 +78,7 @@ export default function GoalsPage() {
             target,
             saved,
             progress: target ? Math.round((saved / target) * 100) : 0,
-            date: new Date(`${goal.deadline}T00:00:00`).toLocaleDateString("de-DE"),
+            date: new Date(`${goal.deadline}T00:00:00`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }),
           };
         }));
       })

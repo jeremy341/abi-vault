@@ -41,6 +41,7 @@ export default function PeoplePage() {
   const [message, setMessage] = useState("");
   const [loadError, setLoadError] = useState("");
   const [removeTarget, setRemoveTarget] = useState<Person | null>(null);
+  const [roleTarget, setRoleTarget] = useState<Person | null>(null);
   const [busyPersonId, setBusyPersonId] = useState<number | string | null>(null);
   const [linkSaving, setLinkSaving] = useState<"admin" | "supervisor" | null>(null);
   const [roleLinks, setRoleLinks] = useState<Partial<Record<RoleInviteLink["role"], RoleInviteLink>>>({});
@@ -263,7 +264,7 @@ export default function PeoplePage() {
                             <MoreVertical aria-hidden="true" />
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem disabled={busyPersonId === person.id} onClick={() => { void cycleRole(person.id); }}>
+                            <DropdownMenuItem disabled={busyPersonId === person.id} onClick={() => setRoleTarget(person)}>
                               <ShieldCheck aria-hidden="true" />
                               {person.role === "Administrator" ? "Zu Supervisor machen" : "Zum Administrator machen"}
                             </DropdownMenuItem>
@@ -344,6 +345,25 @@ export default function PeoplePage() {
                 </Button>
               </>
             )}
+          </ModalFooter>
+        </Dialog>
+      ) : null}
+
+      {roleTarget ? (
+        <Dialog label="Rolle ändern" size="sm" onClose={() => setRoleTarget(null)}>
+          <ModalHeader
+            title={roleTarget.role === "Administrator" ? "Zum Supervisor machen?" : "Zum Administrator machen?"}
+            description={
+              roleTarget.role === "Administrator"
+                ? `${roleTarget.name} kann danach Finanzen verwalten, aber nicht mehr den Arbeitsbereich.`
+                : `${roleTarget.name} erhält vollen Zugriff auf alle Daten und Einstellungen.`
+            }
+          />
+          <ModalFooter>
+            <ModalCancel />
+            <Button variant="primary" onClick={() => { const target = roleTarget; setRoleTarget(null); void cycleRole(target.id); }}>
+              Rolle ändern
+            </Button>
           </ModalFooter>
         </Dialog>
       ) : null}

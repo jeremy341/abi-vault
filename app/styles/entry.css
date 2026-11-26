@@ -38,3 +38,14 @@
   .welcome-head .ui-page-actions { align-self: stretch; }
   .welcome-head .ui-page-actions > .ui-btn { flex: 1 1 auto; }
 }
+
+/* Clerk sizes its own boxes; they should fill the panel like the rest of the page. */
+.entry-panel > div,
+.entry-panel .cl-rootBox,
+.entry-panel .cl-cardBox,
+.entry-panel .cl-card {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+.entry-panel .cl-footerAction { align-items: center; justify-content: center; }

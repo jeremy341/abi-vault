@@ -80,7 +80,7 @@ export default function AdaptiveDashboardPage() {
       progress: target ? Math.round((saved / target) * 100) : 0,
     };
   });
-  const categories = snapshot?.categories ?? [];
+  const categories = [...(snapshot?.categories ?? [])].sort((a, b) => Number(b.amountMinor) - Number(a.amountMinor));
   const reviews = transactions.filter((item) => item.reviewStatus !== "Geprüft");
   const cashWallets = snapshot?.wallets.filter((wallet) => wallet.type === "cash") ?? [];
   const cashWallet = cashWallets.find((wallet) => wallet.id === selectedWalletId) ?? cashWallets[0] ?? null;
@@ -107,7 +107,7 @@ export default function AdaptiveDashboardPage() {
       label: "Zu prüfen",
       value: String(reviews.length),
       tone: reviews.length ? "warning" : undefined,
-      detail: reviews.length ? "Buchungen mit offenem Beleg" : "Alles geprüft",
+      detail: reviews.length ? "Buchungen ohne geprüften Beleg" : "Alles geprüft",
       href: "/dashboard/transactions",
     },
     {
@@ -219,7 +219,11 @@ export default function AdaptiveDashboardPage() {
                           <span className="ui-amount" data-tone={amount >= 0 ? "in" : undefined}>
                             {formatEuro(item.amountMinor, { sign: "always" })}
                           </span>
-                          {item.reviewStatus !== "Geprüft" ? <Status tone="warning">{item.reviewStatus}</Status> : null}
+                          {!item.receipt ? (
+                            <Status>Ohne Beleg</Status>
+                          ) : item.reviewStatus !== "Geprüft" ? (
+                            <Status tone={item.reviewStatus === "Ungültig" ? "danger" : "warning"}>{item.reviewStatus}</Status>
+                          ) : null}
                         </>
                       }
                     />

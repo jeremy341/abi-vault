@@ -37,7 +37,7 @@ this repository is MIT, so none of its source, name, logos or copy is used.
 ## Colour
 
 - Light: white page, `#f4f4f4` blocks, `#111` ink and primary, `#e4e4e4` rules. Hero `#111`.
-- Dark (Orchard docs scale): `#0a0a0a` page, `#161616` blocks, `#222` raised, `#ededed` ink and primary. The hero lifts to `#1c1c1c` with a ring instead of inverting.
+- Dark: only values from the Orchard docs scale. `#0a0a0a` page, `#1a1a1a` blocks, `#222` raised and hero, `#242424` page borders, `#2e2e2e` rules inside blocks, `#333` rings, `#ededed` ink and primary. The hero lifts one step instead of inverting.
 
 ## Type
 

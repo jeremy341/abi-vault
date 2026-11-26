@@ -4,9 +4,12 @@
 @import "./styles/tokens.css";
 @import "./styles/kit.css";
 @import "./styles/overlays.css";
+@import "./styles/controls.css";
 @import "./styles/shell.css";
 @import "./styles/patterns.css";
+@import "./styles/charts.css";
 @import "./styles/entry.css";
+@import "./styles/landing.css";
 
 @custom-variant dark (&:is(.dark *));
 

@@ -2,11 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
-import { ArrowDownLeft, ArrowUpRight, Filter, Plus, ReceiptText, Search } from "lucide-react";
+import { Filter, Plus, ReceiptText, Search } from "lucide-react";
 import {
   Alert,
   Button,
   Card,
+  DateField,
+  DateMark,
   EmptyState,
   Facts,
   Field,
@@ -20,12 +22,14 @@ import {
   Page,
   Row,
   Section,
+  Select,
   SkeletonRows,
   Status,
   Tabs,
-  Tile,
   type Tone,
 } from "@/components/kit";
+import { BankInbox } from "@/components/accounts/BankInbox";
+import { AttachReceipt } from "@/components/receipts/AttachReceipt";
 import { Dialog } from "@/components/ui/dialog";
 import { Pagination } from "@/components/ui/pagination";
 import { LoadingStatus, LoadingText } from "@/components/ui/loading-state";
@@ -37,7 +41,7 @@ import { RowActionMenu } from "@/components/ui/row-actions";
 import { createReceiptDownloadUrl, reviewReceipt } from "@/features/receipts/actions/receipts";
 import { ReceiptReviewDialog, type ReceiptReviewDecision, type ReceiptReviewDialogReceipt } from "@/components/receipts/ReceiptReviewDialog";
 import { formatEuro } from "@/lib/ledger/format";
-import { groupByDay } from "@/lib/ledger/group";
+import { groupByMonth } from "@/lib/ledger/group";
 
 const PAGE_SIZE = 25;
 const CATEGORIES = ["Material", "Sonstiges", "Veranstaltung"] as const;
@@ -64,6 +68,8 @@ type Transaction = {
   createdBy: string | null;
   canEdit: boolean;
   canDelete: boolean;
+  fromBank: boolean;
+  canAttach: boolean;
 };
 
 type ServerTransaction = {
@@ -85,6 +91,8 @@ type ServerTransaction = {
   createdBy: string | null;
   canEdit: boolean;
   canDelete: boolean;
+  fromBank?: boolean;
+  canAttach?: boolean;
 };
 
 function mapTransaction(item: ServerTransaction): Transaction {
@@ -106,6 +114,8 @@ function mapTransaction(item: ServerTransaction): Transaction {
     createdBy: item.createdBy,
     canEdit: item.canEdit,
     canDelete: item.canDelete,
+    fromBank: Boolean(item.fromBank),
+    canAttach: Boolean(item.canAttach),
   };
 }
 
@@ -121,61 +131,11 @@ const fromIso = (value: string) => {
 const displayDate = (date: Date) =>
   `${String(date.getDate()).padStart(2, "0")}.${String(date.getMonth() + 1).padStart(2, "0")}.${date.getFullYear()}`;
 const toCents = (amount: number) => Math.round(amount * 100);
+/* "26.11.2026" back to "2026-11-26". */
+const isoDay = (value: string) => value.split(".").reverse().join("-");
 const euro = (amount: number) => formatEuro(toCents(amount));
 const signedEuro = (amount: number) => formatEuro(toCents(amount), { sign: "always" });
 const reviewTone = (status: string): Tone => (status === "Geprüft" ? "success" : status === "Ungültig" ? "danger" : "warning");
-
-type TrendDirection = "positive" | "negative" | "neutral";
-type Trend = { label: string; direction: TrendDirection };
-
-function trendFor(current: number, previous: number, increaseIsPositive = true): Trend {
-  if (current === 0 && previous === 0) return { label: "—", direction: "neutral" };
-  if (previous === 0) return { label: "Neu", direction: current > 0 === increaseIsPositive ? "positive" : "negative" };
-
-  const change = ((current - previous) / Math.abs(previous)) * 100;
-  const direction = change === 0
-    ? "neutral"
-    : change > 0 === increaseIsPositive
-      ? "positive"
-      : "negative";
-  return {
-    label: `${change >= 0 ? "+" : "−"}${Math.abs(change).toLocaleString("de-DE", { maximumFractionDigits: 1 })} %`,
-    direction,
-  };
-}
-
-function calculateTrends(items: Transaction[]): { income: Trend; expense: Trend; net: Trend } {
-  if (!items.length) {
-    const empty = trendFor(0, 0);
-    return { income: empty, expense: empty, net: empty };
-  }
-
-  const latest = items.reduce((latestDate, item) => {
-    const date = parseDate(item.date);
-    return date > latestDate ? date : latestDate;
-  }, parseDate(items[0].date));
-  const currentMonth = latest.getMonth();
-  const currentYear = latest.getFullYear();
-  const previousMonth = currentMonth === 0 ? 11 : currentMonth - 1;
-  const previousYear = currentMonth === 0 ? currentYear - 1 : currentYear;
-  const inPeriod = (item: Transaction, month: number, year: number) => {
-    const date = parseDate(item.date);
-    return date.getMonth() === month && date.getFullYear() === year;
-  };
-  const totalsFor = (month: number, year: number) => {
-    const periodItems = items.filter((item) => inPeriod(item, month, year));
-    const income = periodItems.filter((item) => item.amount >= 0).reduce((sum, item) => sum + item.amount, 0);
-    const expense = periodItems.filter((item) => item.amount < 0).reduce((sum, item) => sum + Math.abs(item.amount), 0);
-    return { income, expense, net: income - expense };
-  };
-  const current = totalsFor(currentMonth, currentYear);
-  const previous = totalsFor(previousMonth, previousYear);
-  return {
-    income: trendFor(current.income, previous.income),
-    expense: trendFor(current.expense, previous.expense, false),
-    net: trendFor(current.net, previous.net),
-  };
-}
 
 export default function TransactionsPage() {
   const { userId, orgId } = useAuth();
@@ -240,6 +200,7 @@ export default function TransactionsPage() {
     useState<ReceiptFilter>("Alle");
   const [draftReviewFilter, setDraftReviewFilter] =
     useState<ReviewFilter>("Alle");
+  const [draftCategory, setDraftCategory] = useState<"Alle" | Category>("Alle");
   const [filterOpen, setFilterOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [selected, setSelected] = useState<Transaction | null>(null);
@@ -318,7 +279,6 @@ export default function TransactionsPage() {
     .filter((item) => item.amount < 0)
     .reduce((sum, item) => sum + Math.abs(item.amount), 0);
   const netBalance = totalIncome - totalExpense;
-  const trends = useMemo(() => calculateTrends(items), [items]);
   const activeFilterCount = [
     query.trim() ? 1 : 0,
     category !== "Alle" ? 1 : 0,
@@ -328,11 +288,20 @@ export default function TransactionsPage() {
     receiptFilter !== "Alle" ? 1 : 0,
     reviewFilter !== "Alle" ? 1 : 0,
   ].reduce((sum, value) => sum + value, 0);
-  const dialogFilterCount = [start || end, minAmount || maxAmount, receiptFilter !== "Alle", reviewFilter !== "Alle"].filter(Boolean).length;
+  const dialogFilterCount = [category !== "Alle", start || end, minAmount || maxAmount, receiptFilter !== "Alle", reviewFilter !== "Alle"].filter(Boolean).length;
+
+  /* The cache subscription above puts the fresh list on screen. */
+  function reloadBookings() {
+    invalidateFinanceQuery("transactions", "wallets", "dashboard-snapshot", "report-snapshot", "report-kpis", "receipts");
+    void cachedFinanceQuery("dashboard-snapshot", getDashboardSnapshot, { scope: cacheScope }).catch(() => {
+      setLoadError("Die Transaktionen konnten nicht neu geladen werden.");
+    });
+  }
 
   function resetFilters() {
     setQuery("");
     setCategory("Alle");
+    setDraftCategory("Alle");
     setType("Alle");
     setStart("");
     setEnd("");
@@ -349,6 +318,7 @@ export default function TransactionsPage() {
     setPage(1);
   }
   function openFilters() {
+    setDraftCategory(category);
     setDraftStart(start);
     setDraftEnd(end);
     setDraftMinAmount(minAmount);
@@ -358,6 +328,7 @@ export default function TransactionsPage() {
     setFilterOpen(true);
   }
   function applyFilters() {
+    setCategory(draftCategory);
     setStart(draftStart);
     setEnd(draftEnd);
     setMinAmount(draftMinAmount);
@@ -442,6 +413,8 @@ export default function TransactionsPage() {
         createdBy: null,
         canEdit: true,
         canDelete: false,
+        fromBank: false,
+        canAttach: true,
       },
       ...current,
     ]);
@@ -552,17 +525,15 @@ export default function TransactionsPage() {
     }
   }
 
-  const dayGroups = groupByDay(visible, (item) => parseDate(item.date));
+  const monthGroups = groupByMonth(visible, (item) => parseDate(item.date));
   const canCreate = !loading && Boolean(selectedCashRegisterId) && !loadError;
   const openCreate = () => { setEditing(null); setFormError(""); setNewTitle(""); setNewAmount(""); setAddOpen(true); };
   const unavailable = Boolean(loadError) && !items.length;
   const total = (value: number) => (unavailable ? "–" : euro(value));
-  const trendDetail = (trend: Trend) => (trend.label === "—" ? undefined : `${trend.label} zum Vormonat`);
 
   return (
     <Page
       title="Transaktionen"
-      eyebrow="Abi 2026"
       aria-busy={loading}
       actions={
         <Button variant="primary" onClick={openCreate} disabled={!canCreate}>
@@ -575,10 +546,15 @@ export default function TransactionsPage() {
       {loadError ? <Alert tone="danger">{loadError}</Alert> : null}
 
       <Metrics aria-label="Summen aller Buchungen">
-        <Metric label="Einnahmen" value={<LoadingText loading={loading}>{total(totalIncome)}</LoadingText>} detail={trendDetail(trends.income)} />
-        <Metric label="Ausgaben" value={<LoadingText loading={loading}>{total(totalExpense)}</LoadingText>} detail={trendDetail(trends.expense)} />
-        <Metric label="Saldo" value={<LoadingText loading={loading}>{total(netBalance)}</LoadingText>} detail={trendDetail(trends.net)} />
+        <Metric label="Einnahmen" value={<LoadingText loading={loading}>{total(totalIncome)}</LoadingText>} />
+        <Metric label="Ausgaben" value={<LoadingText loading={loading}>{total(totalExpense)}</LoadingText>} />
+        <Metric label="Saldo" value={<LoadingText loading={loading}>{total(netBalance)}</LoadingText>} />
       </Metrics>
+
+      <BankInbox
+        bookings={items.map((item) => ({ id: String(item.id), title: item.title, amountMinor: toCents(item.amount), date: isoDay(item.date), fromBank: item.fromBank }))}
+        onBooked={reloadBookings}
+      />
 
       <div className="ui-toolbar">
         <label className="ui-input-wrap">
@@ -587,7 +563,7 @@ export default function TransactionsPage() {
             className="ui-input"
             type="search"
             aria-label="Transaktionen durchsuchen"
-            placeholder="Transaktionen durchsuchen …"
+            placeholder="Suchen …"
             value={query}
             disabled={loading}
             onChange={(event) => { setQuery(event.target.value); setPage(1); }}
@@ -603,15 +579,6 @@ export default function TransactionsPage() {
             { value: "Ausgaben", label: "Ausgaben" },
           ]}
         />
-        <select
-          className="ui-input"
-          aria-label="Kategorie"
-          value={category}
-          onChange={(event) => { setCategory(event.target.value as typeof category); setPage(1); }}
-        >
-          <option value="Alle">Alle Kategorien</option>
-          {CATEGORIES.map((value) => <option key={value} value={value}>{value}</option>)}
-        </select>
         <Button onClick={openFilters}>
           <Filter aria-hidden="true" /> Filter{dialogFilterCount ? ` · ${dialogFilterCount}` : ""}
         </Button>
@@ -639,23 +606,31 @@ export default function TransactionsPage() {
           )}
         </Card>
       ) : (
-        dayGroups.map((group) => (
+        monthGroups.map((group) => (
           <Section key={group.key} title={group.label}>
             <Card flush clip>
               <List>
                 {group.items.map((transaction) => (
                   <Row
                     key={transaction.id}
+                    className="ui-row-detail"
                     onClick={() => setSelected(transaction)}
-                    leading={<Tile>{transaction.amount >= 0 ? <ArrowDownLeft /> : <ArrowUpRight />}</Tile>}
+                    leading={<DateMark date={parseDate(transaction.date)} />}
                     title={transaction.title}
-                    subtitle={[transaction.category, transaction.account, transaction.createdByName].filter(Boolean).join(" · ")}
+                    subtitle={
+                      <>
+                        {transaction.category} · {transaction.account}
+                        {transaction.createdByName ? <span className="ui-wide-only"> · {transaction.createdByName}</span> : null}
+                      </>
+                    }
                     trailing={
                       <>
                         <span className="ui-amount" data-tone={transaction.amount >= 0 ? "in" : undefined}>{signedEuro(transaction.amount)}</span>
-                        {transaction.receipt
-                          ? <Status tone={reviewTone(transaction.reviewStatus)}>{transaction.reviewStatus}</Status>
-                          : <Status>Ohne Beleg</Status>}
+                        {!transaction.receipt
+                          ? <span className="ui-label-muted">Ohne Beleg</span>
+                          : transaction.reviewStatus === "Geprüft"
+                            ? <span className="ui-label-muted">Geprüft</span>
+                            : <Status tone={reviewTone(transaction.reviewStatus)}>{transaction.reviewStatus}</Status>}
                       </>
                     }
                     actions={
@@ -689,11 +664,18 @@ export default function TransactionsPage() {
           <ModalHeader title="Filter" closeLabel="Filter schließen" />
           <ModalBody className="ui-form">
             <div className="ui-field-grid">
+              <Field label="Kategorie" span={2}>
+                <Select
+                  value={draftCategory}
+                  onChange={setDraftCategory}
+                  options={[{ value: "Alle", label: "Alle Kategorien" }, ...CATEGORIES.map((value) => ({ value, label: value }))]}
+                />
+              </Field>
               <Field label="Von">
-                <input className="ui-input" type="date" value={draftStart} onChange={(event) => setDraftStart(event.target.value)} />
+                <DateField value={draftStart} onChange={setDraftStart} />
               </Field>
               <Field label="Bis">
-                <input className="ui-input" type="date" min={draftStart} value={draftEnd} onChange={(event) => setDraftEnd(event.target.value)} />
+                <DateField value={draftEnd} onChange={setDraftEnd} min={draftStart || undefined} />
               </Field>
               <Field label="Betrag ab">
                 <input className="ui-input" inputMode="decimal" placeholder="0,00" value={draftMinAmount} onChange={(event) => setDraftMinAmount(event.target.value)} />
@@ -744,21 +726,17 @@ export default function TransactionsPage() {
                   span={newType === "Einnahme" ? 2 : undefined}
                   hint={editing ? "Die Kasse einer gebuchten Transaktion kann nicht geändert werden." : undefined}
                 >
-                  <select
-                    className="ui-input"
+                  <Select
                     value={editing?.walletId ?? selectedCashRegisterId}
                     disabled={Boolean(editing)}
-                    onChange={(event) => setSelectedCashRegisterId(event.target.value)}
-                  >
-                    {cashRegisters.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
-                  </select>
+                    onChange={setSelectedCashRegisterId}
+                    options={cashRegisters.map((option) => ({ value: option.id, label: option.name }))}
+                  />
                 </Field>
                 {/* Income is always booked as sales, so only expenses ask for a category. */}
                 {newType === "Ausgabe" ? (
                   <Field label="Kategorie">
-                    <select className="ui-input" value={newCategory} onChange={(event) => setNewCategory(event.target.value as Category)}>
-                      {CATEGORIES.map((value) => <option key={value} value={value}>{value}</option>)}
-                    </select>
+                    <Select value={newCategory} onChange={setNewCategory} options={CATEGORIES.map((value) => ({ value, label: value }))} />
                   </Field>
                 ) : null}
               </div>
@@ -789,11 +767,19 @@ export default function TransactionsPage() {
                 { label: "Datum", value: selected.date },
                 { label: "Kategorie", value: selected.category },
                 { label: "Kasse", value: selected.account },
+                ...(selected.fromBank ? [{ label: "Herkunft", value: "Von der Bank übernommen" }] : []),
                 ...(selected.createdByName ? [{ label: "Erfasst von", value: selected.createdByName }] : []),
                 { label: "Beleg", value: selected.receipt ?? "Kein Beleg" },
                 ...(selected.receipt ? [{ label: "Prüfstatus", value: <Status tone={reviewTone(selected.reviewStatus)}>{selected.reviewStatus}</Status> }] : []),
               ]}
             />
+            {!selected.receiptId && selected.canAttach ? (
+              <AttachReceipt
+                key={selected.id}
+                transactionId={String(selected.id)}
+                onAttached={() => { setSelected(null); reloadBookings(); }}
+              />
+            ) : null}
           </ModalBody>
           {selected.canDelete || selected.canEdit || selected.receiptId ? (
             <ModalFooter>

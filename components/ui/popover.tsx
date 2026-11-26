@@ -34,10 +34,11 @@ function PopoverContent({
         side={side}
         sideOffset={sideOffset}
         collisionAvoidance={collisionAvoidance}
-        className="isolate z-[90]"
+        className="isolate z-[900]"
       >
         <PopoverPrimitive.Popup
           data-slot="popover-content"
+          data-popup-layer=""
           className={cn(
             "ui-menu flex w-72 flex-col gap-2.5 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0",
             className,

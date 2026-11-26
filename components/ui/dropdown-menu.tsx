@@ -24,7 +24,7 @@ function DropdownMenuContent({
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Positioner
-        className="isolate z-[600] outline-none"
+        className="isolate z-[900] outline-none"
         align={align}
         alignOffset={alignOffset}
         side={side}
@@ -32,6 +32,7 @@ function DropdownMenuContent({
       >
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
+          data-popup-layer=""
           className={cn(
             "ui-menu data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0",
             className,

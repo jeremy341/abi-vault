@@ -2,19 +2,13 @@
 
 import { Copy, Plus, Search, Share2, ShieldCheck, Trash2, UserMinus, MoreVertical } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Button, Card, EmptyState, Facts, Field, List, ModalBody, ModalCancel, ModalFooter, ModalHeader, Page, Row, Status, Tabs, Tile } from "@/components/kit";
+import { Alert, Button, Card, EmptyState, Field, List, ModalBody, ModalCancel, ModalFooter, ModalHeader, Page, Row, Status, Tabs, Tile } from "@/components/kit";
 import { Dialog } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { LoadingCollection, LoadingStatus } from "@/components/ui/loading-state";
 import { listMembersForCurrentOrganization } from "@/features/finance/actions/queries";
 import { createRoleInviteLink, revokeRoleInviteLink } from "@/features/people/actions/invite-links";
 import { removeMember, updateMemberRole } from "@/features/people/actions/memberships";
-
-const ROLES = [
-  { role: "Administrator", access: "Vollzugriff" },
-  { role: "Supervisor", access: "Finanzen verwalten" },
-  { role: "Mitglied", access: "Transparenz" },
-] as const;
 
 type Person = {
   id: number | string;
@@ -219,7 +213,7 @@ export default function PeoplePage() {
   return (
     <Page
       title="Personen"
-      eyebrow="Abi 2026"
+      width="narrow"
       aria-busy={loading}
       actions={
         <Button variant="primary" onClick={openInviteModal} disabled={loading}>
@@ -231,8 +225,7 @@ export default function PeoplePage() {
       {loadError ? <Alert tone="danger">{loadError}</Alert> : null}
       {message && !modalOpen ? <Alert>{message}</Alert> : null}
 
-      <div className="ui-split">
-        <div className="ui-stack">
+      <div className="ui-stack">
           <label className="ui-input-wrap">
             <Search aria-hidden="true" />
             <input
@@ -284,21 +277,6 @@ export default function PeoplePage() {
               )}
             </LoadingCollection>
           </Card>
-        </div>
-
-        <Card title="Rollen">
-          <Facts
-            items={ROLES.map((entry) => ({
-              label: (
-                <span className="ui-role">
-                  <b>{entry.role}</b>
-                  <span>{entry.access}</span>
-                </span>
-              ),
-              value: loading ? "…" : loadError ? "–" : people.filter((person) => person.role === entry.role).length,
-            }))}
-          />
-        </Card>
       </div>
 
       {modalOpen ? (

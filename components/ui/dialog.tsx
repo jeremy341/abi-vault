@@ -105,7 +105,9 @@ export function Dialog({
     window.requestAnimationFrame(() => (first ?? dialog)?.focus());
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") requestClose();
+      /* With a dropdown or calendar open, Escape belongs to that popup, not to the dialog.
+         A closed dropdown stays in the page, so only popups marked as open count. */
+      if (event.key === "Escape" && !document.querySelector(".ui-popup[data-open], [data-popup-layer][data-open]")) requestClose();
       if (event.key !== "Tab" || !first || !last) return;
 
       if (event.shiftKey && document.activeElement === first) {
@@ -117,9 +119,10 @@ export function Dialog({
       }
     };
 
-    document.addEventListener("keydown", handleKeyDown);
+    /* Capture phase: this runs before an open popup closes itself, so the popup is still there to be seen. */
+    document.addEventListener("keydown", handleKeyDown, true);
     return () => {
-      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("keydown", handleKeyDown, true);
       previouslyFocused?.focus();
     };
   }, [requestClose]);

@@ -13,15 +13,16 @@ import {
   MoreHorizontal,
   ReceiptText,
   Settings,
+  ShieldCheck,
   Target,
   Users,
   WalletCards,
   type LucideIcon,
 } from "lucide-react";
+import { AbiMark } from "@/components/AbiMark";
 import ThemeToggle from "@/components/ThemeToggle";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { usePresentationMode } from "@/hooks/use-presentation-mode";
-import { useAuth } from "@clerk/nextjs";
 
 /*
  * One responsive shell, no topbar:
@@ -61,6 +62,7 @@ const navigationItems: NavItem[] = [
   { label: "Personen", href: "/dashboard/people", icon: Users, group: "administration" },
   { label: "Zeiträume", href: "/dashboard/periods", icon: CalendarClock, group: "administration", access: "admin" },
   { label: "Bankverbindungen", href: "/dashboard/connections", icon: Landmark, group: "administration", access: "banking" },
+  { label: "Admin", href: "/dashboard/admin", icon: ShieldCheck, group: "administration", access: "admin" },
   { label: "Einstellungen", href: "/dashboard/settings", icon: Settings, group: "administration" },
 ];
 
@@ -106,7 +108,7 @@ function SideNavigation({ pathname, items, compact }: { pathname: string; items:
   return (
     <aside className="shell-side">
       <Link href="/dashboard" className="shell-brand" aria-label="Abi Vault, zur Übersicht">
-        <span className="shell-mark" aria-hidden="true">A</span>
+        <AbiMark className="shell-mark" />
         <span className="shell-brand-text">
           <b>Abi Vault</b>
           <span>Abi 2026</span>
@@ -170,20 +172,16 @@ function PhoneNavigation({ pathname, items }: { pathname: string; items: NavItem
   );
 }
 
-export default function ResponsiveDashboardShell({ children }: { children: ReactNode }) {
+export default function ResponsiveDashboardShell({ children, canManageBanking, canAdmin }: { children: ReactNode; canManageBanking: boolean; canAdmin: boolean }) {
   const mode = usePresentationMode();
   const pathname = usePathname();
-  const { orgRole } = useAuth();
-  const isLocal = process.env.NEXT_PUBLIC_ABI_VAULT_LOCAL_MODE === "true";
-  const isAdmin = isLocal || orgRole === "org:admin";
-  const canManageBanking = isAdmin || orgRole === "org:supervisor";
   const shellReady = useSyncExternalStore(subscribeToHydration, getClientHydrationState, getServerHydrationState);
 
   /* The server can't know the viewport, so it renders an empty frame. */
   if (!shellReady) return <div className="shell" aria-busy="true" />;
 
   const visibleItems = navigationItems.filter((item) => {
-    if (item.access === "admin") return isAdmin;
+    if (item.access === "admin") return canAdmin;
     if (item.access === "banking") return canManageBanking;
     return true;
   });

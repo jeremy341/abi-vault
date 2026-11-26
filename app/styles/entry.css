@@ -1,4 +1,4 @@
-/* Pages outside the app: welcome, sign-in, sign-up, invitations. */
+/* Sign-in, sign-up and invitation pages. The start page has landing.css. */
 
 @layer components {
   .entry { display: flex; flex-direction: column; min-height: 100dvh; }
@@ -14,29 +14,41 @@
   }
   .entry-bar-actions { display: flex; align-items: center; gap: 0.5rem; }
 
-  /* Welcome */
-  .welcome { display: flex; flex-direction: column; gap: 4rem; width: 100%; max-width: 76rem; margin: 0 auto; padding: 5rem 1.5rem 6rem; }
-  .welcome-head { display: flex; flex-direction: column; align-items: flex-start; gap: 1.5rem; max-width: 46rem; }
-  .welcome-title { font-size: clamp(2.5rem, 7vw, 4.75rem); line-height: 1.02; font-weight: var(--w-medium); letter-spacing: -0.045em; }
-  .welcome-lede { max-width: 34rem; font-size: 1.1875rem; line-height: 1.6; color: var(--text-muted); text-wrap: pretty; }
-  .welcome-points { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
-  .welcome-points li { display: flex; flex-direction: column; gap: 0.75rem; padding: 1.75rem; border-radius: calc(var(--r-panel) * var(--corner-scale)); corner-shape: var(--corner); background: var(--bg-surface); }
-  .welcome-points svg { width: 1.5rem; height: 1.5rem; stroke-width: 1.75; }
-  .welcome-points h2 { margin-top: 1.5rem; font-size: var(--fs-title-3); }
-  .welcome-points p { color: var(--text-muted); text-wrap: pretty; }
-
   /* One centred task */
   .entry-main { display: flex; flex: 1; align-items: flex-start; justify-content: center; padding: clamp(2rem, 8vh, 6rem) 1.25rem 4rem; }
   .entry-panel { display: flex; flex-direction: column; gap: 1.5rem; width: 100%; max-width: 26rem; }
   .entry-title { font-size: 2rem; line-height: 1.15; font-weight: var(--w-medium); letter-spacing: -0.03em; }
   .entry-desc { margin-top: 0.5rem; color: var(--text-muted); text-wrap: pretty; }
+
+  /* Locked or banned: what happened, until when, why, and what to do */
+  .locked-main { align-items: safe center; padding-block: 1.5rem 3rem; }
+  .locked { display: flex; flex-direction: column; gap: 1rem; width: 100%; max-width: 32rem; min-width: 0; }
+  .locked-head { display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; margin-bottom: 0.5rem; }
+  .locked-head .ui-badge { height: 1.75rem; padding-inline: 0.75rem; font-size: var(--fs-callout); }
+  .locked-head .ui-badge svg { width: 0.875rem; height: 0.875rem; }
+  .locked-title { font-size: clamp(2rem, 8vw, 2.5rem); line-height: 1.1; font-weight: var(--w-medium); letter-spacing: -0.035em; text-wrap: balance; }
+  .locked-lede { color: var(--text-muted); text-wrap: pretty; }
+  .locked-hero { position: relative; overflow: hidden; isolation: isolate; }
+  /* A date is longer than an amount of money: "30. September 2027" has to fit. */
+  .locked-hero .ui-hero-value { font-size: clamp(1.75rem, 9.5cqi, 3.25rem); white-space: normal; text-wrap: balance; }
+  .locked-when { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; color: var(--hero-muted); }
+  .locked-when b { padding: 0.25rem 0.75rem; border-radius: var(--r-pill); background: var(--fill); color: var(--hero-text); font-size: var(--fs-callout); font-weight: var(--w-medium); white-space: nowrap; }
+  /* Decoration in the corner, behind the words */
+  .locked-mark { position: absolute; z-index: -1; top: -1.5rem; right: -1.25rem; width: 8.5rem; height: 8.5rem; color: var(--hero-text); opacity: 0.07; stroke-width: 1.5; transform: rotate(8deg); }
+  .locked-reason { padding: 1.125rem 1.25rem; border-radius: calc(var(--r-panel) * var(--corner-scale)); corner-shape: var(--corner); background: var(--bg-surface); }
+  .locked-reason h2 { margin-bottom: 0.25rem; color: var(--text-muted); font-size: var(--fs-callout); font-weight: var(--w-medium); letter-spacing: 0; }
+  /* Typed by an administrator, so it may be long, broken into lines, or one unbroken word. */
+  .locked-reason p { font-size: var(--fs-headline); line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+  .locked-help { margin-top: 0.5rem; color: var(--text-muted); text-wrap: pretty; }
+  .locked-actions { display: flex; flex-wrap: wrap; gap: 0.625rem; }
+  .locked-checked { order: 1; flex-basis: 100%; color: var(--text-muted); font-size: var(--fs-callout); }
+  .locked-checked:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
 }
 
 @media (max-width: 767px) {
   .entry-bar { padding-inline: 1rem; }
-  .welcome { gap: 2.5rem; padding: 2.5rem 1rem 4rem; }
-  .welcome-head .ui-page-actions { align-self: stretch; }
-  .welcome-head .ui-page-actions > .ui-btn { flex: 1 1 auto; }
+  .locked-actions > .ui-btn { flex: 1 1 12rem; }
+  .locked-mark { top: -2.25rem; width: 7rem; height: 7rem; }
 }
 
 /* Clerk sizes its own boxes; they should fill the panel like the rest of the page. */

@@ -104,6 +104,8 @@
   --z-nav: 40;
   --z-dropdown: 600;
   --z-modal: 800;
+  /* Dropdowns and calendars opened from inside a dialog. */
+  --z-popup: 900;
 }
 
 :root.dark {
@@ -125,7 +127,7 @@
 
   --text: #ededed;
   --text-muted: #9b9a9a;
-  --text-faint: #888888;
+  --text-faint: #8c8c8c;
 
   --ink: #ededed;
   --accent: #ededed;

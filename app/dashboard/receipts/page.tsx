@@ -4,7 +4,7 @@ import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useAuth } from "@clerk/nextjs";
 import { Check, ChevronsUpDown, FileText, Search, Upload, X } from "lucide-react";
-import { Alert, Badge, Button, Card, EmptyState, Field, ModalBody, ModalCancel, ModalFooter, ModalHeader, Page, SkeletonRows, Tabs, Tile, type Tone } from "@/components/kit";
+import { Alert, Button, Card, DateMark, EmptyState, Field, List, ModalBody, ModalCancel, ModalFooter, ModalHeader, Page, Row, Select, SkeletonRows, Status, Tabs, Tile, type Tone } from "@/components/kit";
 import { Dialog } from "@/components/ui/dialog";
 import { Pagination } from "@/components/ui/pagination";
 import { ModalSkeleton } from "@/components/ui/modal-skeleton";
@@ -170,6 +170,11 @@ function TransactionCombobox({
     </div>
   );
 }
+
+const displayToDate = (value: string) => {
+  const [day, month, year] = value.split(".").map(Number);
+  return new Date(year, month - 1, day);
+};
 
 function formatAmount(amount: number) {
   return `${amount < 0 ? "−" : "+"}${Math.abs(amount).toLocaleString("de-DE", { minimumFractionDigits: 2 })} €`;
@@ -472,7 +477,6 @@ export default function ReceiptsPage() {
   return (
     <Page
       title="Belege"
-      eyebrow="Abi 2026"
       aria-busy={loading}
       actions={
         <Button variant="primary" onClick={openUpload} disabled={loading}>
@@ -504,9 +508,13 @@ export default function ReceiptsPage() {
             onChange={(event) => { setQuery(event.target.value); setPage(1); }}
           />
         </label>
-        <select className="ui-input" aria-label="Zeitraum" value={period} onChange={(event) => { setPeriod(event.target.value); setPage(1); }}>
-          {periodOptions.map((option) => <option key={option} value={option}>{option === "Alle" ? "Gesamter Zeitraum" : option}</option>)}
-        </select>
+        <Select
+          variant="toolbar"
+          aria-label="Zeitraum"
+          value={period}
+          onChange={(value) => { setPeriod(value); setPage(1); }}
+          options={periodOptions.map((option) => ({ value: option, label: option === "Alle" ? "Gesamter Zeitraum" : option }))}
+        />
       </div>
 
       {loading && !items.length ? (
@@ -520,13 +528,24 @@ export default function ReceiptsPage() {
           )}
         </Card>
       ) : (
-        <div className="ui-grid">
-          {visible.map((receipt) => (
-            <article className="ui-card ui-receipt" key={receipt.id}>
-              <div className="ui-receipt-top">
-                <Tile><FileText /></Tile>
-                <Badge tone={statusTone(receipt.status)}>{receipt.status}</Badge>
-                <span className="ui-receipt-menu">
+        <Card flush clip>
+          <List>
+            {visible.map((receipt) => (
+              <Row
+                key={receipt.id}
+                onClick={() => { void openReviewReceipt(receipt); }}
+                leading={<DateMark date={displayToDate(receipt.date)} />}
+                title={receipt.transactionId ? receipt.transaction : receipt.file}
+                subtitle={[receipt.transactionId ? receipt.file : null, receipt.uploadedByName].filter(Boolean).join(" · ")}
+                trailing={
+                  <>
+                    {receipt.transactionId ? <span className="ui-amount" data-tone={receipt.amount >= 0 ? "in" : undefined}>{formatAmount(receipt.amount)}</span> : null}
+                    {receipt.status === "Zu prüfen" || receipt.status === "Ungültig"
+                      ? <Status tone={statusTone(receipt.status)}>{receipt.status}</Status>
+                      : <span className="ui-label-muted">{receipt.status}</span>}
+                  </>
+                }
+                actions={
                   <RowActionMenu
                     label={receipt.file}
                     canEdit={receipt.canEdit}
@@ -536,19 +555,11 @@ export default function ReceiptsPage() {
                     onReceipt={() => { void openReviewReceipt(receipt); }}
                     receiptLabel={receipt.status === "Zu prüfen" ? "Beleg prüfen" : "Beleg ansehen"}
                   />
-                </span>
-              </div>
-              <button type="button" className="ui-receipt-open" onClick={() => { void openReviewReceipt(receipt); }}>
-                <span className="ui-receipt-amount">{receipt.transactionId ? formatAmount(receipt.amount) : "Ohne Betrag"}</span>
-                <span className="ui-receipt-title">{receipt.transactionId ? receipt.transaction : "Nicht zugeordnet"}</span>
-                <span className="ui-receipt-file" title={receipt.file}>{receipt.file}</span>
-              </button>
-              <p className="ui-receipt-meta">
-                {receipt.date} · {receipt.uploadedByName}
-              </p>
-            </article>
-          ))}
-        </div>
+                }
+              />
+            ))}
+          </List>
+        </Card>
       )}
 
       {filtered.length > PAGE_SIZE ? (

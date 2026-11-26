@@ -6,7 +6,7 @@ import AddCardModal from "@/components/dashboard/AddCardModal";
 import EditCardModal from "@/components/dashboard/EditCardModal";
 import type { AccountCardDetails } from "@/components/dashboard/AccountCard";
 import AdaptiveFundsView from "@/components/presentation/AdaptiveFundsView";
-import { Alert, Button, Facts, Field, ModalBody, ModalCancel, ModalFooter, ModalHeader, Tabs } from "@/components/kit";
+import { Alert, Button, Facts, Field, ModalBody, ModalCancel, ModalFooter, ModalHeader, Stepper, Tabs } from "@/components/kit";
 import { Dialog } from "@/components/ui/dialog";
 import { LoadingStatus } from "@/components/ui/loading-state";
 import { getDashboardSnapshot, listCashCountsForCurrentOrganization, type CashCountListItem } from "@/features/finance/actions/queries";
@@ -532,21 +532,16 @@ export default function FundsPage() {
               ) : (
                 <div className="ui-denoms" role="group" aria-label="Anzahl je Schein und Münze">
                   {DENOMINATIONS.map(([denomination, label]) => (
-                    <Field label={label} key={denomination}>
-                      <input
-                        className="ui-input"
+                    /* Not a Field: a label around buttons would press the first one when tapped. */
+                    <div className="ui-field" key={denomination}>
+                      <span className="ui-label" aria-hidden="true">{label}</span>
+                      <Stepper
+                        label={label}
                         name={`denomination-${denomination}`}
-                        type="number"
-                        inputMode="numeric"
-                        min="0"
-                        autoComplete="off"
-                        value={denomCounts[denomination] || ""}
-                        onChange={(event) =>
-                          setDenomCounts((current) => ({ ...current, [denomination]: Number.parseInt(event.target.value, 10) || 0 }))
-                        }
-                        placeholder="0"
+                        value={denomCounts[denomination] ?? 0}
+                        onChange={(count) => setDenomCounts((current) => ({ ...current, [denomination]: count }))}
                       />
-                    </Field>
+                    </div>
                   ))}
                 </div>
               )}

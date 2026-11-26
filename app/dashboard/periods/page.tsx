@@ -1,8 +1,8 @@
 "use client";
 
-import { Lock, LockOpen } from "lucide-react";
+import { LockOpen } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Alert, Button, Card, EmptyState, Field, List, ModalBody, ModalCancel, ModalFooter, ModalHeader, Page, Row, Section, SkeletonRows, Status, Tile } from "@/components/kit";
+import { Alert, Button, Card, EmptyState, Field, List, ModalBody, ModalCancel, ModalFooter, ModalHeader, Page, Row, Section, SkeletonRows, Status } from "@/components/kit";
 import { Dialog } from "@/components/ui/dialog";
 import { LoadingStatus } from "@/components/ui/loading-state";
 import {
@@ -91,8 +91,7 @@ export default function PeriodsPage() {
   return (
     <Page
       title="Zeiträume"
-      eyebrow="Nur für Administratoren"
-      description="In gesperrten Monaten können gebuchte Transaktionen nicht mehr geändert werden."
+      description="Nur für Administratoren. In gesperrten Monaten können gebuchte Transaktionen nicht mehr geändert werden."
       width="narrow"
       aria-busy={loading}
     >
@@ -116,7 +115,6 @@ export default function PeriodsPage() {
                 return (
                   <Row
                     key={period.id}
-                    leading={<Tile tone={open ? undefined : "solid"}>{open ? <LockOpen /> : <Lock />}</Tile>}
                     title={periodLabel(period)}
                     subtitle={<Status tone={open ? "success" : undefined}>{open ? "Offen" : period.lockedByName ? `Gesperrt von ${period.lockedByName}` : "Gesperrt"}</Status>}
                     actions={

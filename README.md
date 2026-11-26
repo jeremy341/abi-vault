@@ -17,6 +17,7 @@ Never mix their credentials, databases, storage buckets, or deployments.
 - Fundraising and savings goals
 - Reports and CSV exports
 - Member roles and invitation links
+- Admin area: lock or ban members, activity per member, and a history of changes
 - Admin-only accounting periods
 - Bankverbindungen: optional, read-only bank transaction import for admins and
   supervisors. Consent is explicit and revocable, imported transactions are
@@ -88,8 +89,18 @@ NEXT_PUBLIC_ABI_VAULT_LOCAL_MODE=false
 NEXT_PUBLIC_APP_URL=https://<official-domain>
 ```
 
+### Locks and bans
+
+An admin can lock a member for a while or ban them. The database enforces it: every policy and command
+asks whether the person is restricted, so sign-in sync, invitation links and the Clerk webhook cannot
+lift it. A restricted person can still sign in to Clerk, then only sees why they are blocked. A ban is
+tied to the account; revoke open invitation links, because a new account is not covered.
+
+The app needs the migrations `20261127000100_goal_contributions.sql` and
+`20261127000200_member_restrictions.sql`. Without the second one, protected actions are refused.
+
 Bankverbindungen is off by default. To enable it in the official deployment,
-add these server-side variables and run the new migration:
+add these server-side variables and run the bank migrations:
 
 ```text
 ABI_VAULT_BANK_DATA_ENABLED=true
@@ -100,8 +111,8 @@ CRON_SECRET=...
 ```
 
 Never prefix the Enable Banking private key with `NEXT_PUBLIC_`. See
-[docs/accounts/open-banking.md](docs/accounts/open-banking.md) for the consent
-flow and the demo provider. Before enabling, check that the consent text matches
+[docs/accounts/open-banking.md](docs/accounts/open-banking.md) for the Enable
+Banking terms, the consent flow and the demo provider. Before enabling, check that the consent text matches
 the data actually read, that bank provider credentials are set only as
 server-side secrets, and that a student account cannot reach any bank balance or
 transaction.

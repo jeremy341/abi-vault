@@ -1,6 +1,6 @@
 /*
  * The Abi Vault component kit. Screens are composed from these and nothing else:
- * Page, Hero, Card, Section, List/Row, Bars, Metrics, Tabs, Status/Badge, Meter, Field.
+ * Page, Hero, Card, Section, List/Row, DateMark, Bars, GoalLine, Metrics, Tabs, Status/Badge, Meter, Field.
  * Styles live in app/styles/kit.css.
  */
 import Link from "next/link";
@@ -11,6 +11,10 @@ import { DialogCloseButton } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 export { Button };
+export { DateField } from "./date-field";
+export { FormError } from "./form-error";
+export { Select, SearchSelect, type Option } from "./select";
+export { Stepper } from "./stepper";
 export { EmptyState } from "@/components/ui/empty-state";
 
 export type Tone = "neutral" | "success" | "warning" | "danger";
@@ -125,7 +129,7 @@ export type HeroFact = {
   tone?: Tone;
 };
 
-/** The one inverted block on a screen: the number that matters, and four facts about it. */
+/** The one inverted block on a screen: the number that matters, and a few facts nothing else on the page says. */
 export function Hero({ label, value, facts, children, ...props }: Omit<ComponentProps<"div">, "children"> & { label: ReactNode; value: ReactNode; facts?: ReadonlyArray<HeroFact>; children?: ReactNode }) {
   return (
     <div className="ui-hero" data-single={facts?.length ? undefined : true} {...props}>
@@ -261,11 +265,27 @@ export function Tile({ tone, children, className }: { tone?: Tone | "solid"; chi
   );
 }
 
+/** A row's date as its leading mark: day over month, with the full date for screen readers. */
+export function DateMark({ date }: { date: Date }) {
+  if (Number.isNaN(date.getTime())) return <span className="ui-date" aria-hidden="true">–</span>;
+  const year = date.getFullYear();
+  const month = date.toLocaleDateString("de-DE", { month: "short" }).replace(".", "");
+  const iso = `${year}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  return (
+    <time className="ui-date" dateTime={iso}>
+      <span className="sr-only">{date.toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" })}, </span>
+      <b aria-hidden="true">{date.getDate()}</b>
+      <span aria-hidden="true">{year === new Date().getFullYear() ? month : `${month} ${String(year).slice(2)}`}</span>
+    </time>
+  );
+}
+
 /* Numbers --------------------------------------------------------------- */
 
-export function Metrics({ children, bare, className, ...props }: ComponentProps<"div"> & { bare?: boolean }) {
+/** Side-by-side figures set straight on the page, without a box each. */
+export function Metrics({ children, className, ...props }: ComponentProps<"div">) {
   return (
-    <div className={cn("ui-metrics", className)} data-bare={bare || undefined} {...props}>
+    <div className={cn("ui-metrics", className)} {...props}>
       {children}
     </div>
   );
@@ -290,9 +310,20 @@ export function Meter({ value, tone, label }: { value: number; tone?: Tone; labe
   );
 }
 
-export function Facts({ items }: { items: ReadonlyArray<{ label: ReactNode; value: ReactNode }> }) {
+/** One goal: name and percent, meter, one line of detail. */
+export function GoalLine({ title, progress, detail, tone }: { title: string; progress: number; detail: ReactNode; tone?: Tone }) {
   return (
-    <dl className="ui-facts">
+    <span className="ui-goal-line">
+      <span><b>{title}</b><span>{progress} %</span></span>
+      <Meter value={progress} tone={tone} label={`${title}: ${progress} Prozent`} />
+      <small>{detail}</small>
+    </span>
+  );
+}
+
+export function Facts({ items, stacked }: { items: ReadonlyArray<{ label: ReactNode; value: ReactNode }>; /** For values that are sentences. */ stacked?: boolean }) {
+  return (
+    <dl className="ui-facts" data-stacked={stacked || undefined}>
       {items.map((item, index) => (
         <div key={index}>
           <dt>{item.label}</dt>

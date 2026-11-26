@@ -14,6 +14,9 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "supabase/.temp/**",
     "supabase/.branches/**",
+    // Chart sources copied from the Bklit registry. They are kept as published.
+    "components/charts/**",
+    "components/shimmering-text.tsx",
   ]),
 ]);
 

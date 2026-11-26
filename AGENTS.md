@@ -1,8 +1,12 @@
 # Repository scope
 
 The active product scope is manual class finance, cash registers, receipts,
-goals, reports, and member accountability.
+goals, reports, member accountability, and Bankverbindungen.
 
-GoCardless/Open Banking is deferred. Do not inspect, modify, enable, or extend
-the deferred banking integration unless the user explicitly requests that
-project. See `docs/deferred/gocardless.md`.
+Bankverbindungen is the read-only bank import through Enable Banking
+(`lib/open-banking/`, `features/accounts/`, `app/api/accounts/`,
+`components/accounts/`). The rules in `PRODUCT.md` are binding for it.
+
+The GoCardless integration is deferred. Do not inspect, modify, enable, or
+extend it unless the user explicitly requests that project. See
+`docs/deferred/gocardless.md`.

@@ -18,7 +18,9 @@
     margin: 0 auto;
     padding: 2.5rem 2.5rem 6rem;
   }
-  .ui-page[data-width="narrow"] { max-width: 56rem; }
+  /* Narrow screens keep the same left edge as every other screen, so titles never jump. */
+  /* Dialogs are rendered inside the page, and their backdrop must still cover the screen. */
+  .ui-page[data-width="narrow"] > :not(.ui-dialog-overlay) { width: 100%; max-width: 56rem; }
 
   .ui-page-head {
     display: flex;
@@ -48,13 +50,9 @@
     gap: 1rem;
     align-items: start;
   }
+  /* Two single cards side by side end on the same line */
+  .ui-split[data-stretch="true"] { align-items: stretch; }
   .ui-stack { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
-  .ui-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-    gap: 1rem;
-    align-items: stretch;
-  }
 
   /* A titled stretch of page: heading on the plain background, content under it */
   .ui-section { display: flex; flex-direction: column; gap: 0.875rem; min-width: 0; }
@@ -292,6 +290,10 @@
   .ui-tile[data-tone="danger"] { background: var(--danger-bg); color: var(--danger); }
   .ui-tile[data-tone="solid"] { background: var(--accent); color: var(--on-accent); }
 
+  .ui-date { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 2.5rem; line-height: 1; color: var(--text-faint); }
+  .ui-date b { color: var(--text); font-size: var(--fs-headline); font-weight: var(--w-semibold); font-variant-numeric: tabular-nums; }
+  .ui-date > span:last-child { margin-top: 0.1875rem; font-size: var(--fs-caption); white-space: nowrap; }
+
   /* Ranked values with a bar: name, share, amount */
   .ui-bars { display: flex; flex-direction: column; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
   .ui-bars > li {
@@ -312,20 +314,14 @@
   .ui-amount[data-tone="in"] { color: var(--success); }
 
   /* ------------------------------------------------------------- Metrics */
-  .ui-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; }
+  .ui-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 15rem)); gap: 1.25rem 2rem; }
   .ui-metric {
     display: flex;
     flex-direction: column;
     gap: 0.375rem;
     min-width: 0;
     container-type: inline-size;
-    padding: 1.25rem 1.5rem;
-    background: var(--bg-surface);
-    border-radius: calc(var(--r-panel) * var(--corner-scale));
-    corner-shape: var(--corner);
   }
-  .ui-metrics[data-bare="true"] { gap: 1.5rem; }
-  .ui-metrics[data-bare="true"] > .ui-metric { padding: 0; background: transparent; border-radius: 0; }
   .ui-metric-label { font-size: var(--fs-callout); line-height: 1.125rem; color: var(--text-muted); }
   .ui-metric-value {
     font-size: min(1.75rem, 12cqi);
@@ -409,17 +405,6 @@
     transition: box-shadow var(--t-fast) ease, background-color var(--t-fast) ease;
   }
   textarea.ui-input { height: auto; min-height: 6rem; padding-block: 0.75rem; resize: vertical; line-height: 1.5; }
-  select.ui-input {
-    appearance: none;
-    padding-right: 2.25rem;
-    background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
-      linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
-    background-position: calc(100% - 1.15rem) 50%, calc(100% - 0.85rem) 50%;
-    background-size: 0.3rem 0.3rem;
-    background-repeat: no-repeat;
-    cursor: pointer;
-  }
-  select.ui-input option { background: var(--bg-raised); color: var(--text); }
   .ui-input::placeholder { color: var(--text-faint); }
   .ui-input:hover:not(:disabled):not(:focus) { background-color: var(--fill-hover); }
   .ui-input:focus, .ui-input:focus-visible {
@@ -452,7 +437,8 @@
     color: var(--text-muted);
     pointer-events: none;
   }
-  .ui-input-wrap > svg + .ui-input { padding-left: 2.5rem; }
+  /* Any later sibling: the search dropdown puts a hidden field between the icon and its input. */
+  .ui-input-wrap > svg ~ .ui-input { padding-left: 2.5rem; }
   .ui-input-suffix { position: absolute; top: 50%; right: 0.875rem; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
   .ui-input-wrap > .ui-input:has(+ .ui-input-suffix) { padding-right: 2.5rem; }
   /* The one field that is the point of its form: an amount, a counted total */
@@ -538,7 +524,7 @@
 
   .ui-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 0.625rem; min-width: 0; }
   .ui-toolbar > .ui-input-wrap { flex: 1 1 15rem; }
-  .ui-toolbar > .ui-input, .ui-toolbar > select.ui-input { width: auto; flex: 0 1 12rem; }
+  .ui-toolbar > .ui-input { width: auto; flex: 0 1 14rem; }
   .ui-toolbar .ui-input { height: var(--h-control); }
   .ui-toolbar > .ui-dropdown { flex: 0 1 12rem; }
   .ui-toolbar > .ui-tabs { align-self: center; }
@@ -679,6 +665,9 @@
   .ui-facts > div + div { border-top: 1px solid var(--rule); }
   .ui-facts dt { color: var(--text-muted); flex-shrink: 0; }
   .ui-facts dd { margin: 0; min-width: 0; text-align: right; font-weight: var(--w-medium); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  /* For sentences: label above, text left-aligned. */
+  .ui-facts[data-stacked] > div { flex-direction: column; align-items: stretch; gap: 0.25rem; }
+  .ui-facts[data-stacked] dd { text-align: left; font-weight: inherit; }
 
   .ui-label-muted { font-size: var(--fs-callout); color: var(--text-faint); }
   .ui-muted { color: var(--text-muted); }
@@ -687,7 +676,7 @@
 /* Responsive collapses live outside the layer so they win over the defaults above. */
 @media (max-width: 1180px) {
   .ui-hero { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
-  .ui-hero-facts { border-left: 0; border-top: 1px solid var(--hero-rule); grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ui-hero-facts { border-left: 0; border-top: 1px solid var(--hero-rule); grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
   .ui-hero-fact { padding: 1.125rem 1rem 0 0; }
   .ui-hero-fact:nth-child(n + 3) { border-top: 0; }
 }
@@ -701,7 +690,7 @@
   .ui-page { padding: 1.5rem 1rem 2rem; gap: 1.25rem; }
   .ui-page-head { align-items: stretch; flex-direction: column; gap: 1rem; margin-bottom: 0; }
   .ui-page-actions > .ui-btn { flex: 1 1 auto; }
-  .ui-split, .ui-stack, .ui-grid { gap: 0.875rem; }
+  .ui-split, .ui-stack { gap: 0.875rem; }
   .ui-card { --card-pad: 1.125rem; }
   /* On a phone a second line beats an ellipsis. */
   .ui-row-sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; }
@@ -712,13 +701,18 @@
   .ui-hero-actions > .ui-btn { flex: 1 1 auto; }
   .ui-field-grid { grid-template-columns: minmax(0, 1fr); }
   .ui-toolbar > .ui-input-wrap { flex-basis: 100%; }
-  .ui-toolbar > .ui-input, .ui-toolbar > select.ui-input, .ui-toolbar > .ui-dropdown { flex: 1 1 9rem; }
+  /* A filter button shares the search line; the tabs take the line below. */
+  .ui-toolbar > .ui-input-wrap:has(~ .ui-btn) { flex: 1 1 10rem; }
+  .ui-toolbar > .ui-tabs { order: 1; }
+  /* Tapping a row like this opens its details, which hold the same actions and the rest of the text. */
+  .ui-row-detail > .ui-row-actions { display: none; }
+  .ui-wide-only { display: none; }
+  .ui-toolbar > .ui-input, .ui-toolbar > .ui-dropdown { flex: 1 1 9rem; }
   .ui-toolbar > .ui-tabs { flex: 1 1 100%; }
   .ui-tabs { align-self: stretch; }
   .ui-tabs > .ui-tab { flex: 1 0 auto; }
-  .ui-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+  .ui-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
   .ui-metrics > .ui-metric:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .ui-metric { padding: 1rem 1.125rem; }
   .ui-metric-value { font-size: min(1.375rem, 12cqi); line-height: 1.75rem; }
   .ui-bars > li { grid-template-columns: minmax(0, 7rem) minmax(2rem, 1fr) auto; gap: 0.75rem; }
 }

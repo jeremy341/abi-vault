@@ -1,0 +1,176 @@
+/*
+ * Controls that replace the browser's own: dropdowns, date field, calendar, stepper, checkbox.
+ * Popups sit above dialogs, because most of them are opened from inside one.
+ */
+
+@layer components {
+  .ui-popup-position { z-index: var(--z-popup); outline: none; }
+  .ui-popup {
+    background: var(--bg-raised);
+    color: var(--text);
+    box-shadow: var(--shadow-floating);
+    border-radius: calc(var(--r-panel) * var(--corner-scale));
+    corner-shape: var(--corner);
+    outline: none;
+    transform-origin: var(--transform-origin, top);
+    transition: opacity var(--t-fast) ease, scale var(--t-fast) var(--ease-snap);
+  }
+  .ui-popup[data-starting-style], .ui-popup[data-ending-style] { opacity: 0; scale: 0.97; }
+
+  /* ---------------------------------------------------------- Dropdown */
+  .ui-select { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; text-align: left; cursor: pointer; }
+  .ui-select:disabled, .ui-select[data-disabled] { cursor: default; color: var(--text-muted); }
+  .ui-select[data-popup-open] { background-color: var(--bg-raised); box-shadow: inset 0 0 0 1px var(--ink); }
+  .ui-select-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ui-select-value[data-placeholder] { color: var(--text-faint); }
+  .ui-select-icon { display: inline-flex; flex-shrink: 0; color: var(--text-muted); }
+  .ui-select-icon svg { width: 1rem; height: 1rem; }
+  .ui-select[data-variant="toolbar"] { height: var(--h-control); }
+  /* Inside the dark block the control takes its colours from the block. */
+  .ui-hero .ui-select[data-variant="hero"] {
+    width: auto;
+    max-width: 100%;
+    height: var(--h-control-sm);
+    padding: 0 0.5rem 0 0.75rem;
+    background: var(--hero-rule);
+    color: var(--hero-text);
+    font-size: var(--fs-callout);
+  }
+  .ui-hero .ui-select[data-variant="hero"] .ui-select-icon { color: var(--hero-muted); }
+
+  .ui-options {
+    min-width: var(--anchor-width);
+    max-width: min(26rem, calc(100vw - 1rem));
+    max-height: min(20rem, var(--available-height));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.375rem;
+  }
+  .ui-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: var(--h-nav);
+    padding: 0.375rem 0.625rem;
+    border-radius: calc((var(--r-panel) - 0.375rem) * var(--corner-scale));
+    corner-shape: var(--corner);
+    cursor: pointer;
+    outline: none;
+    user-select: none;
+  }
+  .ui-option[data-highlighted] { background: var(--fill); }
+  .ui-option[data-selected] { font-weight: var(--w-semibold); }
+  .ui-option-check { display: inline-flex; flex-shrink: 0; }
+  .ui-option-check svg { width: 1rem; height: 1rem; }
+  .ui-options-empty:not(:empty) { padding: 0.75rem 0.625rem; color: var(--text-muted); font-size: var(--fs-callout); }
+
+  /* -------------------------------------------------------- Date field */
+  .ui-input-wrap.ui-date-field > .ui-input { padding-right: calc(var(--h-control-lg) + 0.25rem); font-variant-numeric: tabular-nums; }
+  .ui-date-trigger {
+    position: absolute;
+    top: 50%;
+    right: 0.125rem;
+    display: grid;
+    place-items: center;
+    width: var(--h-control-lg);
+    height: calc(var(--h-control-lg) - 0.25rem);
+    translate: 0 -50%;
+    border-radius: calc((var(--r-control) - 0.125rem) * var(--corner-scale));
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .ui-date-trigger:hover:not(:disabled), .ui-date-trigger[data-popup-open] { background: var(--fill); color: var(--text); }
+  .ui-date-trigger svg { width: 1.0625rem; height: 1.0625rem; }
+
+  /* Seven columns of a thumb's width each, narrowing only where the screen cannot hold them. */
+  .ui-calendar { --cell: 2.375rem; width: calc(var(--cell) * 7 + 1.5rem); max-width: calc(100vw - 0.75rem); padding: 0.75rem; }
+  .ui-calendar-head { display: flex; align-items: center; gap: 0.125rem; margin-bottom: 0.5rem; }
+  .ui-calendar-head b { flex: 1; text-align: center; font-weight: var(--w-semibold); }
+  .ui-calendar-head button { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: var(--r-tile); color: var(--text-muted); cursor: pointer; }
+  .ui-calendar-head button:hover { background: var(--fill); color: var(--text); }
+  .ui-calendar-head svg { width: 1rem; height: 1rem; }
+  .ui-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .ui-calendar-grid abbr { display: grid; place-items: center; height: 1.75rem; color: var(--text-faint); font-size: var(--fs-caption); text-decoration: none; }
+  .ui-calendar-grid button {
+    display: grid;
+    place-items: center;
+    height: var(--cell);
+    border-radius: calc(var(--r-tile) * var(--corner-scale));
+    corner-shape: var(--corner);
+    font-size: var(--fs-callout);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  .ui-calendar-grid button:hover:not(:disabled) { background: var(--fill); }
+  .ui-calendar-grid button:focus-visible { outline-offset: -2px; }
+  .ui-calendar-grid button[data-outside] { color: var(--text-faint); }
+  .ui-calendar-grid button[data-today] { box-shadow: inset 0 0 0 1.5px var(--border-strong); font-weight: var(--w-semibold); }
+  .ui-calendar-grid button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: var(--w-semibold); }
+  .ui-calendar-grid button:disabled { opacity: 0.3; cursor: default; }
+  .ui-calendar-foot { display: flex; justify-content: space-between; margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
+  .ui-calendar-foot button { min-height: var(--h-control-sm); padding: 0 0.625rem; border-radius: var(--r-tile); font-size: var(--fs-callout); font-weight: var(--w-medium); cursor: pointer; }
+  .ui-calendar-foot button:hover:not(:disabled) { background: var(--fill); }
+  .ui-calendar-foot button:disabled { opacity: 0.4; cursor: default; }
+
+  /* ----------------------------------------------------------- Stepper */
+  .ui-stepper {
+    display: flex;
+    align-items: center;
+    height: var(--h-control-lg);
+    padding: 0.125rem;
+    border-radius: calc(var(--r-control) * var(--corner-scale));
+    corner-shape: var(--corner);
+    background: var(--fill);
+  }
+  .ui-stepper:focus-within { background: var(--bg-raised); box-shadow: inset 0 0 0 1px var(--ink); }
+  .ui-stepper input { width: 100%; min-width: 0; border: 0; background: none; color: var(--text); text-align: center; font-size: var(--fs-input); font-variant-numeric: tabular-nums; outline: none; }
+  .ui-stepper button { display: grid; flex-shrink: 0; place-items: center; width: 2rem; height: 100%; border-radius: calc((var(--r-control) - 0.125rem) * var(--corner-scale)); color: var(--text-muted); cursor: pointer; }
+  .ui-stepper button:hover:not(:disabled) { background: var(--fill); color: var(--text); }
+  .ui-stepper button:disabled { opacity: 0.35; cursor: default; }
+  .ui-stepper svg { width: 0.9375rem; height: 0.9375rem; }
+
+  /* ------------------------------------------ Checkbox and other bits */
+  input[type="checkbox"]:not(.ui-switch) {
+    appearance: none;
+    display: inline-grid;
+    flex-shrink: 0;
+    place-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
+    border-radius: 0.375rem;
+    background: var(--bg-raised);
+    box-shadow: inset 0 0 0 1.5px var(--border-strong);
+    cursor: pointer;
+  }
+  input[type="checkbox"]:not(.ui-switch):checked { background: var(--accent); box-shadow: none; }
+  input[type="checkbox"]:not(.ui-switch):checked::after {
+    content: "";
+    width: 0.375rem;
+    height: 0.6875rem;
+    margin-top: -0.125rem;
+    border: solid var(--on-accent);
+    border-width: 0 2px 2px 0;
+    rotate: 45deg;
+  }
+  input[type="checkbox"]:not(.ui-switch):disabled { opacity: 0.45; cursor: default; }
+  input[type="number"] { appearance: textfield; }
+  input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { appearance: none; margin: 0; }
+  input[type="search"]::-webkit-search-cancel-button { appearance: none; }
+  /* Filled-in fields keep the app's colours instead of the browser's blue. */
+  input:autofill, input:-webkit-autofill { -webkit-box-shadow: inset 0 0 0 100px var(--bg-surface); -webkit-text-fill-color: var(--text); }
+}
+
+@media (pointer: coarse) {
+  .ui-calendar { --cell: 2.75rem; }
+  .ui-calendar-head button { width: 2.75rem; height: 2.75rem; }
+  .ui-calendar-head b { font-size: var(--fs-callout); }
+  .ui-stepper button { width: 2.75rem; }
+  input[type="checkbox"]:not(.ui-switch) { width: 1.375rem; height: 1.375rem; }
+}
+
+/* Three steppers do not fit side by side on a narrow phone. */
+@media (max-width: 480px) {
+  .ui-denoms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

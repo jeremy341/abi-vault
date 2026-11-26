@@ -2,8 +2,8 @@
 
 @layer components {
   /* Wallet picker inside the hero label */
-  .ui-hero select.ui-hero-select { width: auto; height: var(--h-control-sm); padding-left: 0.75rem; font-size: var(--fs-callout); }
   .ui-hero-value[data-size="modal"] { font-size: 2.25rem; margin-bottom: 1rem; overflow: hidden; text-overflow: ellipsis; }
+  .ui-hero .ui-meter { background: var(--fill-active); }
 
   /* A goal as three lines: name and percent, meter, amounts */
   .ui-goal-line { display: flex; flex-direction: column; gap: 0.5rem; }
@@ -11,15 +11,10 @@
   .ui-goal-line b { min-width: 0; overflow-x: clip; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--w-medium); }
   .ui-goal-line small { font-size: var(--fs-caption); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
-  /* A whole goal card is one button that opens it */
-  .ui-goal { display: flex; flex-direction: column; gap: 0.875rem; padding: 1.5rem; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: transform var(--t-press) var(--ease-snap), background-color var(--t-fast) ease; }
-  .ui-goal:hover { background: var(--bg-sunken); }
-  .ui-goal:active { transform: scale(0.99); }
-  .ui-goal-title { font-size: var(--fs-headline); font-weight: var(--w-semibold); overflow-wrap: anywhere; }
-  .ui-goal-percent { margin-top: auto; font-size: 2.75rem; line-height: 1; font-weight: var(--w-medium); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
-  .ui-goal-amounts { color: var(--text-muted); font-variant-numeric: tabular-nums; }
-  .ui-goal-amounts b { color: var(--text); }
-  .ui-goal-foot { display: flex; justify-content: space-between; gap: 0.75rem; padding-top: 0.875rem; border-top: 1px solid var(--rule); font-size: var(--fs-caption); color: var(--text-faint); font-variant-numeric: tabular-nums; }
+  /* In a list of goals each row is one button that opens the goal */
+  .ui-goal-row { display: block; width: 100%; padding: 1.125rem var(--card-pad, 1.5rem); border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color var(--t-fast) ease; }
+  .ui-goal-row:hover { background: var(--hover); }
+  .ui-goal-row:focus-visible { outline-offset: -2px; }
 
   /* A row whose two actions drop to their own line on narrow screens */
   .ui-row.ui-row-wrap { flex-wrap: wrap; }
@@ -27,7 +22,6 @@
   .ui-row-wrap > .ui-row-actions { margin-left: auto; }
 
   /* Charts and their value tables */
-  .ui-chart { width: 100%; height: 18rem; aspect-ratio: auto; }
   .ui-values { margin-top: 1rem; border-top: 1px solid var(--rule); padding-top: 0.75rem; }
   .ui-values summary { min-height: var(--h-control-sm); display: flex; align-items: center; gap: 0.5rem; font-size: var(--fs-callout); color: var(--text-muted); cursor: pointer; }
   .ui-values .ui-table { --card-pad: 0rem; font-variant-numeric: tabular-nums; }
@@ -38,9 +32,10 @@
   .ui-settings { display: flex; flex-direction: column; }
   .ui-setting { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 4rem; cursor: pointer; }
   .ui-setting + .ui-setting { border-top: 1px solid var(--rule); }
-  .ui-card .ui-field-grid + .ui-facts { margin-top: 1rem; }
   /* A field sitting on a tinted block lifts to the page colour so it reads as editable. */
   .ui-input.ui-input-on-card { background-color: var(--bg-raised); }
+
+  .ui-form-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 0.75rem; }
 
   .ui-role { display: flex; flex-direction: column; gap: 0.125rem; }
   .ui-role b { color: var(--text); font-weight: var(--w-medium); }
@@ -64,34 +59,6 @@
   .ui-count-result b { font-size: var(--fs-title-2); font-variant-numeric: tabular-nums; }
 
   /* ------------------------------------------------------------ Receipts */
-  .ui-receipt { display: flex; flex-direction: column; gap: 1rem; padding: 1.25rem; }
-  .ui-receipt-top { display: flex; align-items: center; gap: 0.625rem; }
-  .ui-receipt .ui-badge { margin-left: auto; background: var(--bg-raised); }
-  .ui-receipt .ui-badge[data-tone="success"] { background: var(--success-bg); }
-  .ui-receipt .ui-badge[data-tone="warning"] { background: var(--warning-bg); }
-  .ui-receipt .ui-badge[data-tone="danger"] { background: var(--danger-bg); }
-  .ui-receipt-menu { margin-right: -0.5rem; }
-  .ui-receipt-open {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    border-radius: var(--r-tile);
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  .ui-receipt-open:hover .ui-receipt-title { text-decoration: underline; text-underline-offset: 3px; }
-  .ui-receipt-amount { font-size: 1.5rem; line-height: 2rem; font-weight: var(--w-medium); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-  .ui-receipt-title, .ui-receipt-file { overflow-x: clip; text-overflow: ellipsis; white-space: nowrap; }
-  .ui-receipt-title { font-weight: var(--w-medium); }
-  .ui-receipt-file { font-size: var(--fs-callout); color: var(--text-muted); }
-  .ui-receipt-meta { margin-top: auto; padding-top: 0.875rem; border-top: 1px solid var(--rule); font-size: var(--fs-caption); color: var(--text-faint); }
-
   .ui-dropzone {
     display: flex;
     flex-direction: column;
@@ -155,15 +122,76 @@
 .ui-hero .ui-hero-fact-value { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
 
 @media (pointer: coarse) {
-  .ui-hero select.ui-hero-select { font-size: var(--fs-input); }
 }
 
 @media (pointer: coarse) and (min-width: 768px) {
-  .ui-toolbar > select.ui-input { flex-basis: 14.5rem; }
+  .ui-toolbar > .ui-select { flex-basis: 14.5rem; }
 }
 
 @media (max-width: 767px), (max-width: 950px) and (max-height: 600px) {
   /* On a phone, names and statuses wrap to a second line instead of being cut. */
   .ui-row-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
   .ui-row-sub .ui-status { white-space: normal; }
+}
+
+@layer components {
+  /* ------------------------------------------------------- Goal dialog */
+  .ui-plan { display: flex; flex-direction: column; gap: 0.875rem; padding: 1.125rem 1.25rem; border-radius: calc(var(--r-panel) * var(--corner-scale)); corner-shape: var(--corner); background: var(--hero-bg); color: var(--hero-text); box-shadow: 0 0 0 1px var(--hero-ring); }
+  .ui-plan-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; }
+  .ui-plan-head > div { min-width: 0; }
+  .ui-plan-title { display: block; overflow: hidden; color: var(--hero-muted); font-size: var(--fs-callout); text-overflow: ellipsis; white-space: nowrap; }
+  .ui-plan-figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.625rem; }
+  .ui-plan-figure b { font-size: 1.875rem; font-weight: var(--w-medium); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .ui-plan-figure span { color: var(--hero-muted); font-variant-numeric: tabular-nums; }
+  .ui-plan-percent { flex-shrink: 0; white-space: nowrap; font-size: 1.375rem; font-weight: var(--w-semibold); font-variant-numeric: tabular-nums; }
+  .ui-plan-bar { position: relative; height: 1.125rem; overflow: hidden; border-radius: var(--r-pill); background: var(--hero-rule); }
+  .ui-plan-fill, .ui-plan-pending { position: absolute; inset-block: 0; left: 0; transition: width 600ms var(--ease-snap), left 600ms var(--ease-snap); }
+  .ui-plan-fill { background: var(--hero-text); border-radius: var(--r-pill); }
+  .ui-plan[data-state="reached"] .ui-plan-fill { background: #5fd08a; }
+  .ui-plan-pending { background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--hero-text) 65%, transparent) 0 4px, transparent 4px 8px); }
+  .ui-plan-bar i { position: absolute; inset-block: 0.3125rem; width: 2px; margin-left: -1px; background: color-mix(in oklab, var(--hero-muted) 55%, transparent); }
+  .ui-plan-note { color: var(--hero-muted); font-size: var(--fs-callout); text-wrap: pretty; }
+  .ui-plan-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin: 0; }
+  .ui-plan-stats dt { color: var(--hero-muted); font-size: var(--fs-caption); }
+  .ui-plan-stats dd { margin: 0; overflow-wrap: anywhere; font-weight: var(--w-semibold); font-variant-numeric: tabular-nums; }
+  .ui-plan-months { display: flex; flex-direction: column; gap: 0.375rem; }
+  .ui-plan-months > div { display: flex; gap: 3px; }
+  .ui-plan-months span { flex: 1; height: 0.5rem; border-radius: 3px; background: var(--hero-rule); }
+  .ui-plan-months small { color: var(--hero-muted); font-size: var(--fs-caption); }
+
+  .ui-field-grid-top { align-items: start; }
+  .ui-chips { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+  .ui-chips button { min-height: var(--h-control-sm); padding: 0 0.625rem; border-radius: var(--r-pill); background: var(--fill); color: var(--text-muted); font-size: var(--fs-callout); cursor: pointer; }
+  .ui-chips button:hover { background: var(--fill-active); color: var(--text); }
+  .ui-chips button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+
+  .ui-goal-money { display: flex; flex-direction: column; gap: 0.75rem; padding-top: 1.125rem; border-top: 1px solid var(--border); }
+  .ui-goal-money h3 { font-size: var(--fs-headline); font-weight: var(--w-semibold); }
+  .ui-goal-allocate { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; }
+  .ui-goal-allocate .ui-btn { height: var(--h-control-lg); }
+  .ui-amount[data-struck="true"] { color: var(--text-faint); text-decoration: line-through; }
+}
+
+@keyframes ui-plan-month { from { opacity: 0; transform: scaleY(0.2); } to { opacity: 1; transform: scaleY(1); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The month blocks arrive one after another. */
+  .ui-plan-months span { animation: ui-plan-month 320ms calc(var(--step) * 35ms) var(--ease-snap) both; }
+}
+
+@media (max-width: 560px) {
+  .ui-plan-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ui-dialog-panel .ui-field-grid-top { grid-template-columns: minmax(0, 1fr); }
+}
+
+@layer components {
+  /* A receipt added from a booking's details, and the "show all" line under a short list. */
+  .ui-attach { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 1.125rem; padding-top: 1.125rem; border-top: 1px solid var(--border); }
+  .ui-card-more { display: flex; justify-content: center; padding: 0.5rem; border-top: 1px solid var(--rule); }
+}
+
+@layer components {
+  /* The parts of a member's dialog in the admin area. */
+  .ui-admin-measure { display: flex; flex-direction: column; gap: 0.75rem; padding-top: 1.125rem; border-top: 1px solid var(--border); }
+  .ui-admin-measure h3 { font-size: var(--fs-headline); font-weight: var(--w-semibold); }
 }

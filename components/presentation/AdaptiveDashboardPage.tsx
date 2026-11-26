@@ -1,9 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, Plus, ReceiptText, Target, WalletCards } from "lucide-react";
-import AccountCard from "@/components/dashboard/AccountCard";
-import { Dialog } from "@/components/ui/dialog";
+import { Plus, ReceiptText, Target } from "lucide-react";
 import { LoadingCollection, LoadingStatus, LoadingText } from "@/components/ui/loading-state";
 import {
   Alert,
@@ -11,51 +9,44 @@ import {
   Button,
   ButtonLink,
   Card,
+  DateMark,
   EmptyState,
+  GoalLine,
   Hero,
   List,
-  Meter,
-  ModalBody,
-  ModalHeader,
   Page,
   Ratio,
   Row,
+  Select,
   Status,
-  Tile,
   type HeroFact,
 } from "@/components/kit";
 import { useDashboardSnapshot, type DashboardSnapshot } from "@/hooks/use-dashboard-snapshot";
-import { mapWalletToCashRegisterCard } from "@/lib/finance/cash-register-card";
 import { formatEuro } from "@/lib/ledger/format";
+import { balanceHistory } from "@/lib/ledger/history";
+import { todayIso } from "@/lib/ui/calendar";
+import { BalanceSpark } from "@/components/reports/BalanceSpark";
 
 const RECENT_LIMIT = 7;
+const SPARK_DAYS = 60;
 
 function parseDay(date: string) {
   const parsed = new Date(date.length === 10 ? `${date}T00:00:00` : date);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-function shortDay(date: string) {
-  return parseDay(date)?.toLocaleDateString("de-DE", { day: "numeric", month: "short" }) ?? date;
-}
-
 function fullDay(date: string) {
   return parseDay(date)?.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) ?? date;
 }
 
-function daysAgo(date: string) {
-  const parsed = parseDay(date);
-  if (!parsed) return "";
-  const days = Math.max(0, Math.floor((Date.now() - parsed.getTime()) / 86_400_000));
-  if (days === 0) return "heute";
-  if (days === 1) return "gestern";
-  return `vor ${days} Tagen`;
-}
-
-function totals(snapshot: DashboardSnapshot | null) {
+/* Income and expenses of the register shown above them; transfers are neither. */
+function totals(snapshot: DashboardSnapshot | null, walletId: string | undefined) {
   let income = 0;
   let expenses = 0;
-  for (const item of snapshot?.transactions ?? []) {
+  const all = snapshot?.transactions ?? [];
+  const scoped = walletId && all.some((item) => item.walletId) ? all.filter((item) => item.walletId === walletId) : all;
+  for (const item of scoped) {
+    if (item.type === "transfer") continue;
     const amount = Number(item.amountMinor);
     if (amount >= 0) income += amount;
     else expenses += Math.abs(amount);
@@ -66,7 +57,6 @@ function totals(snapshot: DashboardSnapshot | null) {
 export default function AdaptiveDashboardPage() {
   const { snapshot, loading, error, retry } = useDashboardSnapshot();
   const [selectedWalletId, setSelectedWalletId] = useState<string | null>(null);
-  const [cardPreviewOpen, setCardPreviewOpen] = useState(false);
 
   const transactions = snapshot?.transactions ?? [];
   const goals = (snapshot?.goals ?? []).map((goal) => {
@@ -84,12 +74,9 @@ export default function AdaptiveDashboardPage() {
   const reviews = transactions.filter((item) => item.reviewStatus !== "Geprüft");
   const cashWallets = snapshot?.wallets.filter((wallet) => wallet.type === "cash") ?? [];
   const cashWallet = cashWallets.find((wallet) => wallet.id === selectedWalletId) ?? cashWallets[0] ?? null;
-  const cashCard = cashWallet ? mapWalletToCashRegisterCard(cashWallet) : null;
-  const { income, expenses } = totals(snapshot);
-  const lastDate = transactions[0]?.date;
+  const { income, expenses } = totals(snapshot, cashWallet?.id);
   const hasCount = Boolean(cashWallet?.lastCountAt);
   const countMatches = hasCount && Math.abs(Number(cashWallet?.lastCountDifferenceMinor ?? 0)) < 0.01;
-  const nextGoal = goals.find((goal) => goal.progress < 100) ?? goals[0];
   const pending = loading && !snapshot;
 
   /* Until a snapshot arrives nothing is known, so no fact may claim otherwise. */
@@ -104,23 +91,11 @@ export default function AdaptiveDashboardPage() {
       href: "/dashboard/funds",
     },
     {
-      label: "Zu prüfen",
+      label: "Ohne geprüften Beleg",
       value: String(reviews.length),
       tone: reviews.length ? "warning" : undefined,
-      detail: reviews.length ? "Buchungen ohne geprüften Beleg" : "Alles geprüft",
+      detail: reviews.length ? "Buchungen" : "Alles geprüft",
       href: "/dashboard/transactions",
-    },
-    {
-      label: "Letzte Buchung",
-      value: lastDate ? shortDay(lastDate) : "Keine",
-      detail: lastDate ? daysAgo(lastDate) : "Noch nichts erfasst",
-      href: "/dashboard/transactions",
-    },
-    {
-      label: "Nächstes Ziel",
-      value: nextGoal ? `${nextGoal.progress} %` : "Keins",
-      detail: nextGoal ? nextGoal.title : "Noch kein Ziel angelegt",
-      href: "/dashboard/goals",
     },
   ];
 
@@ -159,14 +134,13 @@ export default function AdaptiveDashboardPage() {
           cashWallets.length > 1 ? (
             <>
               <span>Kassenbestand</span>
-              <select
-                className="ui-input ui-hero-select"
+              <Select
+                variant="hero"
                 aria-label="Kasse auswählen"
                 value={cashWallet?.id ?? ""}
-                onChange={(event) => setSelectedWalletId(event.target.value)}
-              >
-                {cashWallets.map((wallet) => <option key={wallet.id} value={wallet.id}>{wallet.name}</option>)}
-              </select>
+                onChange={setSelectedWalletId}
+                options={cashWallets.map((wallet) => ({ value: wallet.id, label: wallet.name }))}
+              />
             </>
           ) : (
             <span>Kassenbestand{cashWallet ? ` · ${cashWallet.name}` : ""}</span>
@@ -179,19 +153,17 @@ export default function AdaptiveDashboardPage() {
         }
         facts={facts}
       >
+        {unknown || !cashWallet ? null : (
+          <BalanceSpark
+            points={balanceHistory({ walletId: cashWallet.id, balanceMinor: Number(cashWallet.balanceMinor), movements: transactions, today: todayIso(), days: SPARK_DAYS })}
+          />
+        )}
         {unknown ? null : (
           <Ratio
             a={{ label: "Einnahmen", amount: income, text: formatEuro(income) }}
             b={{ label: "Ausgaben", amount: expenses, text: formatEuro(expenses) }}
           />
         )}
-        {cashWallet ? (
-          <div className="ui-hero-actions">
-            <Button size="sm" onClick={() => setCardPreviewOpen(true)}>
-              <WalletCards aria-hidden="true" /> Karte ansehen
-            </Button>
-          </div>
-        ) : null}
       </Hero>
 
       {unknown && !loading ? null : (
@@ -211,17 +183,15 @@ export default function AdaptiveDashboardPage() {
                     <Row
                       key={`${item.title}-${index}`}
                       href="/dashboard/transactions"
-                      leading={<Tile>{amount >= 0 ? <ArrowDownLeft /> : <ArrowUpRight />}</Tile>}
+                      leading={<DateMark date={parseDay(item.date) ?? new Date(Number.NaN)} />}
                       title={item.title}
-                      subtitle={`${item.category} · ${fullDay(item.date)}`}
+                      subtitle={item.category}
                       trailing={
                         <>
                           <span className="ui-amount" data-tone={amount >= 0 ? "in" : undefined}>
                             {formatEuro(item.amountMinor, { sign: "always" })}
                           </span>
-                          {!item.receipt ? (
-                            <Status>Ohne Beleg</Status>
-                          ) : item.reviewStatus !== "Geprüft" ? (
+                          {item.receipt && item.reviewStatus !== "Geprüft" ? (
                             <Status tone={item.reviewStatus === "Ungültig" ? "danger" : "warning"}>{item.reviewStatus}</Status>
                           ) : null}
                         </>
@@ -268,13 +238,12 @@ export default function AdaptiveDashboardPage() {
               {goals.length ? (
                 <div className="ui-form">
                   {goals.slice(0, 3).map((goal, index) => (
-                    <div key={`${goal.title}-${index}`} className="ui-goal-line">
-                      <span><b>{goal.title}</b><span>{goal.progress} %</span></span>
-                      <Meter value={goal.progress} label={`${goal.title}: ${goal.progress} Prozent`} />
-                      <small>
-                        {formatEuro(goal.saved)} von {formatEuro(goal.target)} · bis {fullDay(goal.deadline)}
-                      </small>
-                    </div>
+                    <GoalLine
+                      key={`${goal.title}-${index}`}
+                      title={goal.title}
+                      progress={goal.progress}
+                      detail={`${formatEuro(goal.saved)} von ${formatEuro(goal.target)} · bis ${fullDay(goal.deadline)}`}
+                    />
                   ))}
                 </div>
               ) : (
@@ -292,14 +261,6 @@ export default function AdaptiveDashboardPage() {
       </div>
       )}
 
-      {cardPreviewOpen && cashWallet ? (
-        <Dialog label={`${cashWallet.name} anzeigen`} onClose={() => setCardPreviewOpen(false)} size="sm">
-          <ModalHeader title={cashWallet.name} description="Kassenkarte" />
-          <ModalBody className="ui-card-stage">
-            <AccountCard details={cashCard?.details ?? { accountName: cashWallet.name }} cardColor={cashCard?.details.color} />
-          </ModalBody>
-        </Dialog>
-      ) : null}
     </Page>
   );
 }

@@ -36,7 +36,9 @@ export default function JoinPage({ params }: { params: Promise<{ token: string }
         if (!active) return;
         if (!result.ok) {
           setMessage(
-            result.error === "LINK_EXPIRED" || result.error === "LINK_ALREADY_USED"
+            result.error === "ACCESS_BLOCKED"
+              ? "Dein Zugang zu diesem Arbeitsbereich ist gesperrt. Wende dich an einen Administrator."
+              : result.error === "LINK_EXPIRED" || result.error === "LINK_ALREADY_USED"
               ? "Dieser Einladungslink ist nicht mehr gültig."
               : "Der Einladungslink konnte nicht angenommen werden.",
           );

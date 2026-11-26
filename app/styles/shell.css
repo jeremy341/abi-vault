@@ -32,19 +32,13 @@
     color: inherit;
     text-decoration: none;
   }
-  .shell-mark {
-    display: grid;
-    place-items: center;
-    flex-shrink: 0;
-    width: 2.125rem;
-    height: 2.125rem;
-    border-radius: calc(var(--r-control) * var(--corner-scale));
-    corner-shape: var(--corner);
-    background: var(--accent);
-    color: var(--on-accent);
-    font-size: 1rem;
-    font-weight: var(--w-semibold);
-  }
+  .shell-mark { flex-shrink: 0; width: 2.125rem; height: 2.125rem; }
+  /* The logo takes the primary colours, so it follows the theme and the black bands. */
+  .abi-mark-tile { fill: var(--accent); }
+  .abi-mark-roof { fill: none; stroke: var(--on-accent); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+  .abi-mark-coin { fill: var(--on-accent); }
+  .abi-mark[data-bare] .abi-mark-roof { stroke: currentColor; }
+  .abi-mark[data-bare] .abi-mark-coin { fill: currentColor; }
   .shell-brand-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
   .shell-brand-text b { font-size: var(--fs-headline); }
   .shell-brand-text span { font-size: var(--fs-caption); color: var(--text-faint); }

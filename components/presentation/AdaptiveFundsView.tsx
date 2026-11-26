@@ -89,22 +89,18 @@ export default function AdaptiveFundsView({
   const counted = Boolean(cashBox.lastCountDate);
   const pending = loading && !cards.length;
 
+  const checkDetail = [
+    counted && !isMatch(cashBox.difference) ? euro(cashBox.difference) : null,
+    cashBox.lastCountDate,
+    cashBox.responsible,
+  ].filter(Boolean).join(" · ");
+
   const facts: HeroFact[] = [
     {
       label: "Kassenprüfung",
       value: !counted ? "Offen" : isMatch(cashBox.difference) ? "Stimmt" : "Abweichung",
       tone: !counted ? "warning" : isMatch(cashBox.difference) ? "success" : "danger",
-      detail: counted ? `Zuletzt: ${cashBox.lastCountDate}` : "Noch nie gezählt",
-    },
-    {
-      label: "Differenz",
-      value: counted ? euro(cashBox.difference) : "–",
-      detail: counted ? "Gezählt minus Buchbestand" : "Erst nach einer Zählung",
-    },
-    {
-      label: "Gezählt von",
-      value: cashBox.responsible || "–",
-      detail: counted ? cashBox.lastCountDate : "Noch niemand",
+      detail: counted ? checkDetail : "Noch nie gezählt",
     },
     {
       label: "Alle Kassen",
@@ -116,7 +112,6 @@ export default function AdaptiveFundsView({
   return (
     <Page
       title="Kassen"
-      eyebrow="Abi 2026"
       aria-busy={loading}
       actions={
         <Button variant={cards.length ? "secondary" : "primary"} onClick={onAddCard} disabled={loading || Boolean(error)}>
@@ -164,7 +159,7 @@ export default function AdaptiveFundsView({
             </div>
           </Hero>
 
-          <div className="ui-split">
+          <div className="ui-split" data-stretch="true">
             <Card title="Prüfprotokoll" count={auditLogs.length || undefined} flush clip>
               {auditLogs.length ? (
                 <List>

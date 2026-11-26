@@ -101,6 +101,18 @@ export async function acceptRoleInviteLink(token: string) {
     return { ok: false as const, error: "LINK_EXPIRED" };
   }
 
+  /* A locked or banned person cannot come back through a link. The database blocks them either way. */
+  const { data: restriction, error: restrictionError } = await admin
+    .from("member_restrictions")
+    .select("id")
+    .eq("organization_id", invite.organization_id)
+    .eq("clerk_user_id", session.userId)
+    .is("lifted_at", null)
+    .or(`until_at.is.null,until_at.gt.${new Date().toISOString()}`)
+    .limit(1);
+  if (restrictionError) return { ok: false as const, error: "MEMBERSHIP_SYNC_FAILED" };
+  if (restriction?.length) return { ok: false as const, error: "ACCESS_BLOCKED" };
+
   const clerkRole = invite.role === "admin" ? "org:admin" : "org:member";
 
   const { data: existingMembership, error: existingMembershipError } = await admin

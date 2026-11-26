@@ -5,6 +5,7 @@ import {
   AuthorizationError,
   requireClerkContext,
 } from "@/lib/auth/session";
+import { getMyRestriction } from "@/lib/auth/restriction";
 import {
   PERMISSIONS,
   hasPermission,
@@ -28,6 +29,11 @@ export async function requirePermission(
 
   const role = membership.role as AppRole;
   if (!hasPermission(role, permission)) throw new AuthorizationError();
+
+  /* Some actions use the service role, so this check cannot rest on the database policies alone.
+     If it cannot be answered, access is refused. */
+  const { failed, restriction } = await getMyRestriction(context.organizationId);
+  if (failed || restriction) throw new AuthorizationError();
 
   return { ...context, role };
 }

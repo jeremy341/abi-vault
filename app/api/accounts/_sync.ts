@@ -3,41 +3,46 @@ import "server-only";
 import { decryptSecret } from "@/lib/security/encryption";
 import { getOpenBankingProvider } from "@/lib/open-banking/provider";
 import { redactSensitiveText } from "@/lib/open-banking/normalization";
-import type { ProviderAccount, ProviderBalance } from "@/lib/open-banking/types";
-import {
-  bankErrorCode,
-  bankIndexKey,
-  maskedIban,
-  type BankDatabaseClient,
-} from "./_shared";
+import { OpenBankingProviderError, SESSION_GONE_CODES } from "@/lib/open-banking/types";
+import { bankErrorCode, bankIndexKey, type BankDatabaseClient } from "./_shared";
 
 type SyncTrigger = "manual" | "cron" | "consent";
 
-function currencyCode(value: string | null | undefined) {
-  return value && /^[A-Z]{3}$/.test(value) ? value : "EUR";
-}
+const HISTORY_DAYS = 90;
+/* A run left "running" by a crashed request would otherwise block every later sync. */
+const STALE_RUN_MS = 10 * 60 * 1000;
+const KEY_BATCH = 100;
 
-function balanceTimestamp(balance: ProviderBalance | undefined, fallback: string) {
-  if (!balance) return null;
-  const date = new Date(balance.updatedAt);
+function balanceTimestamp(value: string, fallback: string) {
+  const date = new Date(value);
   return Number.isNaN(date.getTime()) ? fallback : date.toISOString();
 }
 
-function bankAccountRow(
-  account: ProviderAccount,
-  connection: { id: string; organization_id: string },
-  syncedAt: string,
+/** Closes suggestions whose bank entry was already accepted through an earlier connection. */
+async function closeAlreadyBooked(
+  supabase: BankDatabaseClient,
+  organizationId: string,
+  bankAccountId: string,
+  bookingKeys: string[],
 ) {
-  return {
-    organization_id: connection.organization_id,
-    bank_connection_id: connection.id,
-    provider_account_key: bankIndexKey(account.id),
-    institution_name: redactSensitiveText(account.institutionName, 120) || "Bankkonto",
-    display_name: redactSensitiveText(account.name, 80) || "Bankkonto",
-    iban_masked: maskedIban(account.ibanMasked),
-    currency: currencyCode(account.currency),
-    updated_at: syncedAt,
-  };
+  for (let start = 0; start < bookingKeys.length; start += KEY_BATCH) {
+    const { data: bookings, error } = await supabase
+      .from("transactions")
+      .select("id, idempotency_key")
+      .eq("organization_id", organizationId)
+      .in("idempotency_key", bookingKeys.slice(start, start + KEY_BATCH));
+    if (error) throw error;
+    for (const booking of bookings ?? []) {
+      const { error: closeError } = await supabase
+        .from("bank_transactions")
+        .update({ review_status: "approved", booking_transaction_id: booking.id })
+        .eq("organization_id", organizationId)
+        .eq("bank_account_id", bankAccountId)
+        .eq("booking_key", booking.idempotency_key)
+        .eq("review_status", "suggested");
+      if (closeError) throw closeError;
+    }
+  }
 }
 
 export async function syncBankConnection(input: {
@@ -70,6 +75,12 @@ export async function syncBankConnection(input: {
   }
 
   const startedAt = now.toISOString();
+  await input.supabase.from("bank_sync_runs")
+    .update({ status: "failed", error_code: "SYNC_INTERRUPTED", completed_at: startedAt })
+    .eq("bank_connection_id", connection.id)
+    .eq("organization_id", connection.organization_id)
+    .eq("status", "running")
+    .lt("started_at", new Date(now.getTime() - STALE_RUN_MS).toISOString());
   const { data: syncRun, error: runError } = await input.supabase
     .from("bank_sync_runs")
     .insert({
@@ -89,70 +100,61 @@ export async function syncBankConnection(input: {
   try {
     const sessionId = decryptSecret(connection.session_id_encrypted);
     const provider = getOpenBankingProvider();
-    const providerAccounts = await provider.getAccounts(sessionId);
-    const accounts = providerAccounts.map((account) => bankAccountRow(account, connection, startedAt));
-    if (accounts.length > 0) {
-      const { error } = await input.supabase
-        .from("bank_accounts")
-        .upsert(accounts, { onConflict: "bank_connection_id,provider_account_key" });
-      if (error) throw error;
-    }
+    const sessionAccounts = await provider.getSessionAccounts(sessionId);
 
-    const accountKeys = providerAccounts.map((account) => bankIndexKey(account.id));
-    const accountRows = accountKeys.length > 0
-      ? await input.supabase
-        .from("bank_accounts")
-        .select("id, provider_account_key")
-        .eq("organization_id", connection.organization_id)
-        .eq("bank_connection_id", connection.id)
-        .in("provider_account_key", accountKeys)
-      : { data: [], error: null };
-    if (accountRows.error) throw accountRows.error;
-    const rowIds = new Map((accountRows.data ?? []).map((row) => [row.provider_account_key, row.id]));
+    const { data: storedAccounts, error: accountsError } = await input.supabase
+      .from("bank_accounts")
+      .select("id, provider_account_key")
+      .eq("organization_id", connection.organization_id)
+      .eq("bank_connection_id", connection.id);
+    if (accountsError) throw accountsError;
+    const rowIds = new Map((storedAccounts ?? []).map((row) => [row.provider_account_key, row.id]));
+    const matched = sessionAccounts.flatMap((account) => {
+      const bankAccountId = rowIds.get(bankIndexKey(account.stableId));
+      return bankAccountId ? [{ ...account, bankAccountId }] : [];
+    });
+    if (matched.length === 0) throw new OpenBankingProviderError("BANK_ACCOUNTS_NOT_MATCHED");
 
-    const fromDate = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const fromDate = new Date(now.getTime() - HISTORY_DAYS * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const toDate = now.toISOString().slice(0, 10);
     let transactionsSynced = 0;
-    for (const account of providerAccounts) {
-      const accountKey = bankIndexKey(account.id);
-      const bankAccountId = rowIds.get(accountKey);
-      if (!bankAccountId) continue;
-
-      const balances = await provider.getBalances(sessionId, account.id);
-      const balance = balances.find((item) => ["CLBD", "ITAV", "closingBooked", "interimAvailable"].includes(item.balanceType))
-        ?? balances[0];
-      const update: Record<string, string | null> = {
-        updated_at: startedAt,
-      };
+    for (const account of matched) {
+      const [balance] = await provider.getBalances(account.id);
       if (balance && Number.isSafeInteger(balance.amountMinor)) {
-        update.balance_minor = String(balance.amountMinor);
-        update.balance_type = redactSensitiveText(balance.balanceType, 40) || "UNKNOWN";
-        update.balance_updated_at = balanceTimestamp(balance, startedAt);
+        const { error: balanceError } = await input.supabase
+          .from("bank_accounts")
+          .update({
+            balance_minor: String(balance.amountMinor),
+            balance_type: redactSensitiveText(balance.balanceType, 40) || "OTHR",
+            balance_updated_at: balanceTimestamp(balance.updatedAt, startedAt),
+            updated_at: startedAt,
+          })
+          .eq("id", account.bankAccountId)
+          .eq("organization_id", connection.organization_id);
+        if (balanceError) throw balanceError;
       }
-      const { error: balanceError } = await input.supabase
-        .from("bank_accounts")
-        .update(update)
-        .eq("id", bankAccountId)
-        .eq("organization_id", connection.organization_id);
-      if (balanceError) throw balanceError;
 
-      const transactions = await provider.getTransactions(sessionId, account.id, { dateFrom: fromDate, dateTo: toDate });
+      const transactions = await provider.getTransactions(account.id, { dateFrom: fromDate, dateTo: toDate });
       const rows = transactions.map((transaction) => ({
         organization_id: connection.organization_id,
-        bank_account_id: bankAccountId,
+        bank_account_id: account.bankAccountId,
         provider_transaction_key: bankIndexKey(transaction.externalId),
+        /* Same account and same bank entry give the same key, also after reconnecting. */
+        booking_key: `bank:${bankIndexKey(`${account.stableId}|${transaction.externalId}`)}`,
         amount_minor: String(transaction.amountMinor),
-        currency: currencyCode(account.currency),
+        currency: transaction.currency,
         counterparty: transaction.counterparty ? redactSensitiveText(transaction.counterparty, 120) || null : null,
         description: redactSensitiveText(transaction.description, 500) || "Bankumsatz",
         booked_at: transaction.bookedAt,
         updated_at: startedAt,
       }));
       if (rows.length === 0) continue;
+      /* The review columns are not part of the row, so a decision survives later syncs. */
       const { error: transactionError } = await input.supabase
         .from("bank_transactions")
         .upsert(rows, { onConflict: "bank_account_id,provider_transaction_key" });
       if (transactionError) throw transactionError;
+      await closeAlreadyBooked(input.supabase, connection.organization_id, account.bankAccountId, rows.map((row) => row.booking_key));
       transactionsSynced += rows.length;
     }
 
@@ -160,7 +162,6 @@ export async function syncBankConnection(input: {
     const { data: updatedConnection, error: connectionUpdateError } = await input.supabase
       .from("bank_connections")
       .update({
-        status: "active",
         last_attempted_at: completedAt,
         last_succeeded_at: completedAt,
         last_error_code: null,
@@ -180,7 +181,7 @@ export async function syncBankConnection(input: {
     const { error: accountSyncError } = await input.supabase
       .from("bank_accounts")
       .update({ last_synced_at: completedAt, updated_at: completedAt })
-      .eq("bank_connection_id", connection.id)
+      .in("id", matched.map((account) => account.bankAccountId))
       .eq("organization_id", connection.organization_id);
     if (accountSyncError) throw accountSyncError;
 
@@ -188,14 +189,14 @@ export async function syncBankConnection(input: {
       .from("bank_sync_runs")
       .update({
         status: "succeeded",
-        accounts_synced: providerAccounts.length,
+        accounts_synced: matched.length,
         transactions_synced: transactionsSynced,
         completed_at: completedAt,
       })
       .eq("id", syncRun.id)
       .eq("organization_id", connection.organization_id);
     if (finishError) throw finishError;
-    return { ok: true as const, accountsSynced: providerAccounts.length, transactionsSynced };
+    return { ok: true as const, accountsSynced: matched.length, transactionsSynced };
   } catch (error) {
     const errorCode = bankErrorCode(error);
     const completedAt = new Date().toISOString();
@@ -212,6 +213,18 @@ export async function syncBankConnection(input: {
         completed_at: completedAt,
       }).eq("id", syncRun.id).eq("organization_id", connection.organization_id),
     ]);
-    return { ok: false as const, error: "SYNC_FAILED", errorCode };
+    if (SESSION_GONE_CODES.has(errorCode)) {
+      await input.supabase.from("bank_connections")
+        .update({ status: "needs_reauthorization" })
+        .eq("id", connection.id)
+        .eq("organization_id", connection.organization_id)
+        .eq("status", "active");
+      return { ok: false as const, error: "CONSENT_EXPIRED", errorCode };
+    }
+    return {
+      ok: false as const,
+      error: errorCode === "ASPSP_RATE_LIMIT_EXCEEDED" ? "BANK_RATE_LIMIT" : "SYNC_FAILED",
+      errorCode,
+    };
   }
 }

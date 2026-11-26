@@ -3,13 +3,14 @@ import { bankCallbackSchema } from "@/features/accounts/actions/bank-data.valida
 import { encryptSecret } from "@/lib/security/encryption";
 import { getOpenBankingProvider, isBankDataEnabled } from "@/lib/open-banking/provider";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { appUrl, bankErrorCode } from "../_shared";
+import { OpenBankingProviderError } from "@/lib/open-banking/types";
+import { appUrl, bankErrorCode, bankIndexKey, maskedIban, safeBankText } from "../_shared";
 import { isValidConsentState, hashConsentValue } from "../callback-state";
 import { syncBankConnection } from "../_sync";
 
 export const dynamic = "force-dynamic";
 
-function resultRedirect(outcome: "connected" | "failed", syncFailed = false) {
+function resultRedirect(outcome: "connected" | "failed", syncFailed = false, connectionId?: string) {
   let target: URL;
   try {
     target = appUrl("/dashboard/connections");
@@ -18,6 +19,8 @@ function resultRedirect(outcome: "connected" | "failed", syncFailed = false) {
   }
   target.searchParams.set(outcome === "connected" ? "bank_connected" : "bank_error", "1");
   if (syncFailed) target.searchParams.set("bank_sync", "failed");
+  /* Lets the page name the account that was just linked. */
+  if (connectionId) target.searchParams.set("bank_connection", connectionId);
   return NextResponse.redirect(target, 303);
 }
 
@@ -69,8 +72,25 @@ export async function GET(request: Request) {
     return resultRedirect("failed");
   }
 
+  const provider = getOpenBankingProvider();
+  let sessionId = "";
   try {
-    const authorized = await getOpenBankingProvider().handleCallback({ code: parsed.data.code });
+    const authorized = await provider.handleCallback({ code: parsed.data.code });
+    sessionId = authorized.sessionId;
+    if (authorized.accounts.length === 0) throw new OpenBankingProviderError("NO_ACCOUNTS_ADDED");
+    const { error: accountsError } = await admin.from("bank_accounts").upsert(
+      authorized.accounts.map((account) => ({
+        organization_id: consumed.organization_id,
+        bank_connection_id: consumed.id,
+        provider_account_key: bankIndexKey(account.stableId),
+        institution_name: safeBankText(account.institutionName, 120) || "Bankkonto",
+        display_name: safeBankText(account.name, 80) || "Bankkonto",
+        iban_masked: maskedIban(account.ibanMasked),
+        currency: account.currency,
+      })),
+      { onConflict: "bank_connection_id,provider_account_key" },
+    );
+    if (accountsError) throw accountsError;
     const consentExpiresAt = authorized.consentExpiresAt
       && !Number.isNaN(new Date(authorized.consentExpiresAt).getTime())
       ? new Date(authorized.consentExpiresAt).toISOString()
@@ -92,8 +112,10 @@ export async function GET(request: Request) {
       initiatedBy: consumed.created_by,
       trigger: "consent",
     });
-    return resultRedirect("connected", !sync.ok);
+    return resultRedirect("connected", !sync.ok, consumed.id);
   } catch (error) {
+    /* Do not leave a consent open at the bank for a connection that was not saved. */
+    if (sessionId) await provider.revokeConsent(sessionId).catch(() => {});
     await admin.from("bank_connections").update({
       status: "failed",
       session_id_encrypted: null,

@@ -14,12 +14,13 @@ describe("Open Banking provider contract", () => {
       validUntil: "2027-02-22T10:00:00.000Z",
     });
     const session = await provider.handleCallback({ code: "demo-code" });
-    const accounts = await provider.getAccounts(session.sessionId);
-    const balances = await provider.getBalances(session.sessionId, accounts[0].id);
-    const transactions = await provider.getTransactions(session.sessionId, accounts[0].id);
+    const [account] = await provider.getSessionAccounts(session.sessionId);
+    const balances = await provider.getBalances(account.id);
+    const transactions = await provider.getTransactions(account.id);
 
     expect(consent.redirectUrl).toMatch(/^https:\/\//);
-    expect(accounts[0].ibanMasked).toMatch(/•/);
+    expect(session.accounts[0].ibanMasked).toMatch(/•/);
+    expect(account.stableId).toBe(session.accounts[0].stableId);
     expect(balances[0].amountMinor).toBeTypeOf("number");
     expect(transactions[0].externalId).toBeTruthy();
     await expect(provider.revokeConsent(session.sessionId)).resolves.toBeUndefined();

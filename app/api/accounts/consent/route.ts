@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { bankConsentSchema } from "@/features/accounts/actions/bank-data.validation";
+import { BANK_CONSENT_MAX_DAYS } from "@/features/accounts/consent";
 import { getOpenBankingProvider } from "@/lib/open-banking/provider";
 import { redactSensitiveText } from "@/lib/open-banking/normalization";
 import {
@@ -26,6 +27,19 @@ export async function POST(request: Request) {
   const parsed = bankConsentSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "INVALID_INPUT" }, { status: 400 });
 
+  const provider = getOpenBankingProvider();
+  let maxValiditySeconds = BANK_CONSENT_MAX_DAYS * 24 * 60 * 60;
+  try {
+    const bank = (await provider.listBanks(parsed.data.country)).find((item) => item.name === parsed.data.aspspName);
+    if (!bank) return NextResponse.json({ error: "BANK_NOT_AVAILABLE" }, { status: 400 });
+    /* A minute of margin, because the limit is measured from when the request arrives. */
+    if (bank.maxConsentValiditySeconds) {
+      maxValiditySeconds = Math.min(maxValiditySeconds, bank.maxConsentValiditySeconds - 60);
+    }
+  } catch (error) {
+    return NextResponse.json({ error: "CONSENT_CREATE_FAILED", code: bankErrorCode(error) }, { status: 502 });
+  }
+
   const now = new Date();
   const state = createConsentState();
   const stateHash = hashConsentValue(state.value);
@@ -39,6 +53,9 @@ export async function POST(request: Request) {
       institution_name: redactSensitiveText(parsed.data.aspspName, 120),
       status: "pending",
       created_by: access.context.clerkUserId,
+      consented_by: access.context.clerkUserId,
+      consented_at: now.toISOString(),
+      consent_text_version: parsed.data.consentVersion,
       pending_state_hash: stateHash,
       pending_nonce_hash: nonceHash,
       pending_state_expires_at: expiresAt,
@@ -49,12 +66,12 @@ export async function POST(request: Request) {
 
   try {
     const redirectUrl = appUrl("/api/accounts/callback").toString();
-    const consent = await getOpenBankingProvider().createConsent({
+    const consent = await provider.createConsent({
       aspspName: parsed.data.aspspName,
       country: parsed.data.country,
       redirectUrl,
       state: state.value,
-      validUntil: new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000).toISOString(),
+      validUntil: new Date(now.getTime() + maxValiditySeconds * 1000).toISOString(),
     });
     const providerRedirect = new URL(consent.redirectUrl);
     const appOrigin = new URL(redirectUrl).origin;

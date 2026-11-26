@@ -1,93 +1,53 @@
 "use client";
 
-import { ArrowDownLeft, ArrowUpRight, Landmark, RefreshCw } from "lucide-react";
+import { Landmark, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  disconnectBankConnection,
-  reviewBankTransaction,
+  dismissBankSuggestion,
+  revokeBankConnection,
 } from "@/features/accounts/actions/bank-data";
-import { Alert, Button, Card, EmptyState, Field, List, Page, Row, Section, SkeletonRows, Status, Tile, type Tone } from "@/components/kit";
+import { BANK_CONSENT_VERSION, bankConsentPoints } from "@/features/accounts/consent";
+import { Alert, Button, Card, DateMark, EmptyState, Facts, Field, List, ModalCancel, ModalFooter, ModalHeader, Page, Row, SearchSelect, Section, SkeletonRows, Status, Tile, type Tone } from "@/components/kit";
+import { Dialog } from "@/components/ui/dialog";
+import { AcceptSuggestionDialog } from "./AcceptSuggestionDialog";
+import { bankErrorText as readableError, bankMoney as formatMoney, emptyBankSnapshot as emptySnapshot, type BankConnection, type BankSnapshot as Snapshot, type BankSuggestion } from "./bank-types";
 
-type BankConnection = {
-  id: string;
-  institution_name: string | null;
-  status: string;
-  consent_expires_at: string | null;
-  last_attempted_at: string | null;
-  last_succeeded_at: string | null;
-};
+type BankInstitution = { name: string; country: string };
+type Confirmation =
+  | { kind: "revoke"; connection: BankConnection }
+  | { kind: "dismiss"; suggestion: BankSuggestion };
 
-type BankAccount = {
-  id: string;
-  bank_connection_id: string;
-  institution_name: string;
-  display_name: string;
-  iban_masked: string | null;
-  currency: string;
-  balance_minor: string | null;
-  balance_type: string | null;
-  balance_updated_at: string | null;
-  last_synced_at: string | null;
-};
-
-type BankSuggestion = {
-  id: string;
-  bank_account_id: string;
-  amount_minor: string;
-  currency: string;
-  counterparty: string | null;
-  description: string;
-  booked_at: string;
-};
-
-type Snapshot = {
-  connections: BankConnection[];
-  accounts: BankAccount[];
-  suggestions: BankSuggestion[];
-};
-
-type BankInstitution = { name: string; country: string; services: string[] };
-
-const emptySnapshot: Snapshot = { connections: [], accounts: [], suggestions: [] };
-
-function readableError(code: string) {
-  const errors: Record<string, string> = {
-    BANK_DATA_DISABLED: "Bankdaten sind derzeit nicht freigeschaltet.",
-    INVALID_ORIGIN: "Die Anfrage konnte nicht sicher zugeordnet werden.",
-    BANK_LIST_UNAVAILABLE: "Die Bankenliste ist gerade nicht erreichbar.",
-    CONSENT_CREATE_FAILED: "Die Bankfreigabe konnte nicht gestartet werden.",
-    SYNC_FAILED: "Die Aktualisierung ist fehlgeschlagen. Bitte versuche es später erneut.",
-    CONNECTION_NOT_ACTIVE: "Diese Verbindung ist nicht aktiv.",
-    CONSENT_EXPIRED: "Die Bankfreigabe ist abgelaufen. Bitte verbinde das Konto erneut.",
-    REVOCATION_FAILED: "Die Freigabe konnte bei der Bank nicht widerrufen werden.",
-    DISCONNECT_FAILED: "Die Verbindung konnte nicht getrennt werden.",
-    REVIEW_FAILED: "Der Buchungsvorschlag konnte nicht geprüft werden.",
-    FORBIDDEN: "Nur Administratoren und Supervisoren können Bankdaten verwalten.",
-    UNAUTHENTICATED: "Bitte melde dich erneut an.",
-  };
-  return errors[code] ?? "Es ist ein Fehler aufgetreten. Bitte versuche es erneut.";
-}
-
-function formatMoney(minor: string | null, currency: string) {
-  if (minor === null) return "Noch kein Kontostand";
-  const amount = Number(minor) / 100;
-  if (!Number.isFinite(amount)) return "Kontostand nicht verfügbar";
-  return new Intl.NumberFormat("de-DE", { style: "currency", currency }).format(amount);
-}
-
-function formatDate(value: string | null) {
-  if (!value) return "Noch nicht aktualisiert";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Noch nicht aktualisiert";
+function formatDateTime(value: string | null, fallback = "noch nie") {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return fallback;
   return new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function formatDay(value: string | null) {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" }).format(date);
+}
+
+/* A plain date has no time zone; reading it as local midnight keeps the day. */
+function localDay(value: string) {
+  return new Date(`${value}T00:00:00`);
 }
 
 function statusLabel(status: string): { label: string; tone?: Tone } {
   if (status === "active") return { label: "Verbunden", tone: "success" };
-  if (status === "pending") return { label: "Einrichtung läuft", tone: "warning" };
-  if (status === "needs_reauthorization" || status === "expired") return { label: "Freigabe erneuern", tone: "warning" };
+  if (status === "pending") return { label: "Nicht abgeschlossen", tone: "warning" };
+  if (status === "needs_reauthorization" || status === "expired") return { label: "Zustimmung abgelaufen", tone: "warning" };
+  if (status === "revoked") return { label: "Widerruf noch nicht bestätigt", tone: "warning" };
   if (status === "failed") return { label: "Einrichtung fehlgeschlagen", tone: "danger" };
   return { label: "Getrennt" };
+}
+
+/* A connection that never reached the bank, or is already disconnected, has no consent left to revoke. */
+function removalLabel(status: string) {
+  if (status === "revoked") return "Widerruf erneut senden";
+  if (status === "failed" || status === "pending" || status === "disconnected") return "Entfernen";
+  return "Zustimmung widerrufen";
 }
 
 async function readJson(response: Response) {
@@ -98,39 +58,46 @@ async function readJson(response: Response) {
   }
 }
 
+function apiError(body: Record<string, unknown>, fallback: string) {
+  return new Error(typeof body.error === "string" ? body.error : fallback);
+}
+
+function returnNotice() {
+  if (typeof window === "undefined") return { notice: "", error: "" };
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("bank_error") === "1") {
+    return { notice: "", error: "Die Bankfreigabe wurde nicht abgeschlossen. Prüfe die Freigabe bei deiner Bank und versuche es erneut." };
+  }
+  if (params.get("bank_sync") === "failed") {
+    return { notice: "Die Verbindung steht. Die erste Aktualisierung ist fehlgeschlagen. Du kannst sie erneut starten.", error: "" };
+  }
+  return { notice: params.get("bank_connected") === "1" ? "Die Bankverbindung wurde eingerichtet." : "", error: "" };
+}
+
 export function BankConnectionsDashboard({ enabled }: { enabled: boolean }) {
   const [snapshot, setSnapshot] = useState<Snapshot>(emptySnapshot);
   const [banks, setBanks] = useState<BankInstitution[]>([]);
   const [selectedBank, setSelectedBank] = useState("");
+  const [consentGiven, setConsentGiven] = useState(false);
+  const [connectStep, setConnectStep] = useState<"closed" | "bank" | "consent">("closed");
   const [loading, setLoading] = useState(enabled);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [loadingBanks, setLoadingBanks] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [busyConnection, setBusyConnection] = useState<string | null>(null);
-  const [busyTransaction, setBusyTransaction] = useState<string | null>(null);
-  const [connectOpen, setConnectOpen] = useState(false);
-  const [error, setError] = useState(() => {
-    if (typeof window === "undefined") return "";
-    return new URLSearchParams(window.location.search).get("bank_error") === "1"
-      ? "Die Bankfreigabe wurde nicht abgeschlossen. Prüfe die Freigabe bei deiner Bank und versuche es erneut."
-      : "";
-  });
-  const [notice, setNotice] = useState(() => {
-    if (typeof window === "undefined") return "";
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("bank_connected") === "1") return "Die Bankverbindung wurde eingerichtet.";
-    if (params.get("bank_sync") === "failed") return "Die Verbindung steht. Die erste Aktualisierung ist fehlgeschlagen. Du kannst sie erneut starten.";
-    return "";
-  });
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [accepting, setAccepting] = useState<BankSuggestion | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [linkedId] = useState(() => typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("bank_connection"));
+  const [error, setError] = useState(() => returnNotice().error);
+  const [notice, setNotice] = useState(() => returnNotice().notice);
 
   const refresh = useCallback(async () => {
     const response = await fetch("/api/accounts", { cache: "no-store" });
     const body = await readJson(response);
-    if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "BANK_DATA_READ_FAILED");
-    setSnapshot({
-      connections: Array.isArray(body.connections) ? body.connections as BankConnection[] : [],
-      accounts: Array.isArray(body.accounts) ? body.accounts as BankAccount[] : [],
-      suggestions: Array.isArray(body.suggestions) ? body.suggestions as BankSuggestion[] : [],
-    });
+    if (!response.ok) throw apiError(body, "BANK_DATA_READ_FAILED");
+    setSnapshot({ ...emptySnapshot, ...(body as Partial<Snapshot>) });
+    setLoadFailed(false);
   }, []);
 
   useEffect(() => {
@@ -139,7 +106,9 @@ export function BankConnectionsDashboard({ enabled }: { enabled: boolean }) {
     void Promise.resolve()
       .then(() => refresh())
       .catch((caught: unknown) => {
-        if (active) setError(readableError(caught instanceof Error ? caught.message : "BANK_DATA_READ_FAILED"));
+        if (!active) return;
+        setLoadFailed(true);
+        setError(readableError(caught, "BANK_DATA_READ_FAILED"));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -149,72 +118,66 @@ export function BankConnectionsDashboard({ enabled }: { enabled: boolean }) {
 
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (!["bank_connected", "bank_error", "bank_sync"].some((key) => url.searchParams.has(key))) return;
-    for (const key of ["bank_connected", "bank_error", "bank_sync"]) url.searchParams.delete(key);
+    const returnKeys = ["bank_connected", "bank_error", "bank_sync", "bank_connection"];
+    if (!returnKeys.some((key) => url.searchParams.has(key))) return;
+    for (const key of returnKeys) url.searchParams.delete(key);
     window.history.replaceState(null, "", url.toString());
   }, []);
 
   const accountById = useMemo(() => new Map(snapshot.accounts.map((account) => [account.id, account])), [snapshot.accounts]);
-  const accountsByConnection = useMemo(() => {
-    const grouped = new Map<string, BankAccount[]>();
-    for (const account of snapshot.accounts) {
-      const current = grouped.get(account.bank_connection_id) ?? [];
-      current.push(account);
-      grouped.set(account.bank_connection_id, current);
-    }
-    return grouped;
-  }, [snapshot.accounts]);
 
-  async function openConnectionForm() {
+  function clearMessages() {
     setError("");
     setNotice("");
-    setConnectOpen(true);
+  }
+
+  async function openConnectionForm() {
+    clearMessages();
+    setConsentGiven(false);
+    setConnectStep("bank");
     if (banks.length > 0) return;
     setLoadingBanks(true);
     try {
       const response = await fetch("/api/accounts/banks?country=DE", { cache: "no-store" });
       const body = await readJson(response);
-      if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "BANK_LIST_UNAVAILABLE");
+      if (!response.ok) throw apiError(body, "BANK_LIST_UNAVAILABLE");
       const options = Array.isArray(body.banks) ? body.banks as BankInstitution[] : [];
       options.sort((left, right) => left.name.localeCompare(right.name, "de"));
       setBanks(options);
     } catch (caught) {
-      setConnectOpen(false);
-      setError(readableError(caught instanceof Error ? caught.message : "BANK_LIST_UNAVAILABLE"));
+      setConnectStep("closed");
+      setError(readableError(caught, "BANK_LIST_UNAVAILABLE"));
     } finally {
       setLoadingBanks(false);
     }
   }
 
   async function startConsent() {
-    if (!selectedBank) return;
+    if (!selectedBank || !consentGiven) return;
     setConnecting(true);
     setError("");
     try {
       const response = await fetch("/api/accounts/consent", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ aspspName: selectedBank, country: "DE" }),
+        body: JSON.stringify({ aspspName: selectedBank, country: "DE", consentVersion: BANK_CONSENT_VERSION }),
       });
       const body = await readJson(response);
-      if (!response.ok || typeof body.redirectUrl !== "string") {
-        throw new Error(typeof body.error === "string" ? body.error : "CONSENT_CREATE_FAILED");
-      }
+      if (!response.ok || typeof body.redirectUrl !== "string") throw apiError(body, "CONSENT_CREATE_FAILED");
       const redirect = new URL(body.redirectUrl);
       if (redirect.protocol !== "https:" && redirect.origin !== window.location.origin) {
         throw new Error("CONSENT_CREATE_FAILED");
       }
       window.location.assign(redirect.toString());
     } catch (caught) {
-      setError(readableError(caught instanceof Error ? caught.message : "CONSENT_CREATE_FAILED"));
+      setError(readableError(caught, "CONSENT_CREATE_FAILED"));
       setConnecting(false);
     }
   }
 
   async function syncConnection(connectionId: string) {
     setBusyConnection(connectionId);
-    setError("");
-    setNotice("");
+    clearMessages();
     try {
       const response = await fetch("/api/accounts/sync", {
         method: "POST",
@@ -222,51 +185,41 @@ export function BankConnectionsDashboard({ enabled }: { enabled: boolean }) {
         body: JSON.stringify({ connectionId }),
       });
       const body = await readJson(response);
-      if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "SYNC_FAILED");
-      await refresh();
+      if (!response.ok) throw apiError(body, "SYNC_FAILED");
       setNotice("Die Kontodaten wurden aktualisiert.");
     } catch (caught) {
-      setError(readableError(caught instanceof Error ? caught.message : "SYNC_FAILED"));
-    } finally {
-      setBusyConnection(null);
+      setError(readableError(caught, "SYNC_FAILED"));
     }
+    /* A failed sync can also change the status, so the list is read again either way. */
+    await refresh().catch(() => {});
+    setBusyConnection(null);
   }
 
-  async function disconnect(connectionId: string) {
-    if (!window.confirm("Möchtest du die Bankverbindung wirklich trennen?")) return;
-    setBusyConnection(connectionId);
-    setError("");
-    setNotice("");
+  async function confirm() {
+    if (!confirmation || saving) return;
+    setSaving(true);
+    clearMessages();
+    const fallback = confirmation.kind === "revoke" ? "DISCONNECT_FAILED" : "REVIEW_FAILED";
     try {
-      const result = await disconnectBankConnection({ connectionId });
+      const result = confirmation.kind === "revoke"
+        ? await revokeBankConnection({ connectionId: confirmation.connection.id })
+        : await dismissBankSuggestion({ transactionId: confirmation.suggestion.id });
       if (!result.ok) throw new Error(result.error);
-      await refresh();
-      setNotice("Die Bankverbindung wurde getrennt.");
+      setNotice(confirmation.kind === "revoke" ? "Die Verbindung wurde gelöscht." : "Der Vorschlag wurde verworfen.");
     } catch (caught) {
-      setError(readableError(caught instanceof Error ? caught.message : "DISCONNECT_FAILED"));
-    } finally {
-      setBusyConnection(null);
+      setError(readableError(caught, fallback));
     }
+    await refresh().catch(() => {});
+    setConfirmation(null);
+    setSaving(false);
   }
 
-  async function reviewSuggestion(transactionId: string, decision: "approve" | "dismiss") {
-    setBusyTransaction(transactionId);
-    setError("");
-    setNotice("");
-    try {
-      const result = await reviewBankTransaction({ transactionId, decision });
-      if (!result.ok) throw new Error(result.error);
-      await refresh();
-      setNotice(decision === "approve" ? "Der Vorschlag wurde freigegeben." : "Der Vorschlag wurde verworfen.");
-    } catch (caught) {
-      setError(readableError(caught instanceof Error ? caught.message : "REVIEW_FAILED"));
-    } finally {
-      setBusyTransaction(null);
-    }
+  function openAccept(suggestion: BankSuggestion) {
+    clearMessages();
+    setAccepting(suggestion);
   }
 
   const eyebrow = "Nur für Administratoren und Supervisoren";
-  const description = "Umsätze kommen als Vorschläge an. Nichts wird automatisch gebucht.";
 
   if (!enabled) {
     return (
@@ -282,51 +235,82 @@ export function BankConnectionsDashboard({ enabled }: { enabled: boolean }) {
     );
   }
 
+  /* The consent step cannot know which account is picked at the bank, so it is named on return. */
+  const linkedConnection = snapshot.connections.find((connection) => connection.id === linkedId && connection.status === "active");
+  const linkedAccounts = snapshot.accounts
+    .filter((account) => account.bank_connection_id === linkedConnection?.id)
+    .map((account) => `${account.display_name} (${account.iban_masked || "IBAN verborgen"})`)
+    .join(", ");
+
   return (
     <Page
       title="Bankverbindungen"
       eyebrow={eyebrow}
-      description={description}
+      description="Umsätze kommen als Vorschläge an. Nichts wird automatisch gebucht."
       width="narrow"
       aria-busy={loading}
       actions={
-        <Button variant="primary" onClick={openConnectionForm} disabled={loading || loadingBanks}>
+        <Button variant="primary" onClick={openConnectionForm} disabled={loading || loadingBanks || connectStep !== "closed"}>
           <Landmark aria-hidden="true" /> Bankkonto verbinden
         </Button>
       }
     >
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {notice ? <Alert tone="success">{notice}</Alert> : null}
+      {linkedConnection && linkedAccounts ? (
+        <Alert>
+          Verknüpft bei {linkedConnection.institution_name || "deiner Bank"}: {linkedAccounts}. Falsches Konto? Widerrufe die Zustimmung unten.
+        </Alert>
+      ) : null}
 
-      {connectOpen ? (
-        <Card title="Bank auswählen" description="Die Freigabe erfolgt direkt bei deiner Bank." aria-busy={loadingBanks || connecting}>
+      {connectStep === "bank" ? (
+        <Card title="Bank auswählen" aria-busy={loadingBanks}>
           {loadingBanks ? (
             <p className="ui-inline-loading" role="status"><span className="ui-spinner" aria-hidden="true" /> Bankenliste wird geladen.</p>
           ) : banks.length === 0 ? (
             <p className="ui-muted">Für Deutschland sind derzeit keine Banken verfügbar.</p>
           ) : (
             <div className="ui-form">
-              <Field label="Bank oder Sparkasse" hint="Du wirst zur sicheren Freigabe auf die Website deiner Bank weitergeleitet.">
-                <select className="ui-input ui-input-on-card" value={selectedBank} onChange={(event) => setSelectedBank(event.target.value)} disabled={connecting}>
-                  <option value="">Bitte auswählen</option>
-                  {banks.map((bank) => <option key={`${bank.country}-${bank.name}`} value={bank.name}>{bank.name}</option>)}
-                </select>
+              <Field label="Bank oder Sparkasse" hint={`${banks.length} Banken. Tippe einen Namen oder Ort, um zu suchen.`}>
+                <SearchSelect
+                  value={selectedBank}
+                  onChange={(value) => { setSelectedBank(value); setConsentGiven(false); }}
+                  options={banks.map((bank) => ({ value: bank.name, label: bank.name }))}
+                  placeholder="Bank suchen …"
+                  emptyText="Keine Bank gefunden."
+                />
               </Field>
               <div className="ui-page-actions">
-                <Button variant="primary" onClick={startConsent} disabled={!selectedBank || connecting}>
-                  {connecting ? "Weiterleitung wird vorbereitet" : "Zur Bank weiter"}
-                </Button>
-                <Button variant="ghost" onClick={() => setConnectOpen(false)} disabled={connecting}>Abbrechen</Button>
+                <Button variant="primary" onClick={() => setConnectStep("consent")} disabled={!selectedBank}>Weiter zur Einwilligung</Button>
+                <Button variant="ghost" onClick={() => setConnectStep("closed")}>Abbrechen</Button>
               </div>
             </div>
           )}
         </Card>
       ) : null}
 
+      {connectStep === "consent" ? (
+        <Card title="Einwilligung" description="Lies das, bevor du das Konto verbindest." aria-busy={connecting}>
+          <div className="ui-form">
+            <Facts stacked items={bankConsentPoints(selectedBank)} />
+            <label className="ui-check">
+              <input type="checkbox" checked={consentGiven} onChange={(event) => setConsentGiven(event.target.checked)} disabled={connecting} />
+              <span>Ich willige ein, dass Abi Vault Kontostand und Umsätze dieses Kontos abruft.</span>
+            </label>
+            <div className="ui-page-actions">
+              <Button variant="primary" onClick={startConsent} disabled={!consentGiven || connecting}>
+                {connecting ? "Weiterleitung wird vorbereitet" : "Zur Bank weiter"}
+              </Button>
+              <Button variant="ghost" onClick={() => { setConsentGiven(false); setConnectStep("bank"); }} disabled={connecting}>Zurück</Button>
+            </div>
+          </div>
+        </Card>
+      ) : null}
+
       {loading ? (
         <Card flush><SkeletonRows rows={3} label="Bankverbindungen werden geladen." /></Card>
-      ) : snapshot.connections.length === 0 ? (
-        !connectOpen ? (
+      ) : loadFailed ? null : snapshot.connections.length === 0 ? (
+        connectStep === "closed" ? (
           <Card>
             <EmptyState
               icon={<Landmark />}
@@ -339,13 +323,23 @@ export function BankConnectionsDashboard({ enabled }: { enabled: boolean }) {
       ) : (
         snapshot.connections.map((connection) => {
           const status = statusLabel(connection.status);
-          const accounts = accountsByConnection.get(connection.id) ?? [];
+          const accounts = snapshot.accounts.filter((account) => account.bank_connection_id === connection.id);
           const busy = busyConnection === connection.id;
+          /* An unfinished setup shows no consent date. */
+          const consented = connection.status === "pending" || connection.status === "failed" ? null : formatDay(connection.consented_at);
+          const expires = formatDay(connection.consent_expires_at);
           return (
             <Card
               key={connection.id}
               title={connection.institution_name || "Bankverbindung"}
-              description={<Status tone={status.tone}>{status.label}</Status>}
+              description={
+                <>
+                  <Status tone={status.tone}>{status.label}</Status>
+                  {consented ? ` · Zugestimmt am ${consented}` : ""}
+                  {expires && connection.status === "active" ? ` · gültig bis ${expires}` : ""}
+                  {connection.status === "active" && connection.last_error_code ? " · Letzter Abruf fehlgeschlagen" : ""}
+                </>
+              }
               flush
               clip
               actions={
@@ -355,9 +349,9 @@ export function BankConnectionsDashboard({ enabled }: { enabled: boolean }) {
                       <RefreshCw aria-hidden="true" /> {busy ? "Aktualisiere" : "Synchronisieren"}
                     </Button>
                   ) : null}
-                  {connection.status !== "disconnected" && connection.status !== "revoked" ? (
-                    <Button size="sm" variant="danger" onClick={() => disconnect(connection.id)} disabled={busy}>Trennen</Button>
-                  ) : null}
+                  <Button size="sm" variant="danger" onClick={() => setConfirmation({ kind: "revoke", connection })} disabled={busy}>
+                    {removalLabel(connection.status)}
+                  </Button>
                 </>
               }
             >
@@ -370,7 +364,7 @@ export function BankConnectionsDashboard({ enabled }: { enabled: boolean }) {
                       key={account.id}
                       leading={<Tile><Landmark /></Tile>}
                       title={account.display_name}
-                      subtitle={`${account.iban_masked || "IBAN verborgen"} · Stand: ${formatDate(account.last_synced_at || connection.last_succeeded_at)}`}
+                      subtitle={`${account.iban_masked || "IBAN verborgen"} · Stand: ${formatDateTime(account.last_synced_at || connection.last_succeeded_at)}`}
                       trailing={<span className="ui-amount">{formatMoney(account.balance_minor, account.currency)}</span>}
                     />
                   ))}
@@ -381,38 +375,73 @@ export function BankConnectionsDashboard({ enabled }: { enabled: boolean }) {
         })
       )}
 
-      <Section title="Buchungsvorschläge" count={snapshot.suggestions.length ? `${snapshot.suggestions.length} offen` : undefined}>
-        <Card flush clip>
-          {snapshot.suggestions.length === 0 ? (
-            <EmptyState size="sm" title="Keine offenen Vorschläge" />
-          ) : (
-            <List>
-              {snapshot.suggestions.map((suggestion) => {
-                const account = accountById.get(suggestion.bank_account_id);
-                const outgoing = Number(suggestion.amount_minor) < 0;
-                const busy = busyTransaction === suggestion.id;
-                return (
-                  <Row
-                    key={suggestion.id}
-                    className="ui-row-wrap"
-                    leading={<Tile>{outgoing ? <ArrowUpRight /> : <ArrowDownLeft />}</Tile>}
-                    title={suggestion.counterparty || suggestion.description || "Bankumsatz"}
-                    subtitle={`${formatDate(suggestion.booked_at)}${account ? ` · ${account.display_name}` : ""} · ${suggestion.description}`}
-                    trailing={<span className="ui-amount">{formatMoney(suggestion.amount_minor, suggestion.currency)}</span>}
-                    actions={
-                      <>
-                        <Button size="sm" onClick={() => reviewSuggestion(suggestion.id, "approve")} disabled={busy}>Freigeben</Button>
-                        <Button size="sm" variant="ghost" onClick={() => reviewSuggestion(suggestion.id, "dismiss")} disabled={busy}>Verwerfen</Button>
-                      </>
-                    }
-                  />
-                );
-              })}
-            </List>
-          )}
-        </Card>
-        <p className="ui-label-muted">Eine Freigabe erstellt keine Buchung im Kassenbuch. Sie dokumentiert nur die Prüfung.</p>
-      </Section>
+      {!loading && !loadFailed ? (
+        <Section title="Buchungsvorschläge" count={snapshot.suggestions.length ? `${snapshot.suggestions.length} offen` : undefined}>
+          <Card flush clip>
+            {snapshot.suggestions.length === 0 ? (
+              <EmptyState size="sm" title="Keine offenen Vorschläge" />
+            ) : (
+              <List>
+                {snapshot.suggestions.map((suggestion) => {
+                  const account = accountById.get(suggestion.bank_account_id);
+                  return (
+                    <Row
+                      key={suggestion.id}
+                      className="ui-row-wrap"
+                      leading={<DateMark date={localDay(suggestion.booked_at)} />}
+                      title={suggestion.counterparty || suggestion.description}
+                      subtitle={[suggestion.counterparty ? suggestion.description : null, snapshot.accounts.length > 1 ? account?.display_name : null].filter(Boolean).join(" · ") || undefined}
+                      trailing={<span className="ui-amount">{formatMoney(suggestion.amount_minor, suggestion.currency)}</span>}
+                      actions={
+                        <>
+                          <Button size="sm" onClick={() => openAccept(suggestion)}>Annehmen</Button>
+                          <Button size="sm" variant="ghost" onClick={() => setConfirmation({ kind: "dismiss", suggestion })}>Verwerfen</Button>
+                        </>
+                      }
+                    />
+                  );
+                })}
+              </List>
+            )}
+          </Card>
+        </Section>
+      ) : null}
+
+      {confirmation ? (
+        <Dialog
+          label={confirmation.kind === "revoke" ? removalLabel(confirmation.connection.status) : "Vorschlag verwerfen"}
+          size="sm"
+          onClose={() => { if (!saving) setConfirmation(null); }}
+        >
+          <ModalHeader
+            title={confirmation.kind === "revoke" ? `${removalLabel(confirmation.connection.status)}?` : "Vorschlag verwerfen?"}
+            description={confirmation.kind === "revoke"
+              ? "Der Abruf endet sofort. Die Verbindung, ihre Konten und alle Vorschläge werden gelöscht. Angenommene Buchungen bleiben im Kassenbuch."
+              : "Aus diesem Umsatz wird keine Buchung. Er wird nicht erneut vorgeschlagen, solange diese Verbindung besteht."}
+            closeDisabled={saving}
+          />
+          <ModalFooter>
+            <ModalCancel disabled={saving} />
+            <Button variant="danger" onClick={confirm} disabled={saving} aria-busy={saving}>
+              {saving ? "Bitte warten …" : confirmation.kind === "revoke" ? removalLabel(confirmation.connection.status) : "Verwerfen"}
+            </Button>
+          </ModalFooter>
+        </Dialog>
+      ) : null}
+
+      {accepting ? (
+        <AcceptSuggestionDialog
+          suggestion={accepting}
+          snapshot={snapshot}
+          onClose={() => setAccepting(null)}
+          onAccepted={(warning) => {
+            setAccepting(null);
+            if (warning) setError(warning);
+            else setNotice("Die Buchung wurde gespeichert.");
+            void refresh().catch(() => {});
+          }}
+        />
+      ) : null}
     </Page>
   );
 }

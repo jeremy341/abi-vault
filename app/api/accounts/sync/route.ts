@@ -30,7 +30,8 @@ export async function POST(request: Request) {
     const status = result.error === "CONNECTION_NOT_FOUND" ? 404
       : result.error === "SYNC_RUN_CREATE_FAILED" ? 409
         : result.error === "CONNECTION_NOT_ACTIVE" || result.error === "CONSENT_EXPIRED" ? 409
-          : 502;
+          : result.error === "BANK_RATE_LIMIT" ? 429
+            : 502;
     return NextResponse.json({ error: result.error, ...(result.errorCode ? { code: result.errorCode } : {}) }, { status });
   }
   return NextResponse.json({ result }, { headers: { "Cache-Control": "no-store" } });

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { bankCountrySchema } from "@/features/accounts/actions/bank-data.validation";
 import { getOpenBankingProvider } from "@/lib/open-banking/provider";
-import { requireBankDataAccess, safeBankText } from "../_shared";
+import { bankErrorCode, requireBankDataAccess, safeBankText } from "../_shared";
 
 export const dynamic = "force-dynamic";
 
@@ -14,14 +14,13 @@ export async function GET(request: Request) {
 
   try {
     const banks = await getOpenBankingProvider().listBanks(country.data);
-    return NextResponse.json({ banks: banks
-      .filter((bank) => bank.services.some((service) => service.toUpperCase() === "AIS"))
-      .map((bank) => ({
+    return NextResponse.json({ banks: banks.map((bank) => ({
       name: safeBankText(bank.name, 120) || "Bank",
       country: bank.country,
-      services: bank.services.filter((service) => service.toUpperCase() === "AIS"),
     })) }, { headers: { "Cache-Control": "no-store" } });
-  } catch {
-    return NextResponse.json({ error: "BANK_LIST_UNAVAILABLE" }, { status: 502 });
+  } catch (error) {
+    const code = bankErrorCode(error);
+    const setupProblem = code === "ENABLE_BANKING_NOT_CONFIGURED" || code === "ENABLE_BANKING_PRIVATE_KEY_INVALID";
+    return NextResponse.json({ error: setupProblem ? code : "BANK_LIST_UNAVAILABLE" }, { status: 502 });
   }
 }

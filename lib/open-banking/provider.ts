@@ -10,6 +10,8 @@ export function isBankDataEnabled() {
 }
 
 export function getOpenBankingProvider(): OpenBankingProvider {
-  if (process.env.ABI_VAULT_BANK_PROVIDER === "fake" || isLocalMode()) return new FakeProvider();
+  const configured = process.env.ABI_VAULT_BANK_PROVIDER;
+  /* Local mode has no sign-in, so it only talks to a real bank when that is asked for by name. */
+  if (configured === "fake" || (isLocalMode() && configured !== "enable_banking")) return new FakeProvider();
   return new EnableBankingProvider();
 }

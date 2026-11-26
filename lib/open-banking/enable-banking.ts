@@ -4,26 +4,51 @@ import { createHash, sign } from "node:crypto";
 import { accountDisplayName, applyCreditDebitIndicator, decimalToMinor, maskIban, redactSensitiveText } from "./normalization";
 import {
   OpenBankingProviderError,
+  SESSION_GONE_CODES,
+  type AuthorizedSession,
   type BankInstitution,
   type ConsentRequest,
   type OpenBankingProvider,
   type ProviderAccount,
   type ProviderBalance,
   type ProviderTransaction,
+  type SessionAccountRef,
   type TransactionRange,
 } from "./types";
 
+/* API reference: https://enablebanking.com/docs/api/reference/ */
+
 type JsonRecord = Record<string, unknown>;
+
+/* A personal login page at the bank. The free tier only covers private account holders. */
+const PSU_TYPE = "personal";
+const MAX_TRANSACTION_PAGES = 50;
+/* Booked first, then intraday, then whatever the bank offers. */
+const BALANCE_PRIORITY = ["CLBD", "ITBD", "XPCD", "ITAV", "CLAV", "OPBD"];
+const SESSION_STATUS_CODES: Record<string, string> = {
+  EXPIRED: "EXPIRED_SESSION",
+  REVOKED: "REVOKED_SESSION",
+  CLOSED: "CLOSED_SESSION",
+};
 
 function record(value: unknown): JsonRecord {
   return value && typeof value === "object" && !Array.isArray(value) ? value as JsonRecord : {};
 }
 
-function stringValue(...values: unknown[]) {
+function list(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function text(...values: unknown[]) {
   for (const value of values) {
     if (typeof value === "string" && value.trim()) return value.trim();
   }
   return "";
+}
+
+function currencyCode(value: unknown) {
+  const code = text(value).toUpperCase();
+  return /^[A-Z]{3}$/.test(code) ? code : "";
 }
 
 function base64UrlJson(value: unknown) {
@@ -52,32 +77,115 @@ export function createEnableBankingJwt(nowSeconds = Math.floor(Date.now() / 1000
   return `${unsigned}.${signature.toString("base64url")}`;
 }
 
+function parseAccount(value: unknown, institutionName: string): ProviderAccount[] {
+  const account = record(value);
+  const id = text(account.uid);
+  const stableId = text(account.identification_hash);
+  /* Without a uid the bank does not let this session read the account. */
+  if (!id || !stableId) return [];
+  return [{
+    id,
+    stableId,
+    institutionName,
+    /* `name` is usually the account holder, so it is not used as a label. */
+    name: accountDisplayName({ product: account.product, details: account.details }),
+    ibanMasked: maskIban(record(account.account_id).iban),
+    currency: currencyCode(account.currency) || "EUR",
+  }];
+}
+
+type ParsedTransaction = Omit<ProviderTransaction, "externalId"> & { identity: string };
+
+function parseTransaction(value: unknown): ParsedTransaction | null {
+  const transaction = record(value);
+  if (text(transaction.status) !== "BOOK") return null;
+
+  const amount = record(transaction.transaction_amount);
+  const currency = currencyCode(amount.currency);
+  const indicator = text(transaction.credit_debit_indicator);
+  const bookedAt = text(transaction.booking_date, transaction.value_date, transaction.transaction_date).slice(0, 10);
+  /* A booked entry that cannot be read must fail the sync, not silently disappear. */
+  if (!currency || (indicator !== "CRDT" && indicator !== "DBIT") || !/^\d{4}-\d{2}-\d{2}$/.test(bookedAt)) {
+    throw new OpenBankingProviderError("ENABLE_BANKING_INVALID_TRANSACTION");
+  }
+  let amountMinor: number;
+  try {
+    amountMinor = applyCreditDebitIndicator(decimalToMinor(amount.amount), indicator);
+  } catch {
+    throw new OpenBankingProviderError("ENABLE_BANKING_INVALID_TRANSACTION");
+  }
+  if (amountMinor === 0) return null;
+
+  const remittance = list(transaction.remittance_information)
+    .filter((part): part is string => typeof part === "string" && Boolean(part.trim()))
+    .join(" ");
+  /* The other side of the payment: who received our money, or who sent it. */
+  const otherParty = text(record(indicator === "DBIT" ? transaction.creditor : transaction.debtor).name);
+  const description = redactSensitiveText(
+    text(remittance, record(transaction.bank_transaction_code).description),
+    500,
+  ) || "Bankumsatz";
+
+  /* `entry_reference` is stable across sessions. `transaction_id` is not, so it is never used. */
+  const entryReference = text(transaction.entry_reference);
+  const identity = entryReference
+    ? `ref:${entryReference}`
+    : `fp:${createHash("sha256").update(JSON.stringify([
+      bookedAt,
+      text(transaction.value_date),
+      amountMinor,
+      currency,
+      otherParty,
+      remittance,
+      text(transaction.reference_number),
+    ])).digest("hex")}`;
+
+  return {
+    identity,
+    amountMinor,
+    currency,
+    counterparty: redactSensitiveText(otherParty, 120) || null,
+    description,
+    bookedAt,
+  };
+}
+
 export class EnableBankingProvider implements OpenBankingProvider {
   private baseUrl() {
     return (process.env.ENABLE_BANKING_BASE_URL || "https://api.enablebanking.com").replace(/\/+$/, "");
   }
 
   private async request(path: string, init: RequestInit = {}): Promise<unknown> {
+    const authorization = `Bearer ${createEnableBankingJwt()}`;
     let response: Response;
     try {
       response = await fetch(`${this.baseUrl()}${path}`, {
         ...init,
         headers: {
           accept: "application/json",
-          authorization: `Bearer ${createEnableBankingJwt()}`,
+          authorization,
           ...(init.body ? { "content-type": "application/json" } : {}),
           ...init.headers,
         },
-        signal: init.signal ?? AbortSignal.timeout(15_000),
+        signal: init.signal ?? AbortSignal.timeout(30_000),
         cache: "no-store",
       });
-    } catch (error) {
-      if (error instanceof OpenBankingProviderError) throw error;
+    } catch {
       throw new OpenBankingProviderError("ENABLE_BANKING_NETWORK_ERROR");
     }
 
     if (!response.ok) {
-      throw new OpenBankingProviderError("ENABLE_BANKING_REQUEST_FAILED", response.status);
+      /* Only the machine-readable code is kept; messages and details may contain account data. */
+      let code = "";
+      try {
+        code = text(record(await response.json()).error);
+      } catch {
+        code = "";
+      }
+      throw new OpenBankingProviderError(
+        /^[A-Z0-9_]{1,80}$/.test(code) ? code : "ENABLE_BANKING_REQUEST_FAILED",
+        response.status,
+      );
     }
     if (response.status === 204) return null;
     try {
@@ -88,21 +196,19 @@ export class EnableBankingProvider implements OpenBankingProvider {
   }
 
   async listBanks(country: string): Promise<BankInstitution[]> {
-    const query = new URLSearchParams({ country: country.toUpperCase() });
+    const query = new URLSearchParams({ country: country.toUpperCase(), psu_type: PSU_TYPE, service: "AIS" });
     const response = record(await this.request(`/aspsps?${query.toString()}`));
-    const banks = Array.isArray(response.aspsps) ? response.aspsps : [];
-    return banks.flatMap((item) => {
+    return list(response.aspsps).flatMap((item) => {
       const bank = record(item);
-      const name = stringValue(bank.name);
-      const bankCountry = stringValue(bank.country).toUpperCase();
+      const name = text(bank.name);
+      const bankCountry = text(bank.country).toUpperCase();
       if (!name || !bankCountry) return [];
+      const maximum = bank.maximum_consent_validity;
       return [{
         name,
         country: bankCountry,
-        logoUrl: typeof bank.logo === "string" ? bank.logo : null,
-        services: Array.isArray(bank.services)
-          ? bank.services.filter((service): service is string => typeof service === "string")
-          : [],
+        logoUrl: text(bank.logo) || null,
+        maxConsentValiditySeconds: typeof maximum === "number" && maximum > 0 ? maximum : null,
       }];
     });
   }
@@ -111,132 +217,112 @@ export class EnableBankingProvider implements OpenBankingProvider {
     const response = record(await this.request("/auth", {
       method: "POST",
       body: JSON.stringify({
-        access: { balances: true, transactions: true, validUntil: input.validUntil },
+        access: { balances: true, transactions: true, valid_until: input.validUntil },
         aspsp: { name: input.aspspName, country: input.country.toUpperCase() },
-        psuType: "PERSONAL",
-        redirectUri: input.redirectUrl,
         state: input.state,
+        redirect_url: input.redirectUrl,
+        psu_type: PSU_TYPE,
         language: "de",
       }),
     }));
-    const redirectUrl = stringValue(response.authorizationUri, response.url);
-    if (!redirectUrl || !redirectUrl.startsWith("https://")) {
+    const redirectUrl = text(response.url);
+    if (!redirectUrl.startsWith("https://")) {
       throw new OpenBankingProviderError("ENABLE_BANKING_INVALID_AUTHORIZATION_URL");
     }
     return { redirectUrl };
   }
 
-  async handleCallback(input: { code: string }) {
+  async handleCallback(input: { code: string }): Promise<AuthorizedSession> {
     const response = record(await this.request("/sessions", {
       method: "POST",
       body: JSON.stringify({ code: input.code }),
     }));
-    const sessionId = stringValue(response.sessionId);
+    const sessionId = text(response.session_id);
     if (!sessionId) throw new OpenBankingProviderError("ENABLE_BANKING_SESSION_MISSING");
-    const expires = stringValue(record(response.access).validUntil, response.validUntil, response.expiresAt);
-    return { sessionId, consentExpiresAt: expires || null };
+    const institutionName = text(record(response.aspsp).name) || "Bankkonto";
+    return {
+      sessionId,
+      consentExpiresAt: text(record(response.access).valid_until) || null,
+      accounts: list(response.accounts).flatMap((value) => parseAccount(value, institutionName)),
+    };
   }
 
-  async getAccounts(sessionId: string): Promise<ProviderAccount[]> {
+  async getSessionAccounts(sessionId: string): Promise<SessionAccountRef[]> {
     const response = record(await this.request(`/sessions/${encodeURIComponent(sessionId)}`));
-    if (response.status !== "AUTHORIZED") throw new OpenBankingProviderError("ENABLE_BANKING_SESSION_NOT_AUTHORIZED");
-    const aspsp = record(response.aspsp);
-    const institutionName = stringValue(aspsp.name) || "Bankkonto";
-    const rows = Array.isArray(response.accounts) ? response.accounts : [];
-    return rows.flatMap((value) => {
+    const status = text(response.status);
+    if (status !== "AUTHORIZED") {
+      throw new OpenBankingProviderError(SESSION_STATUS_CODES[status] ?? "ENABLE_BANKING_SESSION_NOT_AUTHORIZED");
+    }
+    return list(response.accounts_data).flatMap((value) => {
       const account = record(value);
-      const id = stringValue(account.accountId, account.uid);
-      if (!id) return [];
-      const identifications = Array.isArray(account.identifications) ? account.identifications : [];
-      const iban = identifications
-        .map(record)
-        .find((identification) => stringValue(identification.schemeName).toUpperCase() === "IBAN")
-        ?.identification;
-      const balanceCurrency = stringValue(account.currency).toUpperCase();
-      return [{
-        id,
-        institutionName,
-        name: accountDisplayName(account),
-        ibanMasked: maskIban(iban),
-        currency: /^[A-Z]{3}$/.test(balanceCurrency) ? balanceCurrency : "EUR",
-      }];
+      const id = text(account.uid);
+      const stableId = text(account.identification_hash);
+      return id && stableId ? [{ id, stableId }] : [];
     });
   }
 
-  async getBalances(_sessionId: string, accountId: string): Promise<ProviderBalance[]> {
+  async getBalances(accountId: string): Promise<ProviderBalance[]> {
     const response = record(await this.request(`/accounts/${encodeURIComponent(accountId)}/balances`));
-    const rows = Array.isArray(response.balances) ? response.balances : [];
-    return rows.flatMap((value) => {
+    const balances = list(response.balances).flatMap((value) => {
       const balance = record(value);
-      const amount = record(balance.balanceAmount ?? balance.balance_amount);
-      const rawAmount = stringValue(amount.amount);
-      if (!rawAmount) return [];
+      const amount = record(balance.balance_amount);
+      const currency = currencyCode(amount.currency);
+      if (!currency) return [];
       try {
-        const baseAmount = decimalToMinor(rawAmount);
         return [{
-          amountMinor: applyCreditDebitIndicator(baseAmount, balance.creditDebitIndicator ?? balance.credit_debit_indicator),
-          currency: stringValue(amount.currency).toUpperCase() || "EUR",
-          updatedAt: stringValue(balance.referenceDate, balance.reference_date) || new Date().toISOString(),
-          balanceType: stringValue(balance.balanceType, balance.balance_type) || "UNKNOWN",
+          amountMinor: decimalToMinor(amount.amount),
+          currency,
+          updatedAt: text(balance.last_change_date_time, balance.reference_date) || new Date().toISOString(),
+          balanceType: text(balance.balance_type) || "OTHR",
         }];
       } catch {
         return [];
       }
     });
+    const rank = (balance: ProviderBalance) => {
+      const index = BALANCE_PRIORITY.indexOf(balance.balanceType);
+      return index === -1 ? BALANCE_PRIORITY.length : index;
+    };
+    /* Best balance first. */
+    return balances.sort((left, right) => rank(left) - rank(right));
   }
 
-  async getTransactions(_sessionId: string, accountId: string, range?: TransactionRange): Promise<ProviderTransaction[]> {
-    const transactions: ProviderTransaction[] = [];
-    let continuationKey: string | undefined;
-    for (let page = 0; page < 10; page += 1) {
+  async getTransactions(accountId: string, range?: TransactionRange): Promise<ProviderTransaction[]> {
+    const parsed: ParsedTransaction[] = [];
+    let continuationKey = "";
+    for (let page = 0; ; page += 1) {
+      if (page === MAX_TRANSACTION_PAGES) throw new OpenBankingProviderError("ENABLE_BANKING_TOO_MANY_PAGES");
       const query = new URLSearchParams();
-      if (range?.dateFrom) query.set("dateFrom", range.dateFrom);
-      if (range?.dateTo) query.set("dateTo", range.dateTo);
-      if (continuationKey) query.set("continuationKey", continuationKey);
+      if (range?.dateFrom) query.set("date_from", range.dateFrom);
+      if (range?.dateTo) query.set("date_to", range.dateTo);
+      if (continuationKey) query.set("continuation_key", continuationKey);
       const suffix = query.size ? `?${query.toString()}` : "";
       const response = record(await this.request(`/accounts/${encodeURIComponent(accountId)}/transactions${suffix}`));
-      const rows = Array.isArray(response.transactions) ? response.transactions : [];
-      for (const value of rows) {
-        const transaction = record(value);
-        const amount = record(transaction.transactionAmount ?? transaction.transaction_amount ?? transaction.amount);
-        const rawAmount = stringValue(amount.amount, transaction.amount);
-        if (!rawAmount) continue;
-        const bookedAt = stringValue(
-          transaction.bookingDate,
-          transaction.bookingDateTime,
-          transaction.booking_date,
-          transaction.booking_date_time,
-          transaction.valueDate,
-          transaction.value_date,
-        ).slice(0, 10);
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(bookedAt)) continue;
-        let amountMinor: number;
-        try {
-          amountMinor = applyCreditDebitIndicator(decimalToMinor(rawAmount), transaction.creditDebitIndicator ?? transaction.credit_debit_indicator);
-        } catch {
-          continue;
-        }
-        const remittance = transaction.remittanceInformationUnstructuredArray ?? transaction.remittance_information_unstructured_array;
-        const description = redactSensitiveText(
-          stringValue(transaction.transactionInformation, transaction.transaction_information, transaction.remittanceInformationUnstructured, transaction.remittance_information_unstructured)
-            || (Array.isArray(remittance) ? remittance.filter((part) => typeof part === "string").join(" ") : "Bankumsatz"),
-          500,
-        ) || "Bankumsatz";
-        const counterparty = redactSensitiveText(
-          stringValue(record(transaction.creditor).name, record(transaction.debtor).name, transaction.counterparty),
-          120,
-        ) || null;
-        const providerId = stringValue(transaction.transactionId, transaction.entryReference, transaction.transactionIdentification, transaction.transaction_id);
-        const externalId = providerId || createHash("sha256").update(JSON.stringify({ bookedAt, amountMinor, description, counterparty })).digest("hex");
-        transactions.push({ externalId, amountMinor, counterparty, description, bookedAt });
+      for (const value of list(response.transactions)) {
+        const transaction = parseTransaction(value);
+        if (transaction) parsed.push(transaction);
       }
-      continuationKey = stringValue(response.continuationKey, response.continuation_key) || undefined;
-      if (!continuationKey || rows.length === 0) break;
+      /* A page can be empty and still be followed by more pages. */
+      continuationKey = text(response.continuation_key);
+      if (!continuationKey) break;
     }
-    return transactions;
+
+    /* Two identical payments on one day are two payments, so repeats are numbered. */
+    const seen = new Map<string, number>();
+    return parsed.map(({ identity, ...transaction }) => {
+      const occurrence = (seen.get(identity) ?? 0) + 1;
+      seen.set(identity, occurrence);
+      return { ...transaction, externalId: occurrence === 1 ? identity : `${identity}#${occurrence}` };
+    });
   }
 
   async revokeConsent(sessionId: string) {
-    await this.request(`/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
+    try {
+      await this.request(`/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
+    } catch (error) {
+      /* Already closed, expired or revoked at the bank: nothing left to revoke. */
+      if (error instanceof OpenBankingProviderError && (error.status === 404 || SESSION_GONE_CODES.has(error.code))) return;
+      throw error;
+    }
   }
 }

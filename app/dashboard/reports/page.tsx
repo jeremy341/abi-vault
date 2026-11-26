@@ -143,6 +143,8 @@ export default function ReportsPage() {
       {reportError ? <Alert tone="danger">{reportError}</Alert> : null}
       {exportMessage ? <Alert>{exportMessage}</Alert> : null}
 
+      {reportError && !loading ? null : (
+      <>
       <Hero
         label="Ergebnis aus Einnahmen und Ausgaben"
         value={<LoadingText loading={loading}>{reportKpis.net}</LoadingText>}
@@ -234,6 +236,9 @@ export default function ReportsPage() {
           />
         </Card>
       </div>
+
+      </>
+      )}
 
       <Section title="Export" className="ui-anchor">
         <Card flush clip id="export">

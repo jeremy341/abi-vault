@@ -141,6 +141,10 @@
   .ui-review-preview, .ui-review-preview iframe { min-height: 16rem; }
 }
 
+@layer components {
+  .ui-card-body:not([data-flush]) .ui-skeleton-row { padding-inline: 0; }
+}
+
 /* Every touch target is at least 44px for fingers. */
 @media (pointer: coarse) {
   .ui-tabs > .ui-tab { height: 2.75rem; }

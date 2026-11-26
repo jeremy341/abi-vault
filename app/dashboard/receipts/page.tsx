@@ -465,6 +465,7 @@ export default function ReceiptsPage() {
   }
 
   const statusCount = (value: string) => (value === "Alle" ? items.length : items.filter((item) => item.status === value).length);
+  const unavailable = Boolean(loadError) && !items.length;
   const openUpload = () => { setUploadError(""); setModalOpen(true); };
   const resetFilters = () => { setQuery(""); setStatus("Alle"); setPeriod("Alle"); setPage(1); };
 
@@ -487,7 +488,7 @@ export default function ReceiptsPage() {
         label="Belegstatus"
         value={status}
         onChange={(value) => { setStatus(value); setPage(1); }}
-        items={statusOptions.map((option) => ({ value: option, label: option, count: loading ? undefined : statusCount(option) }))}
+        items={statusOptions.map((option) => ({ value: option, label: option, count: loading || unavailable ? undefined : statusCount(option) }))}
       />
 
       <div className="ui-toolbar">
@@ -510,7 +511,7 @@ export default function ReceiptsPage() {
 
       {loading && !items.length ? (
         <Card flush><SkeletonRows rows={4} label="Belege werden geladen…" /></Card>
-      ) : !visible.length ? (
+      ) : unavailable ? null : !visible.length ? (
         <Card>
           {items.length ? (
             <EmptyState icon={<Search />} title="Keine Belege gefunden" description="Ändere die Suche oder setze die Filter zurück." action={<Button onClick={resetFilters}>Filter zurücksetzen</Button>} />

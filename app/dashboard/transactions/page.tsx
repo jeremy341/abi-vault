@@ -216,7 +216,7 @@ export default function TransactionsPage() {
         if (active) setLoadError("Die Transaktionen konnten nicht geladen werden.");
       })
       .finally(() => {
-        if (active) { setTransactionsLoading(false); setRefreshing(false); }
+        if (active) { setTransactionsLoading(false); setWalletLoading(false); setRefreshing(false); }
       });
     return () => {
       active = false;
@@ -555,6 +555,8 @@ export default function TransactionsPage() {
   const dayGroups = groupByDay(visible, (item) => parseDate(item.date));
   const canCreate = !loading && Boolean(selectedCashRegisterId) && !loadError;
   const openCreate = () => { setEditing(null); setFormError(""); setNewTitle(""); setNewAmount(""); setAddOpen(true); };
+  const unavailable = Boolean(loadError) && !items.length;
+  const total = (value: number) => (unavailable ? "–" : euro(value));
   const trendDetail = (trend: Trend) => (trend.label === "—" ? undefined : `${trend.label} zum Vormonat`);
 
   return (
@@ -573,9 +575,9 @@ export default function TransactionsPage() {
       {loadError ? <Alert tone="danger">{loadError}</Alert> : null}
 
       <Metrics aria-label="Summen aller Buchungen">
-        <Metric label="Einnahmen" value={<LoadingText loading={loading}>{euro(totalIncome)}</LoadingText>} detail={trendDetail(trends.income)} />
-        <Metric label="Ausgaben" value={<LoadingText loading={loading}>{euro(totalExpense)}</LoadingText>} detail={trendDetail(trends.expense)} />
-        <Metric label="Saldo" value={<LoadingText loading={loading}>{euro(netBalance)}</LoadingText>} detail={trendDetail(trends.net)} />
+        <Metric label="Einnahmen" value={<LoadingText loading={loading}>{total(totalIncome)}</LoadingText>} detail={trendDetail(trends.income)} />
+        <Metric label="Ausgaben" value={<LoadingText loading={loading}>{total(totalExpense)}</LoadingText>} detail={trendDetail(trends.expense)} />
+        <Metric label="Saldo" value={<LoadingText loading={loading}>{total(netBalance)}</LoadingText>} detail={trendDetail(trends.net)} />
       </Metrics>
 
       <div className="ui-toolbar">
@@ -618,7 +620,7 @@ export default function TransactionsPage() {
 
       {loading && !items.length ? (
         <Card flush><SkeletonRows rows={6} label="Transaktionen werden geladen…" /></Card>
-      ) : !visible.length ? (
+      ) : unavailable ? null : !visible.length ? (
         <Card>
           {items.length ? (
             <EmptyState

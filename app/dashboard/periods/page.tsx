@@ -103,7 +103,7 @@ export default function PeriodsPage() {
       {loading && !periods.length ? (
         <Card flush><SkeletonRows rows={6} label="Buchungszeiträume werden geladen" /></Card>
       ) : null}
-      {!loading && !periods.length ? (
+      {!loading && !error && !periods.length ? (
         <Card><EmptyState icon={<LockOpen />} title="Keine Buchungszeiträume gefunden" /></Card>
       ) : null}
 

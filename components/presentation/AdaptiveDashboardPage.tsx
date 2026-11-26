@@ -92,7 +92,10 @@ export default function AdaptiveDashboardPage() {
   const nextGoal = goals.find((goal) => goal.progress < 100) ?? goals[0];
   const pending = loading && !snapshot;
 
-  const facts: HeroFact[] = [
+  /* Until a snapshot arrives nothing is known, so no fact may claim otherwise. */
+  const unknown = !snapshot;
+  const placeholder = loading ? "…" : "–";
+  const knownFacts: HeroFact[] = [
     {
       label: "Kassenprüfung",
       value: !hasCount ? "Offen" : countMatches ? "Stimmt" : "Abweichung",
@@ -102,7 +105,7 @@ export default function AdaptiveDashboardPage() {
     },
     {
       label: "Zu prüfen",
-      value: pending ? "…" : String(reviews.length),
+      value: String(reviews.length),
       tone: reviews.length ? "warning" : undefined,
       detail: reviews.length ? "Buchungen mit offenem Beleg" : "Alles geprüft",
       href: "/dashboard/transactions",
@@ -120,6 +123,10 @@ export default function AdaptiveDashboardPage() {
       href: "/dashboard/goals",
     },
   ];
+
+  const facts: HeroFact[] = unknown
+    ? knownFacts.map(({ label, href }) => ({ label, href, value: placeholder }))
+    : knownFacts;
 
   const today = new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
 
@@ -172,10 +179,12 @@ export default function AdaptiveDashboardPage() {
         }
         facts={facts}
       >
-        <Ratio
-          a={{ label: "Einnahmen", amount: income, text: formatEuro(income) }}
-          b={{ label: "Ausgaben", amount: expenses, text: formatEuro(expenses) }}
-        />
+        {unknown ? null : (
+          <Ratio
+            a={{ label: "Einnahmen", amount: income, text: formatEuro(income) }}
+            b={{ label: "Ausgaben", amount: expenses, text: formatEuro(expenses) }}
+          />
+        )}
         {cashWallet ? (
           <div className="ui-hero-actions">
             <Button size="sm" onClick={() => setCardPreviewOpen(true)}>
@@ -185,6 +194,7 @@ export default function AdaptiveDashboardPage() {
         ) : null}
       </Hero>
 
+      {unknown && !loading ? null : (
       <div className="ui-split">
         <Card
           title="Letzte Transaktionen"
@@ -276,6 +286,7 @@ export default function AdaptiveDashboardPage() {
           </Card>
         </div>
       </div>
+      )}
 
       {cardPreviewOpen && cashWallet ? (
         <Dialog label={`${cashWallet.name} anzeigen`} onClose={() => setCardPreviewOpen(false)} size="sm">

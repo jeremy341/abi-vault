@@ -113,7 +113,7 @@ export default function SettingsPage() {
           footer={
             <>
               <span className="ui-card-foot-hint" role="status" aria-live="polite">{statusMessage}</span>
-              <Button type="submit" variant="primary" disabled={loading || saving} aria-busy={saving}>
+              <Button type="submit" variant="primary" disabled={loading || saving || Boolean(loadError)} aria-busy={saving}>
                 {saving ? "Wird gespeichert …" : "Änderungen speichern"}
               </Button>
             </>

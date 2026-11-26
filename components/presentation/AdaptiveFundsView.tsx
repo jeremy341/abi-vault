@@ -138,7 +138,7 @@ export default function AdaptiveFundsView({
 
       {pending ? (
         <Card flush><SkeletonRows rows={4} label="Kassen werden geladen…" /></Card>
-      ) : !activeCard ? (
+      ) : error && !activeCard ? null : !activeCard ? (
         <Card>
           <EmptyState
             icon={<Banknote />}

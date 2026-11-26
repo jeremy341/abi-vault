@@ -279,7 +279,7 @@ export default function PeoplePage() {
                   ))}
                 </List>
               ) : (
-                <EmptyState icon={<Search />} title="Keine Mitglieder gefunden" />
+                <EmptyState icon={<Search />} title={loadError ? "Mitglieder nicht geladen" : "Keine Mitglieder gefunden"} />
               )}
             </LoadingCollection>
           </Card>
@@ -294,7 +294,7 @@ export default function PeoplePage() {
                   <span>{entry.access}</span>
                 </span>
               ),
-              value: loading ? "…" : people.filter((person) => person.role === entry.role).length,
+              value: loading ? "…" : loadError ? "–" : people.filter((person) => person.role === entry.role).length,
             }))}
           />
         </Card>

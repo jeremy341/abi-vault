@@ -278,7 +278,7 @@ export default function GoalsPage() {
 
       {pending ? (
         <Card flush><SkeletonRows rows={3} label="Ziele werden geladen…" /></Card>
-      ) : !goals.length ? (
+      ) : loadError && !goals.length ? null : !goals.length ? (
         <Card>
           <EmptyState
             icon={<Target />}

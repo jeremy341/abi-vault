@@ -413,6 +413,39 @@ export async function listMembersForCurrentOrganization() {
 export async function getReportKpisForCurrentOrganization() {
   const context = await requireClerkContext();
   const supabase = await createSupabaseServerClient();
+  const { data: membership } = await supabase
+    .from("committee_memberships")
+    .select("role")
+    .eq("organization_id", context.organizationId)
+    .eq("clerk_user_id", context.clerkUserId)
+    .eq("status", "active")
+    .maybeSingle();
+  if (!membership) return { ok: false as const, error: "FORBIDDEN" as const };
+
+  /* Students may see what is spent and received, nothing about registers, receipts or counts. */
+  if (membership.role === "student") {
+    const { data, error } = await supabase.from("transparency_transactions").select("public_type, amount_minor");
+    if (error) return { ok: false as const, error: "DATABASE_ERROR" as const };
+    let income = BigInt(0);
+    let expenses = BigInt(0);
+    for (const item of data ?? []) {
+      if (item.public_type === "income") income += BigInt(String(item.amount_minor));
+      if (item.public_type === "expense") expenses += BigInt(String(item.amount_minor));
+    }
+    return {
+      ok: true as const,
+      publicOnly: true as const,
+      incomeMinor: income.toString(),
+      expenseMinor: expenses.toString(),
+      netMinor: (income - expenses).toString(),
+      liquidMinor: "0",
+      walletCount: 0,
+      reviewCount: 0,
+      reviewedReceiptCount: 0,
+      unassignedReceiptCount: 0,
+      reconciliationPercent: null,
+    };
+  }
   const [
     { data: transactions, error: transactionError },
     { data: wallets, error: walletError },
@@ -459,6 +492,7 @@ export async function getReportKpisForCurrentOrganization() {
     : null;
   return {
     ok: true as const,
+    publicOnly: false as const,
     incomeMinor: income.toString(),
     expenseMinor: expenses.toString(),
     netMinor: (income - expenses).toString(),

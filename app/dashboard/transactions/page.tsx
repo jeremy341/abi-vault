@@ -28,6 +28,7 @@ import {
   Tabs,
   type Tone,
 } from "@/components/kit";
+import { useAccess } from "@/components/auth/AccessProvider";
 import { BankInbox } from "@/components/accounts/BankInbox";
 import { AttachReceipt } from "@/components/receipts/AttachReceipt";
 import { Dialog } from "@/components/ui/dialog";
@@ -138,6 +139,8 @@ const signedEuro = (amount: number) => formatEuro(toCents(amount), { sign: "alwa
 const reviewTone = (status: string): Tone => (status === "Geprüft" ? "success" : status === "Ungültig" ? "danger" : "warning");
 
 export default function TransactionsPage() {
+  const { can } = useAccess();
+  const mayCreate = can("createTransactions");
   const { userId, orgId } = useAuth();
   const cacheScope = `${orgId ?? "no-org"}:${userId ?? "anonymous"}`;
   type DashboardResult = Awaited<ReturnType<typeof getDashboardSnapshot>>;
@@ -535,11 +538,11 @@ export default function TransactionsPage() {
     <Page
       title="Transaktionen"
       aria-busy={loading}
-      actions={
+      actions={mayCreate ? (
         <Button variant="primary" onClick={openCreate} disabled={!canCreate}>
           <Plus aria-hidden="true" /> Transaktion erfassen
         </Button>
-      }
+      ) : undefined}
     >
       <LoadingStatus loading={loading} label="Transaktionen werden geladen…" />
       {refreshing && !loading ? <span className="sr-only" role="status">Transaktionen werden aktualisiert…</span> : null}
@@ -551,10 +554,12 @@ export default function TransactionsPage() {
         <Metric label="Saldo" value={<LoadingText loading={loading}>{total(netBalance)}</LoadingText>} />
       </Metrics>
 
-      <BankInbox
-        bookings={items.map((item) => ({ id: String(item.id), title: item.title, amountMinor: toCents(item.amount), date: isoDay(item.date), fromBank: item.fromBank }))}
-        onBooked={reloadBookings}
-      />
+      {can("manageWallets") ? (
+        <BankInbox
+          bookings={items.map((item) => ({ id: String(item.id), title: item.title, amountMinor: toCents(item.amount), date: isoDay(item.date), fromBank: item.fromBank }))}
+          onBooked={reloadBookings}
+        />
+      ) : null}
 
       <div className="ui-toolbar">
         <label className="ui-input-wrap">
@@ -601,7 +606,7 @@ export default function TransactionsPage() {
               icon={<ReceiptText />}
               title="Noch keine Transaktionen"
               description="Die erste Einnahme oder Ausgabe erscheint hier."
-              action={<Button variant="primary" onClick={openCreate} disabled={!canCreate}>Transaktion erfassen</Button>}
+              action={mayCreate ? <Button variant="primary" onClick={openCreate} disabled={!canCreate}>Transaktion erfassen</Button> : undefined}
             />
           )}
         </Card>

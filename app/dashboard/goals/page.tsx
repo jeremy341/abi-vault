@@ -4,6 +4,7 @@ import { Plus, Target } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { Alert, Button, Card, EmptyState, GoalLine, Hero, List, Meter, Page, SkeletonRows } from "@/components/kit";
+import { useAccess } from "@/components/auth/AccessProvider";
 import { GoalDialog } from "@/components/goals/GoalDialog";
 import { LoadingStatus, LoadingText } from "@/components/ui/loading-state";
 import { getDashboardSnapshot } from "@/features/finance/actions/queries";
@@ -56,6 +57,8 @@ const euroPrecise = new Intl.NumberFormat("de-DE", {
 });
 
 export default function GoalsPage() {
+  const { can } = useAccess();
+  const mayManage = can("manageGoals");
   const { userId, orgId } = useAuth();
   const cacheScope = `${orgId ?? "no-org"}:${userId ?? "anonymous"}`;
   const initialSnapshot = getFinanceCacheState<DashboardResult>("dashboard-snapshot", cacheScope);
@@ -111,11 +114,11 @@ export default function GoalsPage() {
     <Page
       title="Ziele"
       aria-busy={loading}
-      actions={
+      actions={mayManage ? (
         <Button variant="primary" onClick={() => setOpen("new")} disabled={loading}>
           <Plus aria-hidden="true" /> Ziel hinzufügen
         </Button>
-      }
+      ) : undefined}
     >
       <LoadingStatus loading={loading} label="Ziele werden geladen…" />
       {loadError ? <Alert tone="danger">{loadError}</Alert> : null}
@@ -127,8 +130,8 @@ export default function GoalsPage() {
           <EmptyState
             icon={<Target />}
             title="Noch kein Sparziel"
-            description="Legt fest, wofür ihr sammelt, und bis wann."
-            action={<Button variant="primary" onClick={() => setOpen("new")}>Ziel hinzufügen</Button>}
+            description={mayManage ? "Legt fest, wofür ihr sammelt, und bis wann." : "Sobald das Komitee ein Ziel für alle freigibt, siehst du es hier."}
+            action={mayManage ? <Button variant="primary" onClick={() => setOpen("new")}>Ziel hinzufügen</Button> : undefined}
           />
         </Card>
       ) : (
@@ -147,14 +150,25 @@ export default function GoalsPage() {
           <Card flush clip>
             <List>
               {goals.map((goal) => (
-                <button type="button" className="ui-goal-row" key={goal.id} onClick={() => setOpen(goal.id)}>
-                  <GoalLine
-                    title={goal.title}
-                    progress={goal.progress}
-                    tone={goal.progress >= 100 ? "success" : undefined}
-                    detail={`${euroPrecise.format(goal.saved)} von ${euroPrecise.format(goal.target)} · bis ${goal.date}`}
-                  />
-                </button>
+                mayManage ? (
+                  <button type="button" className="ui-goal-row" key={goal.id} onClick={() => setOpen(goal.id)}>
+                    <GoalLine
+                      title={goal.title}
+                      progress={goal.progress}
+                      tone={goal.progress >= 100 ? "success" : undefined}
+                      detail={`${euroPrecise.format(goal.saved)} von ${euroPrecise.format(goal.target)} · bis ${goal.date}`}
+                    />
+                  </button>
+                ) : (
+                  <div className="ui-goal-row" key={goal.id}>
+                    <GoalLine
+                      title={goal.title}
+                      progress={goal.progress}
+                      tone={goal.progress >= 100 ? "success" : undefined}
+                      detail={`${euroPrecise.format(goal.saved)} von ${euroPrecise.format(goal.target)} · bis ${goal.date}`}
+                    />
+                  </div>
+                )
               ))}
             </List>
           </Card>

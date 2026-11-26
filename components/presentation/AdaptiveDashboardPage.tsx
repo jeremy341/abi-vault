@@ -21,6 +21,7 @@ import {
   Status,
   type HeroFact,
 } from "@/components/kit";
+import { useAccess } from "@/components/auth/AccessProvider";
 import { useDashboardSnapshot, type DashboardSnapshot } from "@/hooks/use-dashboard-snapshot";
 import { formatEuro } from "@/lib/ledger/format";
 import { balanceHistory } from "@/lib/ledger/history";
@@ -56,6 +57,9 @@ function totals(snapshot: DashboardSnapshot | null, walletId: string | undefined
 
 export default function AdaptiveDashboardPage() {
   const { snapshot, loading, error, retry } = useDashboardSnapshot();
+  const { can } = useAccess();
+  /* Students see the public view: the result, public bookings and goals, not registers or receipt checks. */
+  const committee = can("viewOperationalTransactions");
   const [selectedWalletId, setSelectedWalletId] = useState<string | null>(null);
 
   const transactions = snapshot?.transactions ?? [];
@@ -82,7 +86,7 @@ export default function AdaptiveDashboardPage() {
   /* Until a snapshot arrives nothing is known, so no fact may claim otherwise. */
   const unknown = !snapshot;
   const placeholder = loading ? "…" : "–";
-  const knownFacts: HeroFact[] = [
+  const knownFacts: HeroFact[] = committee ? [
     {
       label: "Kassenprüfung",
       value: !hasCount ? "Offen" : countMatches ? "Stimmt" : "Abweichung",
@@ -97,6 +101,9 @@ export default function AdaptiveDashboardPage() {
       detail: reviews.length ? "Buchungen" : "Alles geprüft",
       href: "/dashboard/transactions",
     },
+  ] : [
+    { label: "Buchungen", value: String(transactions.length), detail: "Öffentlich sichtbar", href: "/dashboard/transactions" },
+    { label: "Ziele", value: String(goals.length), detail: goals.length ? "Im Blick" : "Noch keine", href: "/dashboard/goals" },
   ];
 
   const facts: HeroFact[] = unknown
@@ -113,12 +120,16 @@ export default function AdaptiveDashboardPage() {
       aria-busy={loading}
       actions={
         <>
-          <ButtonLink href="/dashboard/transactions" variant="primary">
-            <Plus aria-hidden="true" /> Transaktion erfassen
-          </ButtonLink>
-          <ButtonLink href="/dashboard/receipts">
-            <ReceiptText aria-hidden="true" /> Beleg hochladen
-          </ButtonLink>
+          {can("createTransactions") ? (
+            <ButtonLink href="/dashboard/transactions" variant="primary">
+              <Plus aria-hidden="true" /> Transaktion erfassen
+            </ButtonLink>
+          ) : null}
+          {can("uploadReceipts") ? (
+            <ButtonLink href="/dashboard/receipts">
+              <ReceiptText aria-hidden="true" /> Beleg hochladen
+            </ButtonLink>
+          ) : null}
         </>
       }
     >
@@ -131,7 +142,7 @@ export default function AdaptiveDashboardPage() {
 
       <Hero
         label={
-          cashWallets.length > 1 ? (
+          !committee ? <span>Ergebnis</span> : cashWallets.length > 1 ? (
             <>
               <span>Kassenbestand</span>
               <Select
@@ -148,12 +159,12 @@ export default function AdaptiveDashboardPage() {
         }
         value={
           <LoadingText loading={pending}>
-            {cashWallet ? formatEuro(cashWallet.balanceMinor) : pending ? "0,00 €" : error ? "–" : "Keine Kasse"}
+            {!committee ? formatEuro(income - expenses) : cashWallet ? formatEuro(cashWallet.balanceMinor) : pending ? "0,00 €" : error ? "–" : "Keine Kasse"}
           </LoadingText>
         }
         facts={facts}
       >
-        {unknown || !cashWallet ? null : (
+        {unknown || !committee || !cashWallet ? null : (
           <BalanceSpark
             points={balanceHistory({ walletId: cashWallet.id, balanceMinor: Number(cashWallet.balanceMinor), movements: transactions, today: todayIso(), days: SPARK_DAYS })}
           />
@@ -191,7 +202,7 @@ export default function AdaptiveDashboardPage() {
                           <span className="ui-amount" data-tone={amount >= 0 ? "in" : undefined}>
                             {formatEuro(item.amountMinor, { sign: "always" })}
                           </span>
-                          {item.receipt && item.reviewStatus !== "Geprüft" ? (
+                          {committee && item.receipt && item.reviewStatus !== "Geprüft" ? (
                             <Status tone={item.reviewStatus === "Ungültig" ? "danger" : "warning"}>{item.reviewStatus}</Status>
                           ) : null}
                         </>
@@ -205,7 +216,7 @@ export default function AdaptiveDashboardPage() {
                 icon={<ReceiptText />}
                 title="Noch keine Transaktionen"
                 description="Die erste Einnahme oder Ausgabe erscheint hier."
-                action={<ButtonLink href="/dashboard/transactions" variant="primary">Transaktion erfassen</ButtonLink>}
+                action={can("createTransactions") ? <ButtonLink href="/dashboard/transactions" variant="primary">Transaktion erfassen</ButtonLink> : undefined}
               />
             )}
           </LoadingCollection>
@@ -252,7 +263,7 @@ export default function AdaptiveDashboardPage() {
                   icon={<Target />}
                   title="Noch kein Ziel"
                   description="Legt fest, wofür ihr sammelt."
-                  action={<ButtonLink href="/dashboard/goals">Ziel anlegen</ButtonLink>}
+                  action={can("manageGoals") ? <ButtonLink href="/dashboard/goals">Ziel anlegen</ButtonLink> : undefined}
                 />
               )}
             </LoadingCollection>

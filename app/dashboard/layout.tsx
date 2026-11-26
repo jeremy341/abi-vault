@@ -2,10 +2,11 @@ import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import ResponsiveDashboardShell from "@/components/presentation/ResponsiveDashboardShell";
 import { FinanceCacheLifecycle } from "@/components/finance-cache-lifecycle";
+import { AccessProvider } from "@/components/auth/AccessProvider";
 import { Page } from "@/components/kit";
 import { ensureCurrentOrganizationData } from "@/lib/auth/bootstrap";
+import { getAccess } from "@/lib/auth/access";
 import { isLocalMode } from "@/lib/auth/local";
-import { requirePermission } from "@/lib/auth/permissions-server";
 import { getMyRestriction } from "@/lib/auth/restriction";
 import { requireClerkContext } from "@/lib/auth/session";
 import { RestrictedScreen } from "@/components/admin/RestrictedScreen";
@@ -19,11 +20,15 @@ export default async function DashboardLayout({
     const { organizationId } = await requireClerkContext();
     const { restriction } = await getMyRestriction(organizationId);
     if (restriction) return <RestrictedScreen restriction={restriction} canSignOut={false} />;
+    /* The local account's role is read from the database like any other, so each role can be tried. */
+    const access = await getAccess();
     return (
-      <ResponsiveDashboardShell canManageBanking canAdmin>
-        <FinanceCacheLifecycle />
-        {children}
-      </ResponsiveDashboardShell>
+      <AccessProvider role={access.role} permissions={access.permissions}>
+        <ResponsiveDashboardShell>
+          <FinanceCacheLifecycle />
+          {children}
+        </ResponsiveDashboardShell>
+      </AccessProvider>
     );
   }
 
@@ -38,19 +43,16 @@ export default async function DashboardLayout({
     if (restriction) return <RestrictedScreen restriction={restriction} canSignOut />;
   }
   /* The role in the database decides; Clerk's role does not tell supervisors apart. */
-  const canManageBanking = orgId
-    ? await requirePermission("manageWallets").then(() => true, () => false)
-    : false;
-  const canAdmin = orgId
-    ? await requirePermission("manageMemberships").then(() => true, () => false)
-    : false;
+  const access = orgId ? await getAccess() : { role: null, permissions: [] };
 
   return (
-    <ResponsiveDashboardShell canManageBanking={canManageBanking} canAdmin={canAdmin}>
-      <FinanceCacheLifecycle />
-      {orgId ? children : (
-        <Page title="Kein Arbeitsbereich ausgewählt" width="narrow" description="Tritt dem Abi-Arbeitsbereich über einen Einladungslink bei oder wähle einen aktiven Arbeitsbereich aus." />
-      )}
-    </ResponsiveDashboardShell>
+    <AccessProvider role={access.role} permissions={access.permissions}>
+      <ResponsiveDashboardShell>
+        <FinanceCacheLifecycle />
+        {orgId ? children : (
+          <Page title="Kein Arbeitsbereich ausgewählt" width="narrow" description="Tritt dem Abi-Arbeitsbereich über einen Einladungslink bei oder wähle einen aktiven Arbeitsbereich aus." />
+        )}
+      </ResponsiveDashboardShell>
+    </AccessProvider>
   );
 }

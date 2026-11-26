@@ -22,6 +22,8 @@ import {
 import { AbiMark } from "@/components/AbiMark";
 import ThemeToggle from "@/components/ThemeToggle";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { useAccess } from "@/components/auth/AccessProvider";
+import type { Permission } from "@/features/auth/permissions";
 import { usePresentationMode } from "@/hooks/use-presentation-mode";
 
 /*
@@ -41,29 +43,28 @@ const ClerkUserButton = dynamic(
   { ssr: false },
 );
 
-type NavAccess = "admin" | "banking";
-
 type NavItem = {
   label: string;
   shortLabel?: string;
   href: string;
   icon: LucideIcon;
   group: "finance" | "administration";
-  access?: NavAccess;
+  /* Who sees this entry; the page itself checks again on the server. */
+  permission: Permission;
 };
 
 const navigationItems: NavItem[] = [
-  { label: "Übersicht", href: "/dashboard", icon: LayoutDashboard, group: "finance" },
-  { label: "Transaktionen", shortLabel: "Buchungen", href: "/dashboard/transactions", icon: ReceiptText, group: "finance" },
-  { label: "Belege", href: "/dashboard/receipts", icon: FileText, group: "finance" },
-  { label: "Kassen", shortLabel: "Kasse", href: "/dashboard/funds", icon: WalletCards, group: "finance" },
-  { label: "Ziele", href: "/dashboard/goals", icon: Target, group: "finance" },
-  { label: "Berichte", href: "/dashboard/reports", icon: BarChart3, group: "finance" },
-  { label: "Personen", href: "/dashboard/people", icon: Users, group: "administration" },
-  { label: "Zeiträume", href: "/dashboard/periods", icon: CalendarClock, group: "administration", access: "admin" },
-  { label: "Bankverbindungen", href: "/dashboard/connections", icon: Landmark, group: "administration", access: "banking" },
-  { label: "Admin", href: "/dashboard/admin", icon: ShieldCheck, group: "administration", access: "admin" },
-  { label: "Einstellungen", href: "/dashboard/settings", icon: Settings, group: "administration" },
+  { label: "Übersicht", href: "/dashboard", icon: LayoutDashboard, group: "finance", permission: "viewTransparency" },
+  { label: "Transaktionen", shortLabel: "Buchungen", href: "/dashboard/transactions", icon: ReceiptText, group: "finance", permission: "viewTransparency" },
+  { label: "Belege", href: "/dashboard/receipts", icon: FileText, group: "finance", permission: "viewReceipts" },
+  { label: "Kassen", shortLabel: "Kasse", href: "/dashboard/funds", icon: WalletCards, group: "finance", permission: "viewOperationalTransactions" },
+  { label: "Ziele", href: "/dashboard/goals", icon: Target, group: "finance", permission: "viewGoals" },
+  { label: "Berichte", href: "/dashboard/reports", icon: BarChart3, group: "finance", permission: "viewTransparency" },
+  { label: "Personen", href: "/dashboard/people", icon: Users, group: "administration", permission: "viewMembers" },
+  { label: "Zeiträume", href: "/dashboard/periods", icon: CalendarClock, group: "administration", permission: "lockPeriods" },
+  { label: "Bankverbindungen", href: "/dashboard/connections", icon: Landmark, group: "administration", permission: "manageWallets" },
+  { label: "Admin", href: "/dashboard/admin", icon: ShieldCheck, group: "administration", permission: "manageMemberships" },
+  { label: "Einstellungen", href: "/dashboard/settings", icon: Settings, group: "administration", permission: "viewSettings" },
 ];
 
 /* Routes that sit in the phone dock; everything else lives under "Mehr". */
@@ -172,7 +173,8 @@ function PhoneNavigation({ pathname, items }: { pathname: string; items: NavItem
   );
 }
 
-export default function ResponsiveDashboardShell({ children, canManageBanking, canAdmin }: { children: ReactNode; canManageBanking: boolean; canAdmin: boolean }) {
+export default function ResponsiveDashboardShell({ children }: { children: ReactNode }) {
+  const { can } = useAccess();
   const mode = usePresentationMode();
   const pathname = usePathname();
   const shellReady = useSyncExternalStore(subscribeToHydration, getClientHydrationState, getServerHydrationState);
@@ -180,11 +182,7 @@ export default function ResponsiveDashboardShell({ children, canManageBanking, c
   /* The server can't know the viewport, so it renders an empty frame. */
   if (!shellReady) return <div className="shell" aria-busy="true" />;
 
-  const visibleItems = navigationItems.filter((item) => {
-    if (item.access === "admin") return canAdmin;
-    if (item.access === "banking") return canManageBanking;
-    return true;
-  });
+  const visibleItems = navigationItems.filter((item) => can(item.permission));
 
   return (
     <div className="shell" data-presentation={mode}>

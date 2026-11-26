@@ -4,6 +4,7 @@ import { Download } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { BalanceChart, CashflowChart } from "@/components/reports/MoneyCharts";
+import { useAccess } from "@/components/auth/AccessProvider";
 import { Alert, Bars, Button, Card, EmptyState, Hero, Page, Section, Tabs } from "@/components/kit";
 import { getReportKpisForCurrentOrganization } from "@/features/finance/actions/queries";
 import { exportReport } from "@/features/reports/actions/export";
@@ -37,6 +38,8 @@ function ChartValues({ label, headers, rows }: { label: string; headers: string[
 
 export default function ReportsPage() {
   const { userId, orgId } = useAuth();
+  const { can } = useAccess();
+  const committee = can("viewOperationalTransactions");
   const cacheScope = `${orgId ?? "no-org"}:${userId ?? "anonymous"}`;
   const [months, setMonths] = useState<"3" | "6">("6");
   const [exportMessage, setExportMessage] = useState("");
@@ -48,6 +51,7 @@ export default function ReportsPage() {
   const [kpiError, setKpiError] = useState("");
   const [reportKpis, setReportKpis] = useState({
     income: "0,00 €",
+    incomeTotal: "0,00 €",
     expenses: "0,00 €",
     net: "0,00 €",
     review: "0",
@@ -67,6 +71,7 @@ export default function ReportsPage() {
         }
         setReportKpis({
           income: formatEuro(result.liquidMinor),
+          incomeTotal: formatEuro(result.incomeMinor),
           expenses: formatEuro(result.expenseMinor),
           net: formatEuro(result.netMinor),
           review: String(result.reviewCount),
@@ -106,7 +111,7 @@ export default function ReportsPage() {
     <Page
       title="Berichte"
       aria-busy={loading}
-      actions={
+      actions={can("exportData") ? (
         <>
           <Button variant="primary" onClick={() => { void prepareExport("Excel"); }}>
             <Download aria-hidden="true" /> Transaktionen als CSV
@@ -115,7 +120,7 @@ export default function ReportsPage() {
             <Download aria-hidden="true" /> Prüfprotokoll als CSV
           </Button>
         </>
-      }
+      ) : undefined}
     >
       <LoadingStatus loading={loading} label="Berichte werden geladen…" />
       {reportError ? <Alert tone="danger">{reportError}</Alert> : null}
@@ -126,7 +131,10 @@ export default function ReportsPage() {
       <Hero
         label="Ergebnis aus Einnahmen und Ausgaben"
         value={<LoadingText loading={loading}>{reportKpis.net}</LoadingText>}
-        facts={[
+        facts={!committee ? [
+          { label: "Einnahmen", value: reportKpis.incomeTotal, detail: "Alle sichtbaren Buchungen" },
+          { label: "Ausgaben", value: reportKpis.expenses, detail: "Alle sichtbaren Buchungen" },
+        ] : [
           /* The KPI query calls the cash on hand "income"; the label states what it is. */
           { label: "Kassenbestand", value: reportKpis.income, detail: "Aktive Kassen" },
           { label: "Ausgaben", value: reportKpis.expenses, detail: "Alle Buchungen" },
@@ -150,8 +158,8 @@ export default function ReportsPage() {
           )}
         </Card>
 
-        <div className="ui-split" data-stretch="true">
-          <Card title="Kassenbestand">
+        <div className={committee ? "ui-split" : undefined} data-stretch={committee ? "true" : undefined}>
+          {committee ? <Card title="Kassenbestand">
             {balance.length ? (
               <>
                 <BalanceChart data={balance} />
@@ -160,7 +168,7 @@ export default function ReportsPage() {
             ) : (
               <EmptyState size="sm" title="Noch kein Verlauf" />
             )}
-          </Card>
+          </Card> : null}
 
           <Card title="Ausgaben nach Kategorie" description="Gesamter Zeitraum">
             {categories.length ? (

@@ -1,20 +1,61 @@
 "use client";
 
-import { Plus, Search } from "lucide-react";
+import { useAuth } from "@clerk/nextjs";
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Alert, Button, Card, EmptyState, Page, SkeletonRows, Tabs } from "@/components/kit";
+import { Alert, Button, Card, EmptyState, Page, Select, SkeletonRows, Tabs } from "@/components/kit";
 import { useAccess } from "@/components/auth/AccessProvider";
 import { StatusBadge, daysUntil, dateOrDash, euroOrDash, isOpen, useSponsoring } from "@/components/sponsoring/shared";
 import { useSponsorDialogs } from "@/components/sponsoring/useDialogs";
+import { exportCompaniesCsv } from "@/features/sponsoring/actions/export";
+import type { SponsorCompany } from "@/features/sponsoring/actions/sponsoring";
 
 type Filter = "all" | "open" | "pledged" | "declined";
+type OwnerFilter = "all" | "me" | "unassigned" | `person:${string}`;
+type SortKey = "name" | "status" | "pledged" | "nextStep";
+type SortDirection = "asc" | "desc";
+
+const statusOrder: Record<SponsorCompany["status"], number> = {
+  idea: 0,
+  contacted: 1,
+  replied: 2,
+  negotiating: 3,
+  pledged: 4,
+  paid: 5,
+  declined: 6,
+};
+
+const collator = new Intl.Collator("de", { numeric: true, sensitivity: "base" });
+
+function compareCompanies(left: SponsorCompany, right: SponsorCompany, key: SortKey, direction: SortDirection) {
+  const multiplier = direction === "asc" ? 1 : -1;
+  if (key === "pledged") {
+    if (left.pledgedMinor === null) return right.pledgedMinor === null ? 0 : 1;
+    if (right.pledgedMinor === null) return -1;
+    return (left.pledgedMinor - right.pledgedMinor) * multiplier;
+  }
+
+  let comparison = 0;
+  if (key === "name") comparison = collator.compare(left.name, right.name);
+  if (key === "status") comparison = statusOrder[left.status] - statusOrder[right.status];
+  if (key === "nextStep") {
+    comparison = collator.compare(left.nextStep || (left.nextStepOn ? "Termin" : ""), right.nextStep || (right.nextStepOn ? "Termin" : ""));
+    if (comparison === 0) comparison = collator.compare(left.nextStepOn, right.nextStepOn);
+  }
+  return comparison === 0 ? collator.compare(left.name, right.name) : comparison * multiplier;
+}
 
 export default function SponsoringCompaniesPage() {
   const { can } = useAccess();
+  const { userId } = useAuth();
   const { data, error, loading, reload } = useSponsoring();
   const { openDetail, openNew, dialogs } = useSponsorDialogs(data, () => { void reload(); });
   const [filter, setFilter] = useState<Filter>("all");
+  const [ownerFilter, setOwnerFilter] = useState<OwnerFilter>("all");
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<{ key: SortKey; direction: SortDirection }>({ key: "name", direction: "asc" });
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
 
   const companies = useMemo(() => data?.companies ?? [], [data]);
   const counts = useMemo(() => ({
@@ -24,32 +65,113 @@ export default function SponsoringCompaniesPage() {
     declined: companies.filter((item) => item.status === "declined").length,
   }), [companies]);
 
-  const visible = useMemo(() => {
-    const needle = query.trim().toLowerCase();
+  const ownerOptions = useMemo(() => {
+    const owners = new Map<string, string>();
+    for (const item of companies) {
+      if (item.ownerId) owners.set(item.ownerId, item.ownerName ?? "Unbekannt");
+    }
+    return [
+      { value: "all" as const, label: "Alle" },
+      { value: "me" as const, label: "Ich" },
+      { value: "unassigned" as const, label: "Niemand" },
+      ...Array.from(owners, ([id, label]) => ({ value: `person:${id}` as OwnerFilter, label })),
+    ];
+  }, [companies]);
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLocaleLowerCase("de-DE");
     return companies.filter((item) => {
       if (filter === "open" && !(isOpen(item) && item.status !== "pledged")) return false;
       if (filter === "pledged" && item.status !== "pledged" && item.status !== "paid") return false;
       if (filter === "declined" && item.status !== "declined") return false;
-      return !needle || [item.name, item.branch, item.contactName, item.ownerName ?? ""].some((value) => value.toLowerCase().includes(needle));
+      if (ownerFilter === "me" && (!userId || item.ownerId !== userId)) return false;
+      if (ownerFilter === "unassigned" && item.ownerId !== null) return false;
+      if (ownerFilter.startsWith("person:") && item.ownerId !== ownerFilter.slice("person:".length)) return false;
+      const searchFields = [item.name, item.branch, item.contactName, item.contactEmail, item.contactPhone, item.ownerName ?? "", item.packageName ?? "", item.nextStep];
+      return !needle || searchFields.some((value) => value.toLocaleLowerCase("de-DE").includes(needle));
     });
-  }, [companies, filter, query]);
+  }, [companies, filter, ownerFilter, query, userId]);
+
+  const visible = useMemo(
+    () => [...filtered].sort((left, right) => compareCompanies(left, right, sort.key, sort.direction)),
+    [filtered, sort],
+  );
+
+  async function downloadVisible() {
+    if (!visible.length || exporting) return;
+    setExportError("");
+    setExporting(true);
+    try {
+      const result = await exportCompaniesCsv({ companyIds: visible.map((company) => company.id) });
+      if (!result.ok) {
+        setExportError(result.error === "FORBIDDEN"
+          ? "Du darfst diese Firmen nicht exportieren."
+          : "Die Firmen konnten nicht exportiert werden. Bitte versuche es erneut.");
+        return;
+      }
+
+      const url = URL.createObjectURL(new Blob([result.csv], { type: "text/csv;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = result.filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setExportError("Der Export ist fehlgeschlagen. Bitte versuche es erneut.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  function sortHeader(key: SortKey, label: string, alignEnd = false, hideNarrow = false) {
+    const active = sort.key === key;
+    const nextDirection = active && sort.direction === "asc" ? "descending" : "ascending";
+    const Icon = active ? (sort.direction === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
+    return (
+      <th scope="col" data-align={alignEnd ? "end" : undefined} data-hide={hideNarrow ? "narrow" : undefined} aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={`Nach ${label} ${nextDirection} sortieren`}
+          onClick={() => setSort((current) => ({
+            key,
+            direction: current.key === key && current.direction === "asc" ? "desc" : "asc",
+          }))}
+        >
+          {label}<Icon aria-hidden="true" />
+        </Button>
+      </th>
+    );
+  }
 
   return (
     <Page
       title="Firmen"
       eyebrow="Sponsoring"
       aria-busy={loading}
-      actions={can("sponsoring:edit") ? <Button variant="primary" onClick={openNew}><Plus aria-hidden="true" /> Firma hinzufügen</Button> : undefined}
+      actions={(
+        <>
+          {can("sponsoring:view") ? (
+            <Button variant="secondary" onClick={() => { void downloadVisible(); }} disabled={loading || exporting || !visible.length} aria-busy={exporting}>
+              <Download aria-hidden="true" />{exporting ? "Wird exportiert …" : "Exportieren"}
+            </Button>
+          ) : null}
+          {can("sponsoring:edit") ? <Button variant="primary" onClick={openNew}><Plus aria-hidden="true" /> Firma hinzufügen</Button> : null}
+        </>
+      )}
     >
       {error ? <Alert tone="danger" action={<Button size="sm" onClick={() => { void reload(); }}>Erneut laden</Button>}>{error}</Alert> : null}
+      {exportError ? <Alert tone="danger">{exportError}</Alert> : null}
 
       <div className="ui-toolbar">
         <label className="ui-input-wrap">
           <Search aria-hidden="true" />
-          <input className="ui-input" placeholder="Firma, Branche oder Person suchen …" value={query} onChange={(event) => setQuery(event.target.value)} />
+          <input className="ui-input" aria-label="Firmen suchen" placeholder="Firma, Branche oder Person suchen …" value={query} onChange={(event) => setQuery(event.target.value)} />
         </label>
         <Tabs
-          label="Filter"
+          label="Status filtern"
           value={filter}
           onChange={setFilter}
           items={[
@@ -59,10 +181,18 @@ export default function SponsoringCompaniesPage() {
             { value: "declined", label: "Abgesagt", count: counts.declined },
           ]}
         />
+        <Select<OwnerFilter>
+          value={ownerFilter}
+          onChange={setOwnerFilter}
+          options={ownerOptions}
+          aria-label="Zuständigkeit filtern"
+          variant="toolbar"
+        />
       </div>
+      <p className="ui-label-muted" role="status" aria-live="polite">{visible.length} von {companies.length} {companies.length === 1 ? "Firma" : "Firmen"}</p>
 
       {loading && !data ? (
-        <Card flush><SkeletonRows rows={5} label="Firmen werden geladen…" /></Card>
+        <Card flush><SkeletonRows rows={5} label="Firmen werden geladen …" /></Card>
       ) : !companies.length ? (
         <Card>
           <EmptyState title="Noch keine Firma" description="Trage Firmen ein, die ihr anfragen wollt." action={can("sponsoring:edit") ? <Button variant="primary" onClick={openNew}>Firma hinzufügen</Button> : undefined} />
@@ -75,12 +205,13 @@ export default function SponsoringCompaniesPage() {
             <table className="ui-table ui-table-rows" aria-label="Firmen">
               <thead>
                 <tr>
-                  <th scope="col">Firma</th>
-                  <th scope="col">Stand</th>
+                  {sortHeader("name", "Firma")}
+                  {sortHeader("status", "Stand")}
+                  <th scope="col" data-hide="narrow">Paket</th>
                   <th scope="col" data-hide="narrow">Zuständig</th>
                   <th scope="col" data-hide="narrow">Letzter Kontakt</th>
-                  <th scope="col" data-hide="narrow">Nächster Schritt</th>
-                  <th scope="col" data-align="end">Zugesagt</th>
+                  {sortHeader("nextStep", "Nächster Schritt", false, true)}
+                  {sortHeader("pledged", "Zugesagt", true)}
                 </tr>
               </thead>
               <tbody>
@@ -95,6 +226,7 @@ export default function SponsoringCompaniesPage() {
                         </button>
                       </td>
                       <td><StatusBadge status={item.status} /></td>
+                      <td data-hide="narrow">{item.packageName ?? "–"}</td>
                       <td data-hide="narrow">{item.ownerName ?? <span className="ui-muted">Niemand</span>}</td>
                       <td data-hide="narrow">{dateOrDash(item.lastContactOn)}</td>
                       <td data-hide="narrow">

@@ -10,6 +10,14 @@
 @import "./styles/charts.css";
 @import "./styles/entry.css";
 @import "./styles/landing.css";
+@import "./styles/sponsoring-overview.css";
+@import "./styles/sponsoring-pipeline.css";
+@import "./styles/sponsoring-packages.css";
+@import "./styles/sponsoring-templates.css";
+@import "./styles/sponsoring-contacts.css";
+@import "./styles/sponsoring-documents.css";
+@import "./styles/sponsoring-finance.css";
+@import "./styles/sponsoring-polish.css";
 
 @custom-variant dark (&:is(.dark *));
 

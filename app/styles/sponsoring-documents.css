@@ -1,0 +1,40 @@
+/* Sponsoring documents: styles for this feature only. Use the --ui-* tokens; no raw colors. */
+
+.sponsor-documents { gap: 0.75rem; }
+.sponsor-documents-form {
+  display: grid;
+  grid-template-columns: minmax(9rem, 0.8fr) minmax(12rem, 1.4fr) auto;
+  align-items: end;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.875rem;
+  border-radius: var(--r-card);
+  background: var(--bg-surface);
+}
+.sponsor-documents .ui-btn { min-height: var(--h-control-lg); height: var(--h-control-lg); }
+.sponsor-documents .ui-input[type="file"] { min-height: var(--h-control-lg); }
+.sponsor-documents-upload-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.375rem;
+}
+.sponsor-documents-upload-action > span { color: var(--text-muted); font-size: var(--fs-caption); }
+.sponsor-documents-list { min-width: 0; }
+.sponsor-documents-row { align-items: flex-start; flex-wrap: wrap; }
+.sponsor-documents-row .ui-row-text { flex: 1 1 12rem; }
+.sponsor-documents .ui-row-title { white-space: normal; overflow-wrap: anywhere; }
+.sponsor-documents .ui-row-sub { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+.sponsor-documents-name { display: flex; align-items: center; flex-wrap: wrap; gap: 0.375rem 0.5rem; min-width: 0; }
+.sponsor-documents-file-name { min-width: 0; overflow-wrap: anywhere; }
+.sponsor-documents-row .ui-row-actions { flex-wrap: wrap; }
+
+@media (max-width: 767px) {
+  .sponsor-documents-form { grid-template-columns: minmax(0, 1fr); }
+  .sponsor-documents-upload-action { align-items: stretch; }
+  .sponsor-documents-row .ui-row-actions {
+    flex: 1 0 100%;
+    justify-content: flex-start;
+    margin-left: 3.375rem;
+  }
+}

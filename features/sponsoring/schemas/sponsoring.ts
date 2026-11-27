@@ -43,6 +43,8 @@ export const companySchema = z.object({
   nextStep: text(300),
   nextStepOn: day.or(z.literal("")),
   notes: text(4000),
+  /** Left out = unchanged on update. */
+  packageId: z.string().uuid().nullable().optional(),
 }).strict().refine((value) => !["pledged", "paid"].includes(value.status) || value.pledgedMinor !== null, { path: ["pledgedMinor"] });
 
 export type CompanyInput = z.input<typeof companySchema>;

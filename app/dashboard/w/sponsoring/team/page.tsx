@@ -2,7 +2,8 @@
 
 import { Trash2, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Badge, Button, Card, EmptyState, Facts, Field, List, Page, Row, Section, Select, SkeletonRows } from "@/components/kit";
+import { Alert, Badge, Button, Card, EmptyState, Facts, Field, FormError, List, ModalBody, ModalCancel, ModalFooter, ModalHeader, Page, Row, Section, Select, SkeletonRows } from "@/components/kit";
+import { Dialog } from "@/components/ui/dialog";
 import { getSponsoringTeam, removeSponsoringMember, setSponsoringMember, type SponsorTeamMember } from "@/features/sponsoring/actions/sponsoring";
 import { WORKSPACE_ROLES, WORKSPACE_ROLE_LABELS, type WorkspaceRole } from "@/features/workspaces/registry";
 
@@ -24,9 +25,14 @@ export default function SponsoringTeamPage() {
   const [busy, setBusy] = useState(false);
   const [newId, setNewId] = useState("");
   const [newRole, setNewRole] = useState<WorkspaceRole>("member");
+  const [removeTarget, setRemoveTarget] = useState<SponsorTeamMember | null>(null);
+  const [removeError, setRemoveError] = useState("");
 
   const [round, setRound] = useState(0);
-  const load = useCallback(() => setRound((value) => value + 1), []);
+  const load = useCallback(() => {
+    setLoading(true);
+    setRound((value) => value + 1);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -42,21 +48,36 @@ export default function SponsoringTeamPage() {
     return () => { active = false; };
   }, [round]);
 
-  async function run(action: () => Promise<{ ok: boolean; error?: string }>, done: string) {
-    if (busy) return;
+  async function run(action: () => Promise<{ ok: boolean; error?: string }>, done: string, reportError = setError): Promise<boolean> {
+    if (busy) return false;
     setBusy(true);
     setNotice("");
+    setError("");
+    reportError("");
     const result = await action().catch(() => ({ ok: false as const, error: "" }));
     setBusy(false);
-    if (!result.ok) { setError(MESSAGES[result.error ?? ""] ?? "Die Änderung konnte nicht gespeichert werden."); return; }
-    setError("");
+    if (!result.ok) {
+      reportError(MESSAGES[result.error ?? ""] ?? "Die Änderung konnte nicht gespeichert werden.");
+      return false;
+    }
     setNotice(done);
     load();
+    return true;
+  }
+
+  async function confirmRemoval() {
+    if (!removeTarget) return;
+    const member = removeTarget;
+    const removed = await run(() => removeSponsoringMember(member.id), `${member.name} wurde entfernt.`, setRemoveError);
+    if (removed) {
+      setRemoveTarget(null);
+      setRemoveError("");
+    }
   }
 
   return (
-    <Page title="Team" eyebrow="Sponsoring" description="Wer im Sponsoring mitarbeitet und was jede Person darf. Admins der Klasse leiten jeden Bereich." aria-busy={loading}>
-      {error ? <Alert tone="danger">{error}</Alert> : null}
+    <Page title="Team" eyebrow="Sponsoring" description="Wer im Sponsoring mitarbeitet und was jede Person darf. Klassenadmins sind automatisch Leads in allen Arbeitsbereichen." aria-busy={loading}>
+      {error ? <Alert tone="danger" action={<Button size="sm" onClick={load}>Erneut laden</Button>}>{error}</Alert> : null}
       {notice ? <Alert>{notice}</Alert> : null}
 
       {loading && !data ? (
@@ -69,8 +90,9 @@ export default function SponsoringTeamPage() {
                 {data.team.map((member) => (
                   <Row
                     key={member.id}
+                    className="sponsor-team-row"
                     title={member.isSelf ? `${member.name} (du)` : member.name}
-                    subtitle={member.viaAdmin ? "Admin der Klasse, leitet jeden Bereich" : member.email}
+                    subtitle={member.viaAdmin ? "Klassenadmin · Lead in allen Arbeitsbereichen" : member.email}
                     trailing={
                       data.canManage && !member.viaAdmin && !member.isSelf ? (
                         <Select
@@ -85,7 +107,7 @@ export default function SponsoringTeamPage() {
                       )
                     }
                     actions={data.canManage && !member.viaAdmin && !member.isSelf ? (
-                      <Button size="sm" variant="ghost" iconOnly disabled={busy} aria-label={`${member.name} entfernen`} onClick={() => { void run(() => removeSponsoringMember(member.id), `${member.name} wurde entfernt.`); }}>
+                      <Button size="sm" variant="ghost" iconOnly disabled={busy} aria-label={`${member.name} aus dem Sponsoring-Team entfernen`} onClick={() => { setRemoveTarget(member); setRemoveError(""); }}>
                         <Trash2 aria-hidden="true" />
                       </Button>
                     ) : undefined}
@@ -111,7 +133,7 @@ export default function SponsoringTeamPage() {
                     </div>
                   </div>
                 ) : (
-                  <EmptyState size="sm" title="Alle sind schon dabei" description="Neue Personen laden Admins zuerst in die Klasse ein (Finanzen › Personen)." />
+                  <EmptyState size="sm" title="Alle sind schon dabei" description="Bitte lass neue Personen zuerst von einem Klassenadmin über Finanzen › Personen in die Klasse einladen." />
                 )}
               </Card>
             </Section>
@@ -123,6 +145,30 @@ export default function SponsoringTeamPage() {
             </Card>
           </Section>
         </>
+      ) : null}
+      {removeTarget ? (
+        <Dialog
+          label={`Mitglied ${removeTarget.name} entfernen`}
+          size="sm"
+          onClose={() => {
+            if (!busy) {
+              setRemoveTarget(null);
+              setRemoveError("");
+            }
+          }}
+        >
+          <ModalHeader title="Person entfernen" description={removeTarget.name} closeDisabled={busy} />
+          <ModalBody>
+            <p>Wenn du fortfährst, kann {removeTarget.name} nicht mehr auf die Sponsoring-Daten zugreifen.</p>
+            <FormError message={removeError} />
+          </ModalBody>
+          <ModalFooter>
+            <ModalCancel disabled={busy} />
+            <Button variant="danger" disabled={busy} aria-busy={busy} onClick={() => { void confirmRemoval(); }}>
+              {busy ? "Wird entfernt …" : "Person entfernen"}
+            </Button>
+          </ModalFooter>
+        </Dialog>
       ) : null}
     </Page>
   );

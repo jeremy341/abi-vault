@@ -7,6 +7,10 @@ import { useAccess } from "@/components/auth/AccessProvider";
 import { Dialog } from "@/components/ui/dialog";
 import { deleteActivity, type SponsorActivity, type SponsorCompany } from "@/features/sponsoring/actions/sponsoring";
 import { ACTIVITY_LABELS } from "@/features/sponsoring/schemas/sponsoring";
+import { ContactsSection } from "./detail/ContactsSection";
+import { DocumentsSection } from "./detail/DocumentsSection";
+import { FinanceSection } from "./detail/FinanceSection";
+import { TemplatesSection } from "./detail/TemplatesSection";
 import { StatusBadge, dateOrDash, euroOrDash } from "./shared";
 
 /** One company with everything known about it and every contact so far. */
@@ -45,12 +49,19 @@ export function CompanyDetail({ company, activities, onClose, onEdit, onLog, onC
             { label: "E-Mail", value: company.contactEmail ? <a href={`mailto:${company.contactEmail}`}>{company.contactEmail}</a> : "–" },
             { label: "Telefon", value: company.contactPhone ? <a href={`tel:${company.contactPhone.replace(/\s/g, "")}`}>{company.contactPhone}</a> : "–" },
             { label: "Angefragt", value: euroOrDash(company.askedMinor) },
+            { label: "Paket", value: company.packageName ?? "–" },
             { label: "Zugesagt", value: euroOrDash(company.pledgedMinor) },
             { label: "Nächster Schritt", value: company.nextStep ? `${company.nextStep}${company.nextStepOn ? ` · ${dateOrDash(company.nextStepOn)}` : ""}` : "–" },
             { label: "Letzter Kontakt", value: dateOrDash(company.lastContactOn) },
           ]}
         />
         {company.notes ? <p className="ui-muted">{company.notes}</p> : null}
+
+        {/* Each section is its own file under ./detail and renders nothing until it has something to show. */}
+        <ContactsSection company={company} onChanged={onChanged} />
+        <FinanceSection company={company} onChanged={onChanged} />
+        <TemplatesSection company={company} onChanged={onChanged} />
+        <DocumentsSection company={company} onChanged={onChanged} />
 
         <section aria-label="Verlauf">
           <h3 className="ui-subhead">Verlauf</h3>

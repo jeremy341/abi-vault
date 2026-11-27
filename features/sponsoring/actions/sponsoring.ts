@@ -21,6 +21,10 @@ export type SponsorCompany = {
   nextStep: string;
   nextStepOn: string;
   notes: string;
+  packageId: string | null;
+  packageName: string | null;
+  /** Set once a paid pledge has been booked in Finanzen. */
+  ledgerTransactionId: string | null;
   updatedAt: string;
   lastContactOn: string | null;
   activityCount: number;
@@ -64,10 +68,12 @@ export async function getSponsoringData() {
   const context = await requireWorkspacePermission("sponsoring:view");
   const supabase = await createSupabaseServerClient();
   const org = context.organizationId;
-  const [companies, activities] = await Promise.all([
-    supabase.from("sponsor_companies").select("id, name, branch, contact_name, contact_email, contact_phone, website, status, owner_clerk_user_id, asked_amount_minor, pledged_amount_minor, next_step, next_step_on, notes, updated_at").eq("organization_id", org).is("archived_at", null).order("name"),
+  const [companies, activities, packages] = await Promise.all([
+    supabase.from("sponsor_companies").select("id, name, branch, contact_name, contact_email, contact_phone, website, status, owner_clerk_user_id, asked_amount_minor, pledged_amount_minor, next_step, next_step_on, notes, package_id, ledger_transaction_id, updated_at").eq("organization_id", org).is("archived_at", null).order("name"),
     supabase.from("sponsor_activities").select("id, company_id, kind, occurred_on, summary, created_by").eq("organization_id", org).order("occurred_on", { ascending: false }).order("created_at", { ascending: false }).limit(400),
+    supabase.from("sponsor_packages").select("id, name").eq("organization_id", org),
   ]);
+  const packageName = new Map((packages.data ?? []).map((item) => [item.id as string, item.name as string]));
   if (companies.error || activities.error) return { ok: false as const };
 
   const people = await names(supabase, [
@@ -100,6 +106,9 @@ export async function getSponsoringData() {
     nextStep: item.next_step ?? "",
     nextStepOn: item.next_step_on ?? "",
     notes: item.notes ?? "",
+    packageId: item.package_id ?? null,
+    packageName: item.package_id ? packageName.get(item.package_id) ?? null : null,
+    ledgerTransactionId: item.ledger_transaction_id ?? null,
     updatedAt: item.updated_at,
     lastContactOn: byCompany.get(item.id)?.last ?? null,
     activityCount: byCompany.get(item.id)?.count ?? 0,
@@ -121,13 +130,12 @@ export async function getSponsoringData() {
   return { ok: true as const, companies: items, activities: history };
 }
 
-function companyRow(data: ReturnType<typeof companySchema.parse>) {
+/** Contact columns are a mirror of the primary contact: only a new company is written with them. */
+function companyRow(data: ReturnType<typeof companySchema.parse>, isNew: boolean) {
   return {
     name: data.name,
     branch: data.branch || null,
-    contact_name: data.contactName || null,
-    contact_email: data.contactEmail || null,
-    contact_phone: data.contactPhone || null,
+    ...(isNew ? { contact_name: data.contactName || null, contact_email: data.contactEmail || null, contact_phone: data.contactPhone || null } : {}),
     website: data.website || null,
     status: data.status,
     owner_clerk_user_id: data.ownerId,
@@ -136,6 +144,7 @@ function companyRow(data: ReturnType<typeof companySchema.parse>) {
     next_step: data.nextStep || null,
     next_step_on: data.nextStepOn || null,
     notes: data.notes || null,
+    ...(data.packageId === undefined ? {} : { package_id: data.packageId }),
   };
 }
 
@@ -145,7 +154,7 @@ export async function saveCompany(input: CompanyInput) {
   const context = await requireWorkspacePermission("sponsoring:edit").catch(() => null);
   if (!context) return { ok: false as const, error: "FORBIDDEN" };
   const supabase = await createSupabaseServerClient();
-  const row = companyRow(parsed.data);
+  const row = companyRow(parsed.data, !parsed.data.id);
 
   if (parsed.data.id) {
     const { error } = await supabase.from("sponsor_companies").update(row).eq("id", parsed.data.id).eq("organization_id", context.organizationId);
@@ -156,7 +165,19 @@ export async function saveCompany(input: CompanyInput) {
     .insert({ ...row, organization_id: context.organizationId, created_by: context.clerkUserId })
     .select("id")
     .single();
-  return error || !data ? { ok: false as const, error: "SPONSORING_FAILED" } : { ok: true as const, id: data.id as string };
+  if (error || !data) return { ok: false as const, error: "SPONSORING_FAILED" };
+  if (parsed.data.contactName) {
+    await supabase.from("sponsor_contacts").insert({
+      organization_id: context.organizationId,
+      company_id: data.id,
+      name: parsed.data.contactName,
+      email: parsed.data.contactEmail || null,
+      phone: parsed.data.contactPhone || null,
+      is_primary: true,
+      created_by: context.clerkUserId,
+    });
+  }
+  return { ok: true as const, id: data.id as string };
 }
 
 export async function archiveCompany(id: string) {

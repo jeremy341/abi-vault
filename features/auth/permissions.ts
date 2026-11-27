@@ -1,3 +1,5 @@
+import type { WorkspacePermission } from "@/features/workspaces/registry";
+
 /* Plain data, safe for the server and the browser. The database enforces the same rules;
    this table decides what a screen offers and what an action may do before it asks the database. */
 
@@ -30,14 +32,16 @@ export const PERMISSIONS = {
   exportData: COMMITTEE,
 } as const satisfies Record<string, readonly AppRole[]>;
 
-export type Permission = keyof typeof PERMISSIONS;
+export type FinancePermission = keyof typeof PERMISSIONS;
+/** Finance rules come from the class role; the others from the role inside one workspace. */
+export type Permission = FinancePermission | WorkspacePermission;
 
-export const PERMISSION_NAMES = Object.keys(PERMISSIONS) as Permission[];
+export const PERMISSION_NAMES = Object.keys(PERMISSIONS) as FinancePermission[];
 
-export function hasPermission(role: AppRole, permission: Permission) {
+export function hasPermission(role: AppRole, permission: FinancePermission) {
   return (PERMISSIONS[permission] as readonly AppRole[]).includes(role);
 }
 
-export function permissionsOf(role: AppRole | null): Permission[] {
+export function permissionsOf(role: AppRole | null): FinancePermission[] {
   return role ? PERMISSION_NAMES.filter((permission) => hasPermission(role, permission)) : [];
 }

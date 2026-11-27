@@ -32,6 +32,14 @@
     color: inherit;
     text-decoration: none;
   }
+  /* With several workspaces the brand block is a button that opens their list. */
+  .shell-switch { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+  .shell-switch:hover { background: var(--hover); }
+  .shell-switch-icon { margin-left: auto; width: 1rem; height: 1rem; flex-shrink: 0; color: var(--text-faint); }
+  .shell[data-presentation="tablet"] .shell-switch { width: auto; }
+  .shell[data-presentation="tablet"] .shell-switch-icon { display: none; }
+  .shell-switch-menu { min-width: 12rem; }
+  .shell-switch-menu .ui-menu-item { justify-content: space-between; min-height: 2.75rem; }
   .shell-mark { flex-shrink: 0; width: 2.125rem; height: 2.125rem; }
   /* The logo takes the primary colours, so it follows the theme and the black bands. */
   .abi-mark-tile { fill: var(--accent); }

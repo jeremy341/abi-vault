@@ -4,26 +4,14 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore, type ReactNode } from "react";
-import {
-  BarChart3,
-  CalendarClock,
-  FileText,
-  Landmark,
-  LayoutDashboard,
-  MoreHorizontal,
-  ReceiptText,
-  Settings,
-  ShieldCheck,
-  Target,
-  Users,
-  WalletCards,
-  type LucideIcon,
-} from "lucide-react";
+import { Check, ChevronsUpDown, MoreHorizontal } from "lucide-react";
 import { AbiMark } from "@/components/AbiMark";
 import ThemeToggle from "@/components/ThemeToggle";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useAccess } from "@/components/auth/AccessProvider";
-import type { Permission } from "@/features/auth/permissions";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { workspaceNavigation, workspaceOfPath, type NavItem } from "@/components/presentation/navigation";
+import { WORKSPACE_NAMES, type WorkspaceAccess, type WorkspaceKey } from "@/features/workspaces/registry";
 import { usePresentationMode } from "@/hooks/use-presentation-mode";
 
 /*
@@ -43,32 +31,6 @@ const ClerkUserButton = dynamic(
   { ssr: false },
 );
 
-type NavItem = {
-  label: string;
-  shortLabel?: string;
-  href: string;
-  icon: LucideIcon;
-  group: "finance" | "administration";
-  /* Who sees this entry; the page itself checks again on the server. */
-  permission: Permission;
-};
-
-const navigationItems: NavItem[] = [
-  { label: "Übersicht", href: "/dashboard", icon: LayoutDashboard, group: "finance", permission: "viewTransparency" },
-  { label: "Transaktionen", shortLabel: "Buchungen", href: "/dashboard/transactions", icon: ReceiptText, group: "finance", permission: "viewTransparency" },
-  { label: "Belege", href: "/dashboard/receipts", icon: FileText, group: "finance", permission: "viewReceipts" },
-  { label: "Kassen", shortLabel: "Kasse", href: "/dashboard/funds", icon: WalletCards, group: "finance", permission: "viewOperationalTransactions" },
-  { label: "Ziele", href: "/dashboard/goals", icon: Target, group: "finance", permission: "viewGoals" },
-  { label: "Berichte", href: "/dashboard/reports", icon: BarChart3, group: "finance", permission: "viewTransparency" },
-  { label: "Personen", href: "/dashboard/people", icon: Users, group: "administration", permission: "viewMembers" },
-  { label: "Zeiträume", href: "/dashboard/periods", icon: CalendarClock, group: "administration", permission: "lockPeriods" },
-  { label: "Bankverbindungen", href: "/dashboard/connections", icon: Landmark, group: "administration", permission: "manageWallets" },
-  { label: "Admin", href: "/dashboard/admin", icon: ShieldCheck, group: "administration", permission: "manageMemberships" },
-  { label: "Einstellungen", href: "/dashboard/settings", icon: Settings, group: "administration", permission: "viewSettings" },
-];
-
-/* Routes that sit in the phone dock; everything else lives under "Mehr". */
-const dockHrefs = ["/dashboard", "/dashboard/transactions", "/dashboard/receipts", "/dashboard/funds"];
 
 function NavLinks({ items, pathname, label, compact }: { items: NavItem[]; pathname: string; label: string; compact: boolean }) {
   return (
@@ -105,24 +67,54 @@ function AccountFoot() {
   );
 }
 
-function SideNavigation({ pathname, items, compact }: { pathname: string; items: NavItem[]; compact: boolean }) {
+type Switch = { active: WorkspaceKey; workspaces: WorkspaceAccess[] };
+
+/* The brand block. With more than one workspace it opens the list of them. */
+function Brand({ active, workspaces }: Switch) {
+  const name = WORKSPACE_NAMES[active];
+  const content = (
+    <>
+      <AbiMark className="shell-mark" />
+      <span className="shell-brand-text">
+        <b>Abi Vault</b>
+        <span>{workspaces.length > 1 ? name : "Abi 2026"}</span>
+      </span>
+    </>
+  );
+  if (workspaces.length < 2) {
+    return <Link href={workspaceNavigation[active].home} className="shell-brand" aria-label="Abi Vault, zur Übersicht">{content}</Link>;
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger className="shell-brand shell-switch" aria-label={`Bereich wechseln. Jetzt: ${name}`}>
+        {content}
+        <ChevronsUpDown className="shell-switch-icon" aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="shell-switch-menu">
+        {workspaces.map((workspace) => (
+          <DropdownMenuItem key={workspace.key} render={<Link href={workspaceNavigation[workspace.key].home} />}>
+            <span>{workspace.name}</span>
+            {workspace.key === active ? <Check aria-hidden="true" /> : null}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function SideNavigation({ pathname, items, compact, ...switcher }: { pathname: string; items: NavItem[]; compact: boolean } & Switch) {
   return (
     <aside className="shell-side">
-      <Link href="/dashboard" className="shell-brand" aria-label="Abi Vault, zur Übersicht">
-        <AbiMark className="shell-mark" />
-        <span className="shell-brand-text">
-          <b>Abi Vault</b>
-          <span>Abi 2026</span>
-        </span>
-      </Link>
-      <NavLinks label="Finanzen" compact={compact} pathname={pathname} items={items.filter((item) => item.group === "finance")} />
+      <Brand {...switcher} />
+      <NavLinks label={workspaceNavigation[switcher.active].mainLabel} compact={compact} pathname={pathname} items={items.filter((item) => item.group === "main")} />
       <NavLinks label="Verwaltung" compact={compact} pathname={pathname} items={items.filter((item) => item.group === "administration")} />
       <AccountFoot />
     </aside>
   );
 }
 
-function PhoneNavigation({ pathname, items }: { pathname: string; items: NavItem[] }) {
+function PhoneNavigation({ pathname, items, active, workspaces }: { pathname: string; items: NavItem[] } & Switch) {
+  const dockHrefs = workspaceNavigation[active].dock;
   const dockItems = dockHrefs
     .map((href) => items.find((item) => item.href === href))
     .filter((item): item is NavItem => Boolean(item));
@@ -149,8 +141,18 @@ function PhoneNavigation({ pathname, items }: { pathname: string; items: NavItem
         </SheetTrigger>
         <SheetContent side="bottom" className="shell-sheet" dragDismiss showCloseButton={false}>
           <SheetHeader className="px-3 pt-0">
-            <SheetTitle>Abi Vault · Abi 2026</SheetTitle>
+            <SheetTitle>Abi Vault · {workspaces.length > 1 ? WORKSPACE_NAMES[active] : "Abi 2026"}</SheetTitle>
           </SheetHeader>
+          {workspaces.length > 1 ? (
+            <div className="shell-nav" role="group" aria-label="Bereich wechseln">
+              {workspaces.filter((workspace) => workspace.key !== active).map((workspace) => (
+                <SheetClose key={workspace.key} nativeButton={false} render={<Link href={workspaceNavigation[workspace.key].home} className="shell-link" />}>
+                  <ChevronsUpDown aria-hidden="true" />
+                  <span>Zu {workspace.name} wechseln</span>
+                </SheetClose>
+              ))}
+            </div>
+          ) : null}
           <div className="shell-nav">
             {sheetItems.map((item) => {
               const Icon = item.icon;
@@ -174,7 +176,7 @@ function PhoneNavigation({ pathname, items }: { pathname: string; items: NavItem
 }
 
 export default function ResponsiveDashboardShell({ children }: { children: ReactNode }) {
-  const { can } = useAccess();
+  const { can, workspaces } = useAccess();
   const mode = usePresentationMode();
   const pathname = usePathname();
   const shellReady = useSyncExternalStore(subscribeToHydration, getClientHydrationState, getServerHydrationState);
@@ -182,18 +184,19 @@ export default function ResponsiveDashboardShell({ children }: { children: React
   /* The server can't know the viewport, so it renders an empty frame. */
   if (!shellReady) return <div className="shell" aria-busy="true" />;
 
-  const visibleItems = navigationItems.filter((item) => can(item.permission));
+  const active = workspaceOfPath(pathname);
+  const visibleItems = workspaceNavigation[active].items.filter((item) => can(item.permission));
 
   return (
     <div className="shell" data-presentation={mode}>
       <a className="shell-skip" href="#dashboard-content">
         Zum Inhalt springen
       </a>
-      {mode === "phone" ? null : <SideNavigation pathname={pathname} items={visibleItems} compact={mode === "tablet"} />}
+      {mode === "phone" ? null : <SideNavigation pathname={pathname} items={visibleItems} compact={mode === "tablet"} active={active} workspaces={workspaces} />}
       <main id="dashboard-content" className="shell-main" tabIndex={-1}>
         {children}
       </main>
-      {mode === "phone" ? <PhoneNavigation pathname={pathname} items={visibleItems} /> : null}
+      {mode === "phone" ? <PhoneNavigation pathname={pathname} items={visibleItems} active={active} workspaces={workspaces} /> : null}
     </div>
   );
 }

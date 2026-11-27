@@ -12,9 +12,11 @@ The people who book the money are committee members with the `admin` and `superv
 
 Students (`student` role) get a read-only transparency view of goals, totals and approved spending. The role names are used as written, not as the generic word "user".
 
+Other committees work in their own workspace, for example Sponsoring. A person's role there (`lead`, `member` or `viewer`) is separate from the class role that governs Finanzen. See `docs/workspaces.md`.
+
 ## Product Purpose
 
-Abi Vault is a shared finance workspace for a school graduation committee. It replaces scattered spreadsheets, chat messages and physical cash-box records with one reliable record of income and expenses, receipts, cash registers, goals, reports and accounting periods, and it makes members accountable for what they book. Success is a committee that can show, at any time, where the money came from and where it went.
+Abi Vault is a shared workspace for a school graduation committee, with Finanzen as its core. It replaces scattered spreadsheets, chat messages and physical cash-box records with one reliable record of income and expenses, receipts, cash registers, goals, reports and accounting periods, and it makes members accountable for what they book. Success is a committee that can show, at any time, where the money came from and where it went.
 
 It is a committee-finance tool. It is not a bank, a payment processor or a replacement for professional accounting software.
 

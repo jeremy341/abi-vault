@@ -23,7 +23,7 @@ export default async function DashboardLayout({
     /* The local account's role is read from the database like any other, so each role can be tried. */
     const access = await getAccess();
     return (
-      <AccessProvider role={access.role} permissions={access.permissions}>
+      <AccessProvider role={access.role} permissions={access.permissions} workspaces={access.workspaces}>
         <ResponsiveDashboardShell>
           <FinanceCacheLifecycle />
           {children}
@@ -43,10 +43,10 @@ export default async function DashboardLayout({
     if (restriction) return <RestrictedScreen restriction={restriction} canSignOut />;
   }
   /* The role in the database decides; Clerk's role does not tell supervisors apart. */
-  const access = orgId ? await getAccess() : { role: null, permissions: [] };
+  const access = orgId ? await getAccess() : { role: null, permissions: [], workspaces: [] };
 
   return (
-    <AccessProvider role={access.role} permissions={access.permissions}>
+    <AccessProvider role={access.role} permissions={access.permissions} workspaces={access.workspaces}>
       <ResponsiveDashboardShell>
         <FinanceCacheLifecycle />
         {orgId ? children : (

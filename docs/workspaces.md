@@ -36,7 +36,24 @@ be added, and nobody can change their own role.
 | `sponsoring:view` | yes | yes | yes |
 | `sponsoring:edit` (companies, contacts) | yes | yes | no |
 | `sponsoring:archive` | yes | no | no |
+| `sponsoring:manage` (goal, packages) | yes | no | no |
 | `sponsoring:team` (manage members) | yes | no | no |
+
+### Sponsoring features
+
+| Funktion | `lead` | `member` | `viewer` |
+| --- | --- | --- | --- |
+| Ziel | ansehen, verwalten | ansehen | ansehen |
+| Pipeline | lesen, anlegen, ändern, archivieren | lesen, anlegen, ändern | lesen |
+| Kontakte | lesen, anlegen, ändern, löschen | lesen, anlegen, ändern, löschen | lesen |
+| Pakete | ansehen, anlegen, ändern | ansehen | ansehen |
+| Vorlagen | lesen, anlegen, ändern, alle löschen | lesen, anlegen, ändern, eigene löschen | lesen |
+| Dokumente | lesen, hochladen, alle löschen | lesen, hochladen, eigene löschen | lesen |
+| Export | ja | ja | ja |
+| Mit Finanzen verknüpfen | ja | ja | ansehen |
+
+Eine neue Buchung in Finanzen benötigt zusätzlich die Finanzen-Berechtigung
+`createTransactions`. Pledges in Sponsoring sind selbst keine Buchungen.
 
 ## Where it is enforced
 
@@ -46,7 +63,8 @@ be added, and nobody can change their own role.
 4. Postgres RLS is the last line: `app_private.workspace_role_of` and `can_workspace`
    back every Sponsoring policy, and `guard_sponsor_archive` keeps archiving to leads.
 
-Migrations: `20261128000100_workspaces.sql`, `20261128000200_sponsoring.sql`.
+Migrations: `20261128000100_workspaces.sql`, `20261128000200_sponsoring.sql`,
+`20261128000300_sponsoring_extensions.sql`.
 
 ## Adding a workspace
 
@@ -57,5 +75,5 @@ default-workspaces trigger), tables with RLS through `can_workspace`, and pages 
 
 ## Known limits
 
-- Pledges in Sponsoring are not linked to the Finanzen ledger.
+- Ein Pledge ist keine Finanzen-Buchung; es kann mit einer bestehenden Buchung verknüpft werden.
 - Sponsoring's statuses and fields are a first version and need the committee's feedback.

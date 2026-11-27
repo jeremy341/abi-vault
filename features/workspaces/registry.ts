@@ -23,6 +23,8 @@ export const WORKSPACE_PERMISSIONS = {
   "sponsoring:view": ["lead", "member", "viewer"],
   "sponsoring:edit": ["lead", "member"],
   "sponsoring:archive": ["lead"],
+  /** Goal and packages: what the committee promises sponsors. */
+  "sponsoring:manage": ["lead"],
   "sponsoring:team": ["lead"],
 } as const satisfies Record<string, readonly WorkspaceRole[]>;
 

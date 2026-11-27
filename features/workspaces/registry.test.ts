@@ -6,8 +6,14 @@ describe("workspace permissions", () => {
     expect(workspacePermissionsOf("viewer")).toEqual(["sponsoring:view"]);
   });
 
-  it("lets a member read and write but not archive or manage the team", () => {
+  it("lets a member read and write but not archive, manage packages, or manage the team", () => {
     expect(workspacePermissionsOf("member").sort()).toEqual(["sponsoring:edit", "sponsoring:view"]);
+  });
+
+  it("reserves sponsoring:manage for the lead", () => {
+    expect(workspacePermissionsOf("lead")).toContain("sponsoring:manage");
+    expect(workspacePermissionsOf("member")).not.toContain("sponsoring:manage");
+    expect(workspacePermissionsOf("viewer")).not.toContain("sponsoring:manage");
   });
 
   it("gives a lead every sponsoring permission", () => {

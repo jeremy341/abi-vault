@@ -583,6 +583,14 @@
   .ui-table tr > :first-child { padding-left: var(--card-pad, 1.5rem); }
   .ui-table tr > :last-child { padding-right: var(--card-pad, 1.5rem); }
   .ui-table [data-align="end"] { text-align: right; }
+  @media (max-width: 767px) { .ui-table [data-hide="narrow"] { display: none; } }
+  .ui-table [data-late] { color: var(--danger); font-weight: var(--w-medium); }
+  /* The name cell of a table row opens the item, so it is a real button. */
+  .ui-cell-button { display: flex; flex-direction: column; align-items: flex-start; gap: 0.125rem; min-height: 2.75rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .ui-cell-button b { font-weight: var(--w-semibold); }
+  .ui-cell-button:hover b { text-decoration: underline; text-underline-offset: 3px; }
+  .ui-pad { padding: 1rem 1.25rem; }
+  .ui-subhead { margin: 0 0 0.5rem; font-size: var(--fs-headline); font-weight: var(--w-semibold); }
 
   /* ---------------------------------------------------------- Pagination */
   .ui-pager {

@@ -102,7 +102,7 @@ export function BookPaymentDialog({ company, onClose, onBooked }: {
   const noCategories = Boolean(options && options.categories.length === 0);
 
   return (
-    <Dialog label="Zahlung in Finanzen buchen" size="md" onClose={() => { if (!saving) onClose(); }}>
+    <Dialog dialogClassName="sponsor-dialog" label="Zahlung in Finanzen buchen" size="md" onClose={() => { if (!saving) onClose(); }}>
       <ModalHeader title="Zahlung buchen" description={company.name} closeDisabled={saving} />
       <form onSubmit={submit} noValidate>
         <ModalBody className="ui-form sponsoring-finance-dialog-body">

@@ -19,6 +19,7 @@ export function AcceptSuggestionDialog({ suggestion, snapshot, duplicate, onClos
   onAccepted: (warning: string | null) => void;
 }) {
   const kind = suggestion.amount_minor > 0 ? "income" : "expense";
+  const categories = snapshot.categories.filter((category) => category.kind === kind);
   const usual = snapshot.accounts.find((account) => account.id === suggestion.bank_account_id)?.last_wallet_id;
   /* The title stays empty on purpose: it is public, and the bank text can hold names. */
   const [title, setTitle] = useState("");
@@ -71,12 +72,20 @@ export function AcceptSuggestionDialog({ suggestion, snapshot, duplicate, onClos
           <Field label="Titel" hint="Auch Schüler sehen den Titel. Schreibe keine privaten Namen hinein.">
             <input className="ui-input" value={title} maxLength={200} onChange={(event) => setTitle(event.target.value)} placeholder={kind === "income" ? "z. B. Beitrag Abiball" : "z. B. Deko Abiball"} />
           </Field>
-          <Field label="Kategorie">
-            <Select value={categoryId} onChange={setCategoryId} options={snapshot.categories.filter((category) => category.kind === kind).map((category) => ({ value: category.id, label: category.name }))} />
-          </Field>
-          <Field label="Kasse" hint="Nimm eine eigene Kasse für das Bankkonto, z. B. „Klassenkonto“. Sonst stimmt der Kassensturz der Bargeldkasse nicht mehr.">
-            <Select value={walletId} onChange={setWalletId} options={snapshot.wallets.map((wallet) => ({ value: wallet.id, label: wallet.name }))} />
-          </Field>
+          {categories.length ? (
+            <Field label="Kategorie">
+              <Select aria-label="Kategorie" value={categoryId} onChange={setCategoryId} options={categories.map((category) => ({ value: category.id, label: category.name }))} />
+            </Field>
+          ) : (
+            <Alert tone="warning">Keine passende Kategorie verfügbar. Bitte wende dich an die Verwaltung.</Alert>
+          )}
+          {snapshot.wallets.length ? (
+            <Field label="Kasse" hint="Nimm eine eigene Kasse für das Bankkonto, z. B. „Klassenkonto“. Sonst stimmt der Kassensturz der Bargeldkasse nicht mehr.">
+              <Select aria-label="Kasse" value={walletId} onChange={setWalletId} options={snapshot.wallets.map((wallet) => ({ value: wallet.id, label: wallet.name }))} />
+            </Field>
+          ) : (
+            <Alert tone="warning">Keine Kasse verfügbar. Lege zuerst eine Kasse an.</Alert>
+          )}
           <div><ButtonLink size="sm" variant="ghost" href="/dashboard/funds">Neue Kasse anlegen</ButtonLink></div>
           <Field label="Buchungsdatum">
             <DateField value={bookedAt} onChange={setBookedAt} />

@@ -1,9 +1,9 @@
 export function ModalSkeleton() {
   return (
-    <div className="ui-form" aria-busy="true" aria-label="Dialoginhalt wird geladen">
-      <span className="ui-skeleton" aria-hidden="true" style={{ height: "2.75rem" }} />
-      <span className="ui-skeleton" aria-hidden="true" style={{ height: "2.75rem" }} />
-      <span className="ui-skeleton" aria-hidden="true" style={{ height: "6rem" }} />
+    <div className="ui-form ui-modal-skeleton" aria-busy="true" aria-label="Dialoginhalt wird geladen">
+      <span className="ui-skeleton" aria-hidden="true" data-modal-skeleton="field" />
+      <span className="ui-skeleton" aria-hidden="true" data-modal-skeleton="field" />
+      <span className="ui-skeleton" aria-hidden="true" data-modal-skeleton="multiline" />
     </div>
   );
 }

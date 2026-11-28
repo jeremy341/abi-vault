@@ -223,7 +223,7 @@ export function ContactsSection({ company, onChanged }: { company: SponsorCompan
                   />
                   {confirmDeleteId === contact.id ? (
                     <div className="sponsor-contact-confirm" role="group" aria-label={`${contact.name} löschen`}>
-                      <span>Kontaktperson wirklich löschen?</span>
+                      <span role="status" aria-live="polite">Kontaktperson wirklich löschen?</span>
                       <span className="sponsor-contact-confirm-actions">
                         <Button size="sm" variant="danger" disabled={busy} onClick={() => { void remove(contact); }}>Löschen</Button>
                         <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirmDeleteId(null)}>Abbrechen</Button>

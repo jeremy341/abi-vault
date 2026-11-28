@@ -57,6 +57,7 @@ export function RowActionMenu({
         <MoreVertical aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent
+        aria-label={`${label} Optionen`}
         align="end"
         sideOffset={6}
         onClick={(event) => event.stopPropagation()}

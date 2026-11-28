@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useAuth } from "@clerk/nextjs";
 import { Check, ChevronsUpDown, FileText, Search, Upload, X } from "lucide-react";
 import { Alert, Button, Card, DateMark, EmptyState, Field, List, ModalBody, ModalCancel, ModalFooter, ModalHeader, Page, Row, Select, SkeletonRows, Status, Tabs, Tile, type Tone } from "@/components/kit";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
 import { Pagination } from "@/components/ui/pagination";
 import { ModalSkeleton } from "@/components/ui/modal-skeleton";
 import { LoadingStatus } from "@/components/ui/loading-state";
@@ -18,7 +18,7 @@ import { createReceiptDownloadUrl, reviewReceipt, uploadReceipt } from "@/featur
 import { archiveReceipt, updateReceiptMetadata } from "@/features/receipts/actions/receipts";
 import { cachedFinanceQuery, getFinanceCacheState, invalidateFinanceQuery, subscribeFinanceQuery } from "@/lib/finance/client-cache";
 import { RowActionMenu } from "@/components/ui/row-actions";
-import { ReceiptReviewDialog, type ReceiptReviewDecision } from "@/components/receipts/ReceiptReviewDialog";
+import { ReceiptReviewDialog, type ReceiptReviewDecision } from "@/features/receipts/components/ReceiptReviewDialog";
 
 const PAGE_SIZE = 24;
 
@@ -40,6 +40,11 @@ type Receipt = {
   uploadedAt: string;
   reviewedByName: string | null;
   reviewedAt: string | null;
+  uploadedById: string | null;
+  uploadedByMe: boolean;
+  needsOtherReviewer: boolean;
+  createdByName: string | null;
+  createdAt: string | null;
 };
 
 function formatReceiptDate(value: string) {
@@ -66,6 +71,11 @@ type ServerReceipt = {
   uploadedAt: string;
   reviewedByName: string | null;
   reviewedAt: string | null;
+  uploadedById: string;
+  uploadedByMe: boolean;
+  needsOtherReviewer: boolean;
+  createdByName: string | null;
+  createdAt: string | null;
 };
 
 function mapReceipt(item: ServerReceipt): Receipt {
@@ -86,6 +96,11 @@ function mapReceipt(item: ServerReceipt): Receipt {
     uploadedAt: item.uploadedAt,
     reviewedByName: item.reviewedByName,
     reviewedAt: item.reviewedAt,
+    uploadedById: item.uploadedById,
+    uploadedByMe: item.uploadedByMe,
+    needsOtherReviewer: item.needsOtherReviewer,
+    createdByName: item.createdByName,
+    createdAt: item.createdAt,
   };
 }
 
@@ -122,6 +137,7 @@ function TransactionCombobox({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
   const selected = options.find((option) => option.value === value);
   const filteredOptions = options.filter((option) =>
     `${option.label} ${option.date} ${option.amount}`
@@ -137,10 +153,10 @@ function TransactionCombobox({
           <span>{selected?.label || "Transaktion auswählen"}</span>
           <ChevronsUpDown aria-hidden="true" />
         </PopoverTrigger>
-        <PopoverContent align="start" side="bottom" sideOffset={6} collisionAvoidance={{ side: "shift", align: "shift", fallbackAxisSide: "none" }} className="ui-combobox">
+        <PopoverContent align="start" side="bottom" sideOffset={6} collisionAvoidance={{ side: "shift", align: "shift", fallbackAxisSide: "none" }} className="ui-combobox finance-transaction-picker" aria-label="Transaktion auswählen" initialFocus={searchInput}>
           <label className="ui-input-wrap">
             <Search aria-hidden="true" />
-            <input className="ui-input" aria-label="Transaktionen durchsuchen" placeholder="Name, Datum oder Betrag suchen …" value={search} onChange={(event) => setSearch(event.target.value)} />
+            <input ref={searchInput} className="ui-input" aria-label="Transaktionen durchsuchen" placeholder="Name, Datum oder Betrag suchen …" value={search} onChange={(event) => setSearch(event.target.value)} />
           </label>
           <div className="ui-combobox-list" role="listbox" aria-label="Verfügbare Transaktionen">
             {filteredOptions.length ? (
@@ -318,15 +334,6 @@ export default function ReceiptsPage() {
     if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl);
   }, [filePreviewUrl]);
 
-  useEffect(() => {
-    if (!imagePreviewOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setImagePreviewOpen(false);
-    };
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [imagePreviewOpen]);
-
   function removeSelectedFile() {
     setSelectedFile(null);
     setImagePreviewOpen(false);
@@ -372,7 +379,9 @@ export default function ReceiptsPage() {
         status: decision,
       });
       if (!result.success) {
-        setReviewError(result.error.message);
+        setReviewError(result.error.code === "FOUR_EYES_REQUIRED"
+          ? "Dieser Beleg muss von einer zweiten Person geprüft werden."
+          : result.error.message);
         return;
       }
       const nextStatus: ReceiptStatus = decision === "approved" ? "Geprüft" : decision === "rejected" ? "Ungültig" : "Zu prüfen";
@@ -570,7 +579,7 @@ export default function ReceiptsPage() {
       ) : null}
 
       {modalOpen ? (
-        <Dialog label={editingReceipt ? "Beleg bearbeiten" : "Beleg hinzufügen"} onClose={closeModal}>
+        <Dialog dialogClassName="finance-dialog" label={editingReceipt ? "Beleg bearbeiten" : "Beleg hinzufügen"} onClose={closeModal}>
           <ModalHeader
             title={editingReceipt ? "Beleg bearbeiten" : "Beleg hinzufügen"}
             description={editingReceipt ? "Der Prüfstatus bleibt unverändert." : undefined}
@@ -622,12 +631,17 @@ export default function ReceiptsPage() {
       ) : null}
 
       {imagePreviewOpen && filePreviewUrl && selectedFile ? (
-        <div className="ui-lightbox" role="dialog" aria-modal="true" aria-label={`Vollansicht von ${selectedFile.name}`} tabIndex={-1} onClick={() => setImagePreviewOpen(false)}>
-          <button type="button" className="ui-lightbox-close" onClick={() => setImagePreviewOpen(false)} aria-label="Vorschau schließen">
+        <Dialog
+          label={`Vollansicht von ${selectedFile.name}`}
+          overlayClassName="finance-receipt-preview"
+          dialogClassName="finance-receipt-preview-panel"
+          onClose={() => setImagePreviewOpen(false)}
+        >
+          <DialogCloseButton className="ui-lightbox-close" aria-label="Vorschau schließen">
             <X aria-hidden="true" />
-          </button>
-          <Image unoptimized width={1600} height={1200} src={filePreviewUrl} alt={`Vollansicht von ${selectedFile.name}`} onClick={(event) => event.stopPropagation()} />
-        </div>
+          </DialogCloseButton>
+          <Image unoptimized width={1600} height={1200} src={filePreviewUrl} alt={`Vollansicht von ${selectedFile.name}`} />
+        </Dialog>
       ) : null}
 
       {archiveTarget ? (

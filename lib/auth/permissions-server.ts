@@ -44,6 +44,38 @@ export async function requirePermission(
   return { ...context, role };
 }
 
+/** Allows only admins or currently appointed, active student auditors into read-only audit actions. */
+export async function requireAuditAccess() {
+  const context = await requireClerkContext();
+  const supabase = await createSupabaseServerClient();
+  const { data: membership, error: membershipError } = await supabase
+    .from("committee_memberships")
+    .select("role")
+    .eq("organization_id", context.organizationId)
+    .eq("clerk_user_id", context.clerkUserId)
+    .eq("status", "active")
+    .maybeSingle();
+
+  if (membershipError || !membership) throw new AuthorizationError();
+
+  const role = membership.role as AppRole;
+  if (role !== "admin") {
+    if (role !== "student") throw new AuthorizationError();
+    const { data: auditor, error: auditorError } = await supabase
+      .from("finance_auditors")
+      .select("clerk_user_id")
+      .eq("organization_id", context.organizationId)
+      .eq("clerk_user_id", context.clerkUserId)
+      .maybeSingle();
+    if (auditorError || !auditor) throw new AuthorizationError();
+  }
+
+  const { failed, restriction } = await getMyRestriction(context.organizationId);
+  if (failed || restriction) throw new AuthorizationError();
+
+  return { ...context, role, isAuditor: role === "student" };
+}
+
 /** The same check for a workspace other than Finanzen: the role inside that workspace decides. */
 export async function requireWorkspacePermission(permission: WorkspacePermission) {
   const context = await requireClerkContext();

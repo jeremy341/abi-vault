@@ -9,11 +9,17 @@ import AdaptiveFundsView from "@/components/presentation/AdaptiveFundsView";
 import { Alert, Button, Facts, Field, ModalBody, ModalCancel, ModalFooter, ModalHeader, Stepper, Tabs } from "@/components/kit";
 import { Dialog } from "@/components/ui/dialog";
 import { LoadingStatus } from "@/components/ui/loading-state";
-import { getDashboardSnapshot, listCashCountsForCurrentOrganization, type CashCountListItem } from "@/features/finance/actions/queries";
+import { getDashboardSnapshot } from "@/features/finance/actions/queries";
 import { cachedFinanceQuery, getFinanceCacheState } from "@/lib/finance/client-cache";
 import { invalidateFinanceQuery } from "@/lib/finance/client-cache";
 import { archiveWallet, createWallet, updateWallet } from "@/features/finance/actions/wallets";
-import { recordCashCount } from "@/features/finance/actions/cash-counts";
+import {
+  confirmCashCount,
+  listCashCountsWithStatus,
+  recordCashCount,
+  type CashCountWithStatus,
+} from "@/features/finance/actions/cash-counts";
+import { CashCountHistory } from "@/components/finance/cash/CashCountHistory";
 import { parseEuroToMinor } from "@/lib/finance/money";
 import { calculateCashDenominationMinor } from "@/lib/finance/cash-count";
 import { formatEuro } from "@/lib/ledger/format";
@@ -44,16 +50,6 @@ type CashBox = {
   lastCountDate: string;
   countStatus: "matched" | "discrepancy";
   difference: number;
-};
-
-type CashAuditEntry = {
-  id: string;
-  date: string;
-  auditor: string;
-  countedAmount: number;
-  bookBalance: number;
-  difference: number;
-  note?: string;
 };
 
 type WalletWithCount = {
@@ -88,18 +84,6 @@ function mapWalletToCashBox(wallet: WalletWithCount): CashBox {
   };
 }
 
-function mapCashCountToAuditEntry(item: CashCountListItem): CashAuditEntry {
-  return {
-    id: item.id,
-    date: formatCountDate(item.createdAt),
-    auditor: item.countedByName ?? "Unbekannt",
-    countedAmount: Number(item.countedAmountMinor) / 100,
-    bookBalance: Number(item.bookAmountMinor) / 100,
-    difference: Number(item.differenceMinor) / 100,
-    note: item.note ?? undefined,
-  };
-}
-
 const euro = (value: number) => formatEuro(Math.round(value * 100));
 
 export default function FundsPage() {
@@ -107,13 +91,15 @@ export default function FundsPage() {
   const cacheScope = `${orgId ?? "no-org"}:${userId ?? "anonymous"}`;
   type DashboardResult = Awaited<ReturnType<typeof getDashboardSnapshot>>;
   const initialSnapshot = getFinanceCacheState<DashboardResult>("dashboard-snapshot", cacheScope);
-  type CashCountResult = Awaited<ReturnType<typeof listCashCountsForCurrentOrganization>>;
+  type CashCountResult = Awaited<ReturnType<typeof listCashCountsWithStatus>>;
   const initialCashCounts = getFinanceCacheState<CashCountResult>("cash-counts", cacheScope);
   const initialWallets = initialSnapshot.data?.ok ? initialSnapshot.data.wallets : [];
   const [cards, setCards] = useState<DashboardCard[]>(() => initialWallets.map(mapWalletToCashRegisterCard));
   const [activeCardIndex, setActiveCardIndex] = useState(0);
   const [cashBoxes, setCashBoxes] = useState<Record<string, CashBox>>(() => Object.fromEntries(initialWallets.map((wallet) => [wallet.id, mapWalletToCashBox(wallet)])));
-  const [auditLogs, setAuditLogs] = useState<CashAuditEntry[]>(() => initialCashCounts.data?.ok ? initialCashCounts.data.items.map(mapCashCountToAuditEntry) : []);
+  const [cashCounts, setCashCounts] = useState<CashCountWithStatus[]>(() => initialCashCounts.data?.ok ? initialCashCounts.data.items : []);
+  const [cashCountsLoading, setCashCountsLoading] = useState(!initialCashCounts.data?.ok);
+  const [cashCountsError, setCashCountsError] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(!initialSnapshot.data?.ok);
   const [loadError, setLoadError] = useState("");
@@ -165,11 +151,21 @@ export default function FundsPage() {
   }, [cacheScope]);
 
   const loadCashCounts = useCallback(async () => {
+    setCashCountsLoading(true);
     try {
-      const result = await cachedFinanceQuery("cash-counts", listCashCountsForCurrentOrganization, { scope: cacheScope });
-      if (result.ok) setAuditLogs(result.items.map(mapCashCountToAuditEntry));
+      const result = await cachedFinanceQuery("cash-counts", listCashCountsWithStatus, { scope: cacheScope });
+      if (result.ok) {
+        setCashCounts(result.items);
+        setCashCountsError(null);
+      } else {
+        setCashCountsError("Das Prüfprotokoll konnte nicht geladen werden.");
+      }
+      return result;
     } catch {
-      // The Kasse data remains usable when the optional audit history is unavailable.
+      setCashCountsError("Das Prüfprotokoll konnte nicht geladen werden.");
+      return { ok: false as const, error: "DATABASE_ERROR" as const };
+    } finally {
+      setCashCountsLoading(false);
     }
   }, [cacheScope]);
 
@@ -192,7 +188,14 @@ export default function FundsPage() {
     setLoadError("");
     setLoading(true);
     void loadWallets();
-  }, [loadWallets]);
+    void loadCashCounts();
+  }, [loadCashCounts, loadWallets]);
+
+  const retryCashCounts = useCallback(() => {
+    invalidateFinanceQuery("cash-counts");
+    setCashCountsError(null);
+    void loadCashCounts();
+  }, [loadCashCounts]);
 
   const closeAddCardDialog = useCallback(() => setIsAddCardOpen(false), []);
   const closeEditCardDialog = useCallback(() => setIsEditCardOpen(false), []);
@@ -238,6 +241,13 @@ export default function FundsPage() {
       : directCountedMinor === null ? 0 : Number(directCountedMinor) / 100;
   const activeCountedAmountValid = countMode === "calculator" || directCountedMinor !== null;
   const currentDiffPreview = activeCountedAmount - cashBox.balance;
+  const pendingCashCountTotal = cashCounts.filter((count) => count.status === "pending").length;
+  const pendingNotice = pendingCashCountTotal === 1
+    ? "Ein Kassensturz wartet noch auf Bestätigung."
+    : pendingCashCountTotal > 1
+      ? `${pendingCashCountTotal} Kassenstürze warten noch auf Bestätigung.`
+      : "";
+  const pageNotice = [pendingNotice, notice].filter(Boolean).join(" ");
 
   function selectCard(index: number) {
     setActiveCardIndex(index);
@@ -393,6 +403,7 @@ export default function FundsPage() {
     const status =
       Math.abs(difference) < 0.01 ? "matched" : "discrepancy";
     const auditor = countPerson.trim() || cashBox.responsible;
+    let recordedCountId: string | null = null;
     if (/^[0-9a-f-]{36}$/i.test(cashBox.id)) {
       const persisted = await recordCashCount({
         walletId: cashBox.id,
@@ -405,6 +416,7 @@ export default function FundsPage() {
         setCountError("Der Kassensturz konnte nicht gespeichert werden.");
         return;
       }
+      recordedCountId = persisted.id;
     }
 
     setCashBoxes((current) => ({
@@ -417,25 +429,18 @@ export default function FundsPage() {
         responsible: auditor,
       },
     }));
-    setAuditLogs((current) => [
-      {
-        id: `audit-${Date.now()}`,
-        date: "Heute",
-        auditor,
-        countedAmount: activeCountedAmount,
-        bookBalance: cashBox.balance,
-        difference,
-        note: countNote.trim() || undefined,
-      },
-      ...current.slice(0, 4),
-    ]);
     setCountError("");
     setIsCountOpen(false);
     countIdempotencyKey.current = null;
     invalidateFinanceQuery("wallets", "cash-counts", "dashboard-snapshot", "transactions", "report-snapshot", "report-kpis");
     void loadWallets();
-    void loadCashCounts();
-    setNotice("Kassensturz gespeichert.");
+    const updatedCounts = await loadCashCounts();
+    const needsConfirmation = recordedCountId !== null
+      && updatedCounts.ok
+      && updatedCounts.items.some((count) => count.id === recordedCountId && count.status === "pending");
+    setNotice(needsConfirmation
+      ? "Kassensturz gespeichert. Eine zweite Person muss ihn bestätigen."
+      : "Kassensturz gespeichert.");
     } catch {
       setCountError("Der Kassensturz konnte nicht gespeichert werden.");
     } finally {
@@ -443,25 +448,44 @@ export default function FundsPage() {
     }
   }
 
+  async function handleConfirmCashCount(id: string, noteText: string) {
+    const result = await confirmCashCount({ id, note: noteText });
+    if (!result.ok) return result;
+    invalidateFinanceQuery("cash-counts");
+    await loadCashCounts();
+    setNotice("Kassensturz bestätigt.");
+    return result;
+  }
+
   return (
-    <>
+    <div className="finance-cash-page">
       <LoadingStatus loading={loading} label="Kasse wird geladen…" />
       <AdaptiveFundsView
         loading={loading}
         error={loadError || null}
         onRetry={retryWallets}
-        notice={notice}
+        notice={pageNotice}
         cards={cards}
         activeCard={activeCard}
         activeCardIndex={safeIndex}
         cashBox={cashBox}
-        auditLogs={auditLogs}
+        auditLogs={[]}
         euro={euro}
         onSelectCard={selectCard}
         onAddCard={() => setIsAddCardOpen(true)}
         onEditCard={() => setIsEditCardOpen(true)}
         onCountCash={openCountDialog}
       />
+      <div className="finance-cash-history">
+        <CashCountHistory
+          counts={cashCounts}
+          loading={cashCountsLoading}
+          error={cashCountsError}
+          onRetry={retryCashCounts}
+          onConfirm={handleConfirmCashCount}
+          onCountCash={openCountDialog}
+        />
+      </div>
 
       <AddCardModal
         key={isAddCardOpen ? "add-card-open" : "add-card-closed"}
@@ -573,6 +597,6 @@ export default function FundsPage() {
           </form>
         </Dialog>
       ) : null}
-    </>
+    </div>
   );
 }

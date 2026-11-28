@@ -40,7 +40,7 @@ import { archiveTransaction as archiveTransactionAction, correctTransactionFromU
 import { cachedFinanceQuery, getFinanceCacheState, invalidateFinanceQuery, subscribeFinanceQuery } from "@/lib/finance/client-cache";
 import { RowActionMenu } from "@/components/ui/row-actions";
 import { createReceiptDownloadUrl, reviewReceipt } from "@/features/receipts/actions/receipts";
-import { ReceiptReviewDialog, type ReceiptReviewDecision, type ReceiptReviewDialogReceipt } from "@/components/receipts/ReceiptReviewDialog";
+import { ReceiptReviewDialog, type ReceiptReviewDecision, type ReceiptReviewDialogReceipt } from "@/features/receipts/components/ReceiptReviewDialog";
 import { formatEuro } from "@/lib/ledger/format";
 import { groupByMonth } from "@/lib/ledger/group";
 
@@ -49,6 +49,7 @@ const CATEGORIES = ["Material", "Sonstiges", "Veranstaltung"] as const;
 
 type Category = "Material" | "Sonstiges" | "Veranstaltung";
 type ReceiptFilter = "Alle" | "Vorhanden" | "Fehlt";
+type ReceiptMissingFilter = "Alle" | "Beleg fehlt";
 type ReviewFilter = "Alle" | "Geprüft" | "Zu prüfen" | "Ungültig";
 type AccountFilter = string;
 type Transaction = {
@@ -61,6 +62,14 @@ type Transaction = {
   receiptId: string | null;
   receiptType: string | null;
   reviewStatus: string;
+  uploadedById?: string | null;
+  uploadedByMe?: boolean;
+  needsOtherReviewer?: boolean;
+  reviewedByName?: string | null;
+  reviewedAt?: string | null;
+  receiptMissing?: boolean;
+  daysOpen?: number | null;
+  receiptReminderDays?: number;
   createdByName: string | null;
   createdAt: string;
   account: AccountFilter;
@@ -85,6 +94,14 @@ type ServerTransaction = {
   receiptId: string | null;
   receiptType: string | null;
   reviewStatus: string;
+  uploadedById?: string | null;
+  uploadedByMe?: boolean;
+  needsOtherReviewer?: boolean;
+  reviewedByName?: string | null;
+  reviewedAt?: string | null;
+  receiptMissing?: boolean;
+  daysOpen?: number | null;
+  receiptReminderDays?: number;
   createdByName: string | null;
   createdAt: string;
   account: string;
@@ -107,6 +124,14 @@ function mapTransaction(item: ServerTransaction): Transaction {
     receiptId: item.receiptId,
     receiptType: item.receiptType,
     reviewStatus: item.reviewStatus as Transaction["reviewStatus"],
+    uploadedById: item.uploadedById,
+    uploadedByMe: item.uploadedByMe,
+    needsOtherReviewer: item.needsOtherReviewer,
+    reviewedByName: item.reviewedByName,
+    reviewedAt: item.reviewedAt,
+    receiptMissing: item.receiptMissing,
+    daysOpen: item.daysOpen,
+    receiptReminderDays: item.receiptReminderDays,
     createdByName: item.createdByName,
     createdAt: item.createdAt,
     account: item.account,
@@ -137,10 +162,23 @@ const isoDay = (value: string) => value.split(".").reverse().join("-");
 const euro = (amount: number) => formatEuro(toCents(amount));
 const signedEuro = (amount: number) => formatEuro(toCents(amount), { sign: "always" });
 const reviewTone = (status: string): Tone => (status === "Geprüft" ? "success" : status === "Ungültig" ? "danger" : "warning");
+function receiptMissingLabel(transaction: Pick<Transaction, "receiptMissing" | "daysOpen" | "receiptReminderDays">) {
+  if (!transaction.receiptMissing) return null;
+  if (transaction.daysOpen === null || transaction.daysOpen === undefined || transaction.daysOpen < (transaction.receiptReminderDays ?? 7)) return "Beleg fehlt";
+  return `Beleg fehlt seit ${transaction.daysOpen} ${transaction.daysOpen === 1 ? "Tag" : "Tagen"}`;
+}
+
+function receiptReminderIsDue(transaction: Pick<Transaction, "receiptMissing" | "daysOpen" | "receiptReminderDays">) {
+  return Boolean(transaction.receiptMissing)
+    && transaction.daysOpen !== null
+    && transaction.daysOpen !== undefined
+    && transaction.daysOpen >= (transaction.receiptReminderDays ?? 7);
+}
 
 export default function TransactionsPage() {
   const { can } = useAccess();
   const mayCreate = can("createTransactions");
+  const committee = can("viewOperationalTransactions");
   const { userId, orgId } = useAuth();
   const cacheScope = `${orgId ?? "no-org"}:${userId ?? "anonymous"}`;
   type DashboardResult = Awaited<ReturnType<typeof getDashboardSnapshot>>;
@@ -196,6 +234,7 @@ export default function TransactionsPage() {
   const [minAmount, setMinAmount] = useState("");
   const [maxAmount, setMaxAmount] = useState("");
   const [receiptFilter, setReceiptFilter] = useState<ReceiptFilter>("Alle");
+  const [receiptMissingFilter, setReceiptMissingFilter] = useState<ReceiptMissingFilter>("Alle");
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("Alle");
   const [draftMinAmount, setDraftMinAmount] = useState("");
   const [draftMaxAmount, setDraftMaxAmount] = useState("");
@@ -222,6 +261,11 @@ export default function TransactionsPage() {
   const [receiptPreviewLoading, setReceiptPreviewLoading] = useState(false);
   const [receiptPreviewError, setReceiptPreviewError] = useState("");
   const [receiptReviewError, setReceiptReviewError] = useState("");
+  useEffect(() => {
+    if (!committee || new URLSearchParams(window.location.search).get("filter") !== "receipt-missing") return;
+    const timer = window.setTimeout(() => setReceiptMissingFilter("Beleg fehlt"), 0);
+    return () => window.clearTimeout(timer);
+  }, [committee]);
 
   const results = useMemo(
     () =>
@@ -248,6 +292,7 @@ export default function TransactionsPage() {
                 ? Boolean(item.receipt)
                 : !item.receipt)) &&
             (reviewFilter === "Alle" || item.reviewStatus === reviewFilter)
+            && (receiptMissingFilter === "Alle" || Boolean(item.receiptMissing))
           );
         })
         .sort(
@@ -261,6 +306,7 @@ export default function TransactionsPage() {
       minAmount,
       query,
       receiptFilter,
+      receiptMissingFilter,
       reviewFilter,
       start,
       type,
@@ -282,6 +328,7 @@ export default function TransactionsPage() {
     .filter((item) => item.amount < 0)
     .reduce((sum, item) => sum + Math.abs(item.amount), 0);
   const netBalance = totalIncome - totalExpense;
+  const missingReceiptCount = items.filter((item) => item.receiptMissing).length;
   const activeFilterCount = [
     query.trim() ? 1 : 0,
     category !== "Alle" ? 1 : 0,
@@ -289,6 +336,7 @@ export default function TransactionsPage() {
     start || end ? 1 : 0,
     minAmount || maxAmount ? 1 : 0,
     receiptFilter !== "Alle" ? 1 : 0,
+    receiptMissingFilter !== "Alle" ? 1 : 0,
     reviewFilter !== "Alle" ? 1 : 0,
   ].reduce((sum, value) => sum + value, 0);
   const dialogFilterCount = [category !== "Alle", start || end, minAmount || maxAmount, receiptFilter !== "Alle", reviewFilter !== "Alle"].filter(Boolean).length;
@@ -313,6 +361,7 @@ export default function TransactionsPage() {
     setMinAmount("");
     setMaxAmount("");
     setReceiptFilter("Alle");
+    setReceiptMissingFilter("Alle");
     setReviewFilter("Alle");
     setDraftMinAmount("");
     setDraftMaxAmount("");
@@ -471,8 +520,12 @@ export default function TransactionsPage() {
         date: transaction.date,
         amount: transaction.amount,
           status: transaction.reviewStatus,
+          needsOtherReviewer: Boolean(transaction.needsOtherReviewer),
           createdByName: transaction.createdByName,
           createdAt: transaction.createdAt,
+          uploadedByName: transaction.uploadedById ? (transaction.uploadedByMe ? "Du" : undefined) : undefined,
+          reviewedByName: transaction.reviewedByName,
+          reviewedAt: transaction.reviewedAt,
       },
     });
     setReceiptPreviewUrl(null);
@@ -492,11 +545,17 @@ export default function TransactionsPage() {
     try {
       const result = await reviewReceipt({ receiptId: receiptReviewTarget.id, status: decision });
       if (!result.success) {
-        setReceiptReviewError(result.error.message);
+        setReceiptReviewError(result.error.code === "FOUR_EYES_REQUIRED"
+          ? "Dieser Beleg muss von einer zweiten Person geprüft werden."
+          : result.error.message);
         return;
       }
       const nextStatus = decision === "approved" ? "Geprüft" : decision === "rejected" ? "Ungültig" : "Zu prüfen";
-      setItems((current) => current.map((item) => item.receiptId === receiptReviewTarget.id ? { ...item, reviewStatus: nextStatus } : item));
+      setItems((current) => current.map((item) => item.receiptId === receiptReviewTarget.id ? {
+        ...item,
+        reviewStatus: nextStatus,
+        ...(decision === "approved" ? { receiptMissing: false, daysOpen: null } : {}),
+      } : item));
       setReceiptReviewTarget(null);
       invalidateFinanceQuery("transactions", "receipts", "dashboard-snapshot", "report-snapshot", "report-kpis");
     } finally {
@@ -584,6 +643,17 @@ export default function TransactionsPage() {
             { value: "Ausgaben", label: "Ausgaben" },
           ]}
         />
+        {committee ? (
+          <Tabs
+            label="Belegstatus"
+            value={receiptMissingFilter}
+            onChange={(value) => { setReceiptMissingFilter(value); setPage(1); }}
+            items={[
+              { value: "Alle", label: "Alle Buchungen" },
+              { value: "Beleg fehlt", label: "Beleg fehlt", count: missingReceiptCount },
+            ]}
+          />
+        ) : null}
         <Button onClick={openFilters}>
           <Filter aria-hidden="true" /> Filter{dialogFilterCount ? ` · ${dialogFilterCount}` : ""}
         </Button>
@@ -631,11 +701,14 @@ export default function TransactionsPage() {
                     trailing={
                       <>
                         <span className="ui-amount" data-tone={transaction.amount >= 0 ? "in" : undefined}>{signedEuro(transaction.amount)}</span>
-                        {!transaction.receipt
-                          ? <span className="ui-label-muted">Ohne Beleg</span>
-                          : transaction.reviewStatus === "Geprüft"
-                            ? <span className="ui-label-muted">Geprüft</span>
-                            : <Status tone={reviewTone(transaction.reviewStatus)}>{transaction.reviewStatus}</Status>}
+                        <span className="finance-transaction-statuses">
+                          {receiptMissingLabel(transaction) ? <Status tone={receiptReminderIsDue(transaction) ? "danger" : "warning"}>{receiptMissingLabel(transaction)}</Status> : null}
+                          {transaction.receipt
+                            ? transaction.reviewStatus === "Geprüft"
+                              ? <span className="ui-label-muted">Geprüft</span>
+                              : <Status tone={reviewTone(transaction.reviewStatus)}>{transaction.reviewStatus}</Status>
+                            : !transaction.receiptMissing ? <span className="ui-label-muted">Ohne Beleg</span> : null}
+                        </span>
                       </>
                     }
                     actions={
@@ -665,12 +738,13 @@ export default function TransactionsPage() {
       ) : null}
 
       {filterOpen ? (
-        <Dialog label="Transaktionen filtern" onClose={() => setFilterOpen(false)}>
+        <Dialog dialogClassName="finance-dialog" label="Transaktionen filtern" onClose={() => setFilterOpen(false)}>
           <ModalHeader title="Filter" closeLabel="Filter schließen" />
           <ModalBody className="ui-form">
             <div className="ui-field-grid">
               <Field label="Kategorie" span={2}>
                 <Select
+                  aria-label="Kategorie"
                   value={draftCategory}
                   onChange={setDraftCategory}
                   options={[{ value: "Alle", label: "Alle Kategorien" }, ...CATEGORIES.map((value) => ({ value, label: value }))]}
@@ -707,7 +781,7 @@ export default function TransactionsPage() {
       ) : null}
 
       {addOpen ? (
-        <Dialog label={editing ? "Transaktion bearbeiten" : "Transaktion erfassen"} onClose={closeTransactionModal}>
+        <Dialog dialogClassName="finance-dialog" label={editing ? "Transaktion bearbeiten" : "Transaktion erfassen"} onClose={closeTransactionModal}>
           <ModalHeader
             title={editing ? "Transaktion bearbeiten" : "Transaktion erfassen"}
             description={editing ? "Die Änderung wird als Korrektur im Kassenbuch festgehalten." : undefined}
@@ -732,6 +806,7 @@ export default function TransactionsPage() {
                   hint={editing ? "Die Kasse einer gebuchten Transaktion kann nicht geändert werden." : undefined}
                 >
                   <Select
+                    aria-label="Kasse"
                     value={editing?.walletId ?? selectedCashRegisterId}
                     disabled={Boolean(editing)}
                     onChange={setSelectedCashRegisterId}
@@ -741,7 +816,7 @@ export default function TransactionsPage() {
                 {/* Income is always booked as sales, so only expenses ask for a category. */}
                 {newType === "Ausgabe" ? (
                   <Field label="Kategorie">
-                    <Select value={newCategory} onChange={setNewCategory} options={CATEGORIES.map((value) => ({ value, label: value }))} />
+                    <Select aria-label="Kategorie" value={newCategory} onChange={setNewCategory} options={CATEGORIES.map((value) => ({ value, label: value }))} />
                   </Field>
                 ) : null}
               </div>
@@ -774,7 +849,10 @@ export default function TransactionsPage() {
                 { label: "Kasse", value: selected.account },
                 ...(selected.fromBank ? [{ label: "Herkunft", value: "Von der Bank übernommen" }] : []),
                 ...(selected.createdByName ? [{ label: "Erfasst von", value: selected.createdByName }] : []),
-                { label: "Beleg", value: selected.receipt ?? "Kein Beleg" },
+                { label: "Beleg", value: selected.receiptMissing ? <Status tone={receiptReminderIsDue(selected) ? "danger" : "warning"}>{receiptMissingLabel(selected)}</Status> : selected.receipt ?? "Kein Beleg" },
+                ...(selected.receiptMissing && selected.daysOpen !== null && selected.daysOpen !== undefined
+                  ? [{ label: "Fehlt seit", value: `${selected.daysOpen} ${selected.daysOpen === 1 ? "Tag" : "Tagen"}` }]
+                  : []),
                 ...(selected.receipt ? [{ label: "Prüfstatus", value: <Status tone={reviewTone(selected.reviewStatus)}>{selected.reviewStatus}</Status> }] : []),
               ]}
             />

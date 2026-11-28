@@ -71,7 +71,7 @@ export function TemplateEditorDialog({ template, senderName, onClose, onSaved }:
   const previewBody = fillTemplate(body, previewValues);
 
   return (
-    <Dialog label={template ? "Vorlage bearbeiten" : "Vorlage erstellen"} size="xl" dialogClassName="sponsor-template-dialog" onClose={onClose}>
+    <Dialog label={template ? "Vorlage bearbeiten" : "Vorlage erstellen"} size="xl" dialogClassName="sponsor-dialog" onClose={onClose}>
       <ModalHeader title={template ? "Vorlage bearbeiten" : "Neue Vorlage"} closeDisabled={saving} />
       <form onSubmit={save} noValidate>
         <ModalBody className="sponsor-template-modal-body">

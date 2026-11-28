@@ -1,0 +1,86 @@
+/* Finance controls and receipt-missing states, using the shared theme tokens. */
+
+.finance-controls-form {
+  --ui-border-subtle: var(--rule);
+  --ui-muted-ink: var(--text-muted);
+  --ui-meta-size: var(--fs-callout);
+  --ui-table-row-size: var(--fs-body);
+  display: grid;
+  gap: 0.25rem;
+}
+.finance-control-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(11rem, 15rem);
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--ui-border-subtle);
+}
+.finance-control-setting:first-child { padding-top: 0; border-top: 0; }
+.finance-control-copy { display: grid; gap: 0.3rem; min-width: 0; }
+.finance-control-copy b { font-size: var(--ui-table-row-size); font-weight: var(--w-semibold); }
+.finance-control-copy > span { color: var(--ui-muted-ink); font-size: var(--ui-meta-size); line-height: 1.5; }
+.finance-control-field { align-items: start; }
+.finance-control-inputs { display: grid; gap: 0.75rem; min-width: 0; }
+.finance-control-days { width: 100%; }
+.finance-control-actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-top: 1rem; border-top: 1px solid var(--ui-border-subtle); }
+.finance-control-actions > span { min-width: 0; color: var(--ui-muted-ink); font-size: var(--ui-meta-size); }
+.finance-transaction-statuses { display: inline-flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 0.375rem; }
+
+.finance-dialog .ui-modal-foot > .ui-btn {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+.finance-dialog .ui-tab[data-active="true"] {
+  background: var(--bg-raised);
+  box-shadow: none;
+}
+:root.dark .finance-dialog .ui-tab[data-active="true"] {
+  background: var(--border-strong);
+}
+
+.finance-receipt-preview.ui-dialog-overlay {
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: var(--scrim);
+}
+.finance-receipt-preview .finance-receipt-preview-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  max-height: calc(100dvh - 3rem);
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  pointer-events: none;
+}
+.finance-receipt-preview-panel .ui-dialog-grab { display: none; }
+.finance-receipt-preview-panel img {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: calc(100dvh - 3rem);
+  object-fit: contain;
+  pointer-events: auto;
+}
+.finance-receipt-preview-panel .ui-lightbox-close {
+  z-index: 1;
+  background: var(--bg-raised);
+  color: var(--text);
+  pointer-events: auto;
+}
+
+@media (max-width: 767px) {
+  .finance-dialog .ui-input:not([data-size="xl"]),
+  .finance-transaction-picker .ui-input { font-size: 1rem; }
+
+  .finance-control-setting { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+  .finance-control-field { grid-template-columns: minmax(0, 1fr); }
+  .finance-control-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .finance-control-actions { align-items: stretch; flex-direction: column; }
+  .finance-control-actions > .ui-btn { width: 100%; }
+  .finance-transaction-statuses { justify-content: flex-end; }
+}

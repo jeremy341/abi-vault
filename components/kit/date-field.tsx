@@ -3,6 +3,7 @@
 import { Popover } from "@base-ui/react/popover";
 import { CalendarDays, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { useRef, useState, type KeyboardEvent } from "react";
+import { useDialogOverlayId } from "@/components/ui/dialog";
 import { addDays, addMonths, clampIso, dateFieldText, monthGrid, parseIso, todayIso, typedDate, WEEKDAYS } from "@/lib/ui/calendar";
 
 type DateFieldProps = {
@@ -23,6 +24,7 @@ const asDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
 /** A date that can be typed as TT.MM.JJJJ or picked from a calendar. */
 export function DateField({ value, onChange, min, max, name, disabled, "aria-label": label }: DateFieldProps) {
+  const dialogOwner = useDialogOverlayId();
   const [open, setOpen] = useState(false);
   /* What is being typed. Null means: show the chosen date. */
   const [draft, setDraft] = useState<string | null>(null);
@@ -91,7 +93,7 @@ export function DateField({ value, onChange, min, max, name, disabled, "aria-lab
         onBlur={() => { if (value) setDraft(null); }}
       />
       {name ? <input type="hidden" name={name} value={value} /> : null}
-      <Popover.Root open={open} onOpenChange={openChange}>
+      <Popover.Root open={open} onOpenChange={openChange} modal={false}>
         <Popover.Trigger className="ui-date-trigger" disabled={disabled} aria-label="Kalender öffnen">
           <CalendarDays aria-hidden="true" />
         </Popover.Trigger>
@@ -99,6 +101,9 @@ export function DateField({ value, onChange, min, max, name, disabled, "aria-lab
           <Popover.Positioner className="ui-popup-position" side="bottom" align="end" sideOffset={8}>
             <Popover.Popup
               className="ui-popup ui-calendar"
+              aria-label={label ? `Kalender – ${label}` : "Kalender"}
+              aria-modal={false}
+              data-dialog-owner={dialogOwner ?? undefined}
               initialFocus={() => grid.current?.querySelector<HTMLButtonElement>('[tabindex="0"]') ?? true}
             >
               <div className="ui-calendar-head">

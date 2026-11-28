@@ -30,6 +30,14 @@ export const PERMISSIONS = {
   manageMemberships: ["admin"],
   viewAuditLogs: COMMITTEE,
   exportData: COMMITTEE,
+  /* Everyone sees their own contribution; only the committee sees and edits everyone's. */
+  viewContributions: EVERYONE,
+  manageContributions: COMMITTEE,
+  /* Finance controls: four-eyes rule, receipt threshold, cash count confirmation. */
+  manageFinanceControls: ["admin"],
+  /* Read-only inspection area. Admins always; a student appointed as auditor gains it through access.ts. */
+  viewAuditArea: ["admin"],
+  manageAuditors: ["admin"],
 } as const satisfies Record<string, readonly AppRole[]>;
 
 export type FinancePermission = keyof typeof PERMISSIONS;
@@ -44,4 +52,11 @@ export function hasPermission(role: AppRole, permission: FinancePermission) {
 
 export function permissionsOf(role: AppRole | null): FinancePermission[] {
   return role ? PERMISSION_NAMES.filter((permission) => hasPermission(role, permission)) : [];
+}
+
+/** A current student auditor gains read-only audit access while retaining every student permission. */
+export function permissionsForAccess(role: AppRole | null, isAuditor: boolean): FinancePermission[] {
+  const permissions = permissionsOf(role);
+  if (role === "student" && isAuditor) permissions.push("viewAuditArea");
+  return permissions;
 }

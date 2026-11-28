@@ -196,6 +196,7 @@ export function SponsoringOverview() {
                     return (
                       <Row
                         key={item.id}
+                        className="sponsor-overview-company-row"
                         leading={<DateMark date={parseDay(item.nextStepOn)} />}
                         title={item.name}
                         subtitle={item.nextStep || "Nächster Schritt offen"}
@@ -252,6 +253,7 @@ export function SponsoringOverview() {
                   {data.activities.slice(0, 5).map((item) => (
                     <Row
                       key={item.id}
+                      className="sponsor-overview-company-row"
                       title={item.companyName}
                       subtitle={`${ACTIVITY_LABELS[item.kind]} · ${item.summary}`}
                       trailing={<span className="ui-muted">{item.authorName}</span>}
@@ -281,6 +283,7 @@ export function SponsoringOverview() {
                   {figures.latestPledges.map((item) => (
                     <Row
                       key={item.id}
+                      className="sponsor-overview-company-row"
                       title={item.name}
                       trailing={<><span className="ui-amount">{euroOrDash(item.pledgedMinor)}</span><StatusBadge status={item.status} /></>}
                       onClick={() => openDetail(item.id)}

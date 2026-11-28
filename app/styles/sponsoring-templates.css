@@ -45,7 +45,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  color: var(--ui-muted-ink, var(--text-muted));
+  color: var(--text-muted);
   font-size: var(--ui-meta-size, var(--fs-callout));
 }
 
@@ -58,7 +58,7 @@
 
 .sponsor-template-placeholder-help code,
 .sponsor-template-placeholder-buttons code {
-  color: var(--ui-ink, var(--text));
+  color: var(--text);
   font-family: var(--font-code);
   font-size: var(--fs-caption);
 }
@@ -68,7 +68,7 @@
   padding: 1rem;
   border-radius: calc(var(--ui-card-radius, var(--r-panel)) * var(--corner-scale));
   corner-shape: var(--corner);
-  background: var(--ui-surface-muted, var(--bg-surface));
+  background: var(--bg-surface);
 }
 
 .sponsor-template-preview-subject {
@@ -79,7 +79,7 @@
 }
 
 .sponsor-template-preview-subject > p {
-  color: var(--ui-ink, var(--text));
+  color: var(--text);
   font-weight: var(--w-medium);
 }
 
@@ -90,8 +90,8 @@
   margin: 0;
   padding: 0.875rem;
   border-radius: calc(var(--ui-control-radius, var(--r-control)) * var(--corner-scale));
-  background: var(--ui-surface, var(--bg-raised));
-  color: var(--ui-ink, var(--text));
+  background: var(--bg-raised);
+  color: var(--text);
   font-family: var(--font-ui);
   font-size: var(--fs-body);
   line-height: 1.55;
@@ -125,8 +125,19 @@
 }
 
 .sponsor-template-copy-status {
-  color: var(--ui-muted-ink, var(--text-muted));
+  color: var(--text-muted);
   font-size: var(--ui-meta-size, var(--fs-callout));
+}
+
+.sponsor-template-row {
+  align-items: flex-start;
+}
+
+.sponsor-template-row .ui-row-title {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
 }
 
 @media (max-width: 767px) {
@@ -134,8 +145,7 @@
   .sponsor-templates-page .ui-empty-action > .ui-btn,
   .sponsor-templates-page .ui-tabs > .ui-tab,
   .sponsor-templates-page .ui-row-actions > .ui-btn,
-  .sponsor-template-dialog .ui-modal-head > .ui-btn,
-  .sponsor-template-dialog .ui-modal-foot > .ui-btn {
+  .sponsor-dialog .ui-modal-head > .ui-btn {
     min-height: max(2.75rem, var(--ui-control-height, var(--h-control)));
   }
 

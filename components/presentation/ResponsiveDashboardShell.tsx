@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useRef, useSyncExternalStore, type ReactNode } from "react";
 import { Check, ChevronsUpDown, MoreHorizontal } from "lucide-react";
 import { AbiMark } from "@/components/AbiMark";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -32,7 +32,7 @@ const ClerkUserButton = dynamic(
 );
 
 
-function NavLinks({ items, pathname, label, compact }: { items: NavItem[]; pathname: string; label: string; compact: boolean }) {
+function NavLinks({ items, pathname, currentHref, label, compact }: { items: NavItem[]; pathname: string; currentHref?: string; label: string; compact: boolean }) {
   return (
     <nav className="shell-nav" aria-label={label}>
       {items.map((item) => {
@@ -42,7 +42,7 @@ function NavLinks({ items, pathname, label, compact }: { items: NavItem[]; pathn
             key={item.href}
             href={item.href}
             className="shell-link"
-            aria-current={pathname === item.href ? "page" : undefined}
+            aria-current={currentHref === item.href ? (pathname === item.href ? "page" : "location") : undefined}
             aria-label={compact ? item.label : undefined}
             title={compact ? item.label : undefined}
           >
@@ -60,7 +60,7 @@ function AccountFoot() {
     <div className="shell-foot">
       <div className="shell-account">
         <ClerkUserButton />
-        <span>Konto</span>
+        <span className="shell-account-label">Konto</span>
       </div>
       <ThemeToggle />
     </div>
@@ -72,6 +72,7 @@ type Switch = { active: WorkspaceKey; workspaces: WorkspaceAccess[] };
 /* The brand block. With more than one workspace it opens the list of them. */
 function Brand({ active, workspaces }: Switch) {
   const name = WORKSPACE_NAMES[active];
+  const switchLabel = `Bereich wechseln. Jetzt: ${name}`;
   const content = (
     <>
       <AbiMark className="shell-mark" />
@@ -86,13 +87,13 @@ function Brand({ active, workspaces }: Switch) {
   }
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="shell-brand shell-switch" aria-label={`Bereich wechseln. Jetzt: ${name}`}>
+      <DropdownMenuTrigger className="shell-brand shell-switch" aria-label={switchLabel} title={switchLabel}>
         {content}
         <ChevronsUpDown className="shell-switch-icon" aria-hidden="true" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="shell-switch-menu">
+      <DropdownMenuContent align="start" className="shell-switch-menu" aria-label="Bereich wechseln">
         {workspaces.map((workspace) => (
-          <DropdownMenuItem key={workspace.key} render={<Link href={workspaceNavigation[workspace.key].home} />}>
+          <DropdownMenuItem key={workspace.key} render={<Link href={workspaceNavigation[workspace.key].home} aria-current={workspace.key === active ? "true" : undefined} />}>
             <span>{workspace.name}</span>
             {workspace.key === active ? <Check aria-hidden="true" /> : null}
           </DropdownMenuItem>
@@ -102,46 +103,48 @@ function Brand({ active, workspaces }: Switch) {
   );
 }
 
-function SideNavigation({ pathname, items, compact, ...switcher }: { pathname: string; items: NavItem[]; compact: boolean } & Switch) {
+function SideNavigation({ pathname, currentHref, items, compact, ...switcher }: { pathname: string; currentHref?: string; items: NavItem[]; compact: boolean } & Switch) {
   return (
     <aside className="shell-side">
       <Brand {...switcher} />
-      <NavLinks label={workspaceNavigation[switcher.active].mainLabel} compact={compact} pathname={pathname} items={items.filter((item) => item.group === "main")} />
-      <NavLinks label="Verwaltung" compact={compact} pathname={pathname} items={items.filter((item) => item.group === "administration")} />
+      <NavLinks label={workspaceNavigation[switcher.active].mainLabel} compact={compact} pathname={pathname} currentHref={currentHref} items={items.filter((item) => item.group === "main")} />
+      <NavLinks label="Verwaltung" compact={compact} pathname={pathname} currentHref={currentHref} items={items.filter((item) => item.group === "administration")} />
       <AccountFoot />
     </aside>
   );
 }
 
-function PhoneNavigation({ pathname, items, active, workspaces }: { pathname: string; items: NavItem[] } & Switch) {
+function PhoneNavigation({ pathname, currentHref, items, active, workspaces }: { pathname: string; currentHref?: string; items: NavItem[] } & Switch) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const dockHrefs = workspaceNavigation[active].dock;
   const dockItems = dockHrefs
     .map((href) => items.find((item) => item.href === href))
     .filter((item): item is NavItem => Boolean(item));
   const sheetItems = items.filter((item) => !dockHrefs.includes(item.href));
-  const sheetActive = sheetItems.some((item) => item.href === pathname);
+  const sheetActive = sheetItems.some((item) => item.href === currentHref);
 
   return (
     <nav className="shell-dock" aria-label="Hauptnavigation">
       {dockItems.map((item) => {
         const Icon = item.icon;
-        const active = pathname === item.href;
+        const active = currentHref === item.href;
         return (
-          <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className="shell-dock-item" data-active={active || undefined}>
+          <Link key={item.href} href={item.href} aria-current={active ? (pathname === item.href ? "page" : "location") : undefined} className="shell-dock-item" data-active={active || undefined}>
             <Icon aria-hidden="true" />
             <span>{item.shortLabel ?? item.label}</span>
           </Link>
         );
       })}
 
-      <Sheet>
-        <SheetTrigger className="shell-dock-item" data-active={sheetActive || undefined}>
+      <Sheet modal>
+        <SheetTrigger ref={triggerRef} className="shell-dock-item" data-active={sheetActive || undefined}>
           <MoreHorizontal aria-hidden="true" />
           <span>Mehr</span>
         </SheetTrigger>
-        <SheetContent side="bottom" className="shell-sheet" dragDismiss showCloseButton={false}>
+        <SheetContent side="bottom" className="shell-sheet" initialFocus={titleRef} finalFocus={triggerRef} dragDismiss showCloseButton={false}>
           <SheetHeader className="px-3 pt-0">
-            <SheetTitle>Abi Vault · {workspaces.length > 1 ? WORKSPACE_NAMES[active] : "Abi 2026"}</SheetTitle>
+            <SheetTitle ref={titleRef} tabIndex={-1}>Abi Vault · {workspaces.length > 1 ? WORKSPACE_NAMES[active] : "Abi 2026"}</SheetTitle>
           </SheetHeader>
           {workspaces.length > 1 ? (
             <div className="shell-nav" role="group" aria-label="Bereich wechseln">
@@ -153,21 +156,21 @@ function PhoneNavigation({ pathname, items, active, workspaces }: { pathname: st
               ))}
             </div>
           ) : null}
-          <div className="shell-nav">
+          <nav className="shell-nav" aria-label="Mehr">
             {sheetItems.map((item) => {
               const Icon = item.icon;
               return (
                 <SheetClose
                   key={item.href}
                   nativeButton={false}
-                  render={<Link href={item.href} aria-current={pathname === item.href ? "page" : undefined} className="shell-link" />}
+                  render={<Link href={item.href} aria-current={currentHref === item.href ? (pathname === item.href ? "page" : "location") : undefined} className="shell-link" />}
                 >
                   <Icon aria-hidden="true" />
                   <span>{item.label}</span>
                 </SheetClose>
               );
             })}
-          </div>
+          </nav>
           <AccountFoot />
         </SheetContent>
       </Sheet>
@@ -185,18 +188,23 @@ export default function ResponsiveDashboardShell({ children }: { children: React
   if (!shellReady) return <div className="shell" aria-busy="true" />;
 
   const active = workspaceOfPath(pathname);
-  const visibleItems = workspaceNavigation[active].items.filter((item) => can(item.permission));
+  const { home, items } = workspaceNavigation[active];
+  const visibleItems = items.filter((item) => can(item.permission));
+  const currentHref = visibleItems
+    .map((item) => item.href)
+    .filter((href) => pathname === href || (href !== home && pathname.startsWith(`${href}/`)))
+    .sort((a, b) => b.length - a.length)[0];
 
   return (
     <div className="shell" data-presentation={mode}>
       <a className="shell-skip" href="#dashboard-content">
         Zum Inhalt springen
       </a>
-      {mode === "phone" ? null : <SideNavigation pathname={pathname} items={visibleItems} compact={mode === "tablet"} active={active} workspaces={workspaces} />}
+      {mode === "phone" ? null : <SideNavigation pathname={pathname} currentHref={currentHref} items={visibleItems} compact={mode === "tablet"} active={active} workspaces={workspaces} />}
       <main id="dashboard-content" className="shell-main" tabIndex={-1}>
         {children}
       </main>
-      {mode === "phone" ? <PhoneNavigation pathname={pathname} items={visibleItems} active={active} workspaces={workspaces} /> : null}
+      {mode === "phone" ? <PhoneNavigation pathname={pathname} currentHref={currentHref} items={visibleItems} active={active} workspaces={workspaces} /> : null}
     </div>
   );
 }

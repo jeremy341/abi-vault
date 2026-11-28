@@ -18,6 +18,13 @@
 @import "./styles/sponsoring-documents.css";
 @import "./styles/sponsoring-finance.css";
 @import "./styles/sponsoring-polish.css";
+@import "./styles/finance-controls.css";
+@import "./styles/finance-periods.css";
+@import "./styles/finance-audit.css";
+@import "./styles/finance-cash.css";
+@import "./styles/finance-report.css";
+@import "./styles/contributions.css";
+@import "./styles/clerk.css";
 
 @custom-variant dark (&:is(.dark *));
 

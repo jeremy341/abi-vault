@@ -2,7 +2,7 @@
 
 import { Check, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Alert, Button, DateField, Field, FormError, List, ModalBody, ModalCancel, ModalFooter, ModalHeader, Row, Select } from "@/components/kit";
+import { Button, DateField, Field, FormError, List, ModalBody, ModalCancel, ModalFooter, ModalHeader, Row, Select } from "@/components/kit";
 import { Dialog } from "@/components/ui/dialog";
 import { createGoal, createGoalContribution } from "@/features/goals/actions/goals";
 import { getGoalMoney, removeGoalContribution, type GoalContributionItem, type OpenIncome } from "@/features/goals/actions/contributions";
@@ -11,6 +11,7 @@ import { planGoal } from "@/lib/finance/goal-plan";
 import { parseEuroToMinor } from "@/lib/finance/money";
 import { formatEuro } from "@/lib/ledger/format";
 import { addMonths, formatGermanDate, todayIso } from "@/lib/ui/calendar";
+import { GoalMoneyRetryAlert } from "./GoalMoneyRetryAlert";
 import { GoalPlanCard } from "./GoalPlanCard";
 
 export type EditableGoal = { id: string; title: string; targetMinor: number; savedMinor: number; deadline: string };
@@ -49,6 +50,7 @@ export function GoalDialog({ goal, onClose, onChanged }: {
   const createKey = useRef<string | null>(null);
 
   const [money, setMoney] = useState<{ contributions: GoalContributionItem[]; incomes: OpenIncome[] } | null>(null);
+  const [loadingMoney, setLoadingMoney] = useState(Boolean(goal));
   const [moneyError, setMoneyError] = useState("");
   const [incomeId, setIncomeId] = useState("");
   const [share, setShare] = useState("");
@@ -58,6 +60,7 @@ export function GoalDialog({ goal, onClose, onChanged }: {
   const goalId = goal?.id;
   const loadMoney = useCallback(async () => {
     if (!goalId) return;
+    setLoadingMoney(true);
     try {
       const result = await getGoalMoney(goalId);
       if (!result.ok) throw new Error("load");
@@ -65,6 +68,8 @@ export function GoalDialog({ goal, onClose, onChanged }: {
       setMoneyError("");
     } catch {
       setMoneyError("Die Beiträge konnten nicht geladen werden.");
+    } finally {
+      setLoadingMoney(false);
     }
   }, [goalId]);
 
@@ -181,7 +186,7 @@ export function GoalDialog({ goal, onClose, onChanged }: {
   }
 
   return (
-    <Dialog label={goal ? "Ziel bearbeiten" : "Ziel hinzufügen"} size="lg" onClose={onClose}>
+    <Dialog dialogClassName="finance-dialog" label={goal ? "Ziel bearbeiten" : "Ziel hinzufügen"} size="lg" onClose={onClose}>
       <ModalHeader title={goal ? "Ziel bearbeiten" : "Neues Ziel"} closeDisabled={saving} />
       <form onSubmit={save} noValidate>
         <ModalBody className="ui-form">
@@ -224,12 +229,13 @@ export function GoalDialog({ goal, onClose, onChanged }: {
           {goal ? (
             <section className="ui-goal-money" aria-label="Geld zuordnen">
               <h3>Geld zuordnen</h3>
-              {!money && !moneyError ? <p className="ui-inline-loading" role="status"><span className="ui-spinner" aria-hidden="true" /> Einnahmen werden geladen.</p> : null}
+              {!money && loadingMoney && !moneyError ? <p className="ui-inline-loading" role="status"><span className="ui-spinner" aria-hidden="true" /> Einnahmen werden geladen.</p> : null}
               {money && money.incomes.length === 0 ? <p className="ui-muted">Keine Einnahme mehr frei. Erfasse zuerst eine Einnahme unter Transaktionen.</p> : null}
               {money && money.incomes.length > 0 ? (
                 <>
                   <Field label="Aus welcher Einnahme?">
                     <Select
+                      aria-label="Aus welcher Einnahme?"
                       value={incomeId}
                       onChange={chooseIncome}
                       placeholder="Einnahme wählen"
@@ -247,7 +253,7 @@ export function GoalDialog({ goal, onClose, onChanged }: {
                   ) : null}
                 </>
               ) : null}
-              {moneyError ? <Alert tone="danger">{moneyError}</Alert> : null}
+              {moneyError ? <GoalMoneyRetryAlert message={moneyError} loading={loadingMoney} onRetry={() => { void loadMoney(); }} /> : null}
               {money && money.contributions.length > 0 ? (
                 <List>
                   {money.contributions.map((item) => (

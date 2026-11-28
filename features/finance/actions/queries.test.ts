@@ -28,7 +28,14 @@ vi.mock("@/lib/supabase/server", () => {
     }
     return builder;
   };
-  return { createSupabaseServerClient: async () => ({ from }) };
+  const rpc = async (name: string) => {
+    if (name === "get_finance_controls") {
+      return { data: [{ four_eyes: true, receipt_required_above_minor: "2500", cash_count_confirm_above_minor: "5000", receipt_reminder_days: 7 }], error: null };
+    }
+    if (name === "has_second_finance_reviewer") return { data: true, error: null };
+    return { data: null, error: null };
+  };
+  return { createSupabaseServerClient: async () => ({ from, rpc }) };
 });
 
 vi.mock("@/lib/auth/session", () => ({
@@ -36,7 +43,7 @@ vi.mock("@/lib/auth/session", () => ({
 }));
 
 vi.mock("@/lib/auth/permissions-server", () => ({
-  requirePermission: vi.fn(),
+  requirePermission: vi.fn(async () => ({ organizationId: "org_1", clerkUserId: "user_admin", role: "admin" })),
 }));
 
 function callsOn(table: string, method: string) {
@@ -100,7 +107,7 @@ describe("listTransactionsForCurrentOrganization", () => {
 
     expect(callsOn("receipts", "in")).toHaveLength(0);
     expect(callsOn("profiles", "in").map((call) => call.args)).toEqual([["clerk_user_id", ["user_1"]]]);
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       ok: true,
       items: [
         {
@@ -165,7 +172,7 @@ describe("listReceiptsForCurrentOrganization", () => {
 
     expect(callsOn("transactions", "in").map((call) => call.args)).toEqual([["id", ["t1"]]]);
     expect(callsOn("profiles", "in").map((call) => call.args)).toEqual([["clerk_user_id", ["user_1"]]]);
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       ok: true,
       items: [
         {

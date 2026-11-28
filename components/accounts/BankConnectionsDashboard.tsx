@@ -273,6 +273,7 @@ export function BankConnectionsDashboard({ enabled }: { enabled: boolean }) {
             <div className="ui-form">
               <Field label="Bank oder Sparkasse" hint={`${banks.length} Banken. Tippe einen Namen oder Ort, um zu suchen.`}>
                 <SearchSelect
+                  aria-label="Bank oder Sparkasse"
                   value={selectedBank}
                   onChange={(value) => { setSelectedBank(value); setConsentGiven(false); }}
                   options={banks.map((bank) => ({ value: bank.name, label: bank.name }))}

@@ -68,17 +68,17 @@
   .shell-link svg { width: 1.125rem; height: 1.125rem; flex-shrink: 0; stroke-width: 1.75; }
   .shell-link:hover { background: var(--hover); color: var(--text); }
   .shell-link:focus-visible { outline-offset: -2px; }
-  .shell-link[aria-current="page"] { background: var(--bg-surface); color: var(--text); font-weight: var(--w-semibold); }
-  :root.dark .shell-link[aria-current="page"] { background: var(--bg-raised); }
+  .shell-link[aria-current] { background: var(--bg-surface); color: var(--text); font-weight: var(--w-semibold); }
+  :root.dark .shell-link[aria-current] { background: var(--bg-raised); }
 
   .shell-foot { display: flex; align-items: center; flex-shrink: 0; gap: 0.5rem; margin-top: auto; padding: 0.5rem 0.25rem 0; }
   .shell-account { display: flex; align-items: center; flex: 1; gap: 0.625rem; min-width: 0; font-size: var(--fs-callout); color: var(--text-muted); }
 
   .shell[data-presentation="tablet"] .shell-side { align-items: center; padding-inline: 0.625rem; }
-  .shell[data-presentation="tablet"] .shell-brand { padding: 0; }
+  .shell[data-presentation="tablet"] .shell-brand { justify-content: center; min-width: var(--h-control-lg); padding: 0; }
   .shell[data-presentation="tablet"] .shell-brand-text,
   .shell[data-presentation="tablet"] .shell-link span,
-  .shell[data-presentation="tablet"] .shell-account span { display: none; }
+  .shell[data-presentation="tablet"] .shell-account-label { display: none; }
   .shell[data-presentation="tablet"] .shell-link { justify-content: center; width: 2.75rem; min-height: 2.75rem; padding: 0; }
   .shell[data-presentation="tablet"] .shell-foot { flex-direction: column; }
 
@@ -131,13 +131,20 @@
 
 /* The phone "Mehr" sheet sits in a portal above the dock. */
 .shell-sheet {
-  max-height: 85dvh;
+  max-height: min(85dvh, calc(100dvh - env(safe-area-inset-top)));
   overflow-y: auto;
   gap: 0;
   border-radius: calc(var(--r-sheet) * var(--corner-scale)) calc(var(--r-sheet) * var(--corner-scale)) 0 0;
   corner-shape: var(--corner);
   background: var(--bg-raised);
   padding: 0 0.75rem calc(1rem + env(safe-area-inset-bottom));
+}
+.shell-sheet .ui-sheet-title:focus { outline: none; }
+.shell-sheet .ui-sheet-drag-handle { flex-shrink: 0; color: var(--text); }
+.shell-sheet .ui-btn[data-icon="true"] {
+  min-width: var(--h-control-lg);
+  min-height: var(--h-control-lg);
+  color: var(--text);
 }
 .shell-sheet .shell-link { min-height: 3.25rem; font-size: var(--fs-headline); color: var(--text); }
 .shell-sheet .shell-foot { margin-top: 0.75rem; padding: 0.75rem 0.5rem 0; border-top: 1px solid var(--border); }

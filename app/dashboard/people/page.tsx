@@ -6,6 +6,8 @@ import { Alert, Button, Card, EmptyState, Field, List, ModalBody, ModalCancel, M
 import { Dialog } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { LoadingCollection, LoadingStatus } from "@/components/ui/loading-state";
+import { useAccess } from "@/components/auth/AccessProvider";
+import { listAuditorAssignments, setFinanceAuditor } from "@/features/audit/actions";
 import { listMembersForCurrentOrganization } from "@/features/finance/actions/queries";
 import { createRoleInviteLink, revokeRoleInviteLink } from "@/features/people/actions/invite-links";
 import { removeMember, updateMemberRole } from "@/features/people/actions/memberships";
@@ -14,6 +16,8 @@ type Person = {
   id: number | string;
   name: string;
   role: string;
+  classRole: "admin" | "supervisor" | "student";
+  auditor: boolean;
   access: string;
   status: "Aktiv" | "Einladung offen" | "Nicht aktiv";
   initials: string;
@@ -27,6 +31,7 @@ type RoleInviteLink = {
 };
 
 export default function PeoplePage() {
+  const canManageAuditors = useAccess().can("manageAuditors");
   const [people, setPeople] = useState<Person[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -34,6 +39,7 @@ export default function PeoplePage() {
   const [linkRole, setLinkRole] = useState<RoleInviteLink["role"]>("supervisor");
   const [message, setMessage] = useState("");
   const [loadError, setLoadError] = useState("");
+  const [auditorError, setAuditorError] = useState("");
   const [removeTarget, setRemoveTarget] = useState<Person | null>(null);
   const [roleTarget, setRoleTarget] = useState<Person | null>(null);
   const [busyPersonId, setBusyPersonId] = useState<number | string | null>(null);
@@ -41,17 +47,24 @@ export default function PeoplePage() {
   const [roleLinks, setRoleLinks] = useState<Partial<Record<RoleInviteLink["role"], RoleInviteLink>>>({});
   useEffect(() => {
     let active = true;
-    listMembersForCurrentOrganization()
-      .then((result) => {
+    const auditorRequest = canManageAuditors
+      ? listAuditorAssignments()
+      : Promise.resolve({ ok: true as const, clerkUserIds: [] as string[] });
+    Promise.all([listMembersForCurrentOrganization(), auditorRequest])
+      .then(([result, auditorResult]) => {
         if (!active) return;
         if (!result.ok) {
           setLoadError("Die Mitglieder konnten nicht geladen werden.");
           return;
         }
+        if (canManageAuditors && !auditorResult.ok) setAuditorError("Kassenprüfer-Zuordnungen konnten nicht geladen werden.");
+        const auditorIds = new Set(auditorResult.ok ? auditorResult.clerkUserIds : []);
         setPeople(result.items.map((member) => ({
           id: member.id,
           name: member.name,
-          role: member.role === "admin" ? "Administrator" : member.role === "supervisor" ? "Supervisor" : "Mitglied",
+          role: member.role === "admin" ? "Administrator" : member.role === "supervisor" ? "Supervisor" : "Student",
+          classRole: member.role,
+          auditor: auditorIds.has(member.id),
           access: member.role === "admin" ? "Vollzugriff" : member.role === "supervisor" ? "Finanzen verwalten" : "Transparenz",
           status: member.status === "active" ? "Aktiv" : member.status === "invited" ? "Einladung offen" : "Nicht aktiv",
           initials: member.name.split(/\s+/).map((part: string) => part[0]).join("").slice(0, 2).toUpperCase(),
@@ -66,7 +79,7 @@ export default function PeoplePage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [canManageAuditors]);
   const filteredPeople = useMemo(
     () =>
       people.filter((person) =>
@@ -96,15 +109,23 @@ export default function PeoplePage() {
     if (/^[^\s]+$/.test(personId)) {
       setBusyPersonId(personId);
       try {
-      const result = await updateMemberRole({
-        clerkUserId: personId,
-        role: nextRole,
-        reason: "Rolle über die Mitgliederverwaltung geändert",
-      });
-      if (!result.ok) {
-        setMessage("Die Rolle konnte nicht aktualisiert werden.");
-        return;
-      }
+        if (selected.auditor) {
+          const auditorResult = await setFinanceAuditor({ clerkUserId: personId, enabled: false });
+          if (!auditorResult.ok) {
+            setMessage("Die Kassenprüfer-Zuordnung konnte vor der Rollenänderung nicht entfernt werden.");
+            return;
+          }
+          setPeople((current) => current.map((person) => person.id === personId ? { ...person, auditor: false } : person));
+        }
+        const result = await updateMemberRole({
+          clerkUserId: personId,
+          role: nextRole,
+          reason: "Rolle über die Mitgliederverwaltung geändert",
+        });
+        if (!result.ok) {
+          setMessage("Die Rolle konnte nicht aktualisiert werden.");
+          return;
+        }
       } catch {
         setMessage("Die Rolle konnte nicht aktualisiert werden.");
         return;
@@ -115,10 +136,12 @@ export default function PeoplePage() {
     setPeople((current) =>
       current.map((person) => {
         if (person.id !== personId) return person;
-        const role = person.role === "Administrator" ? "Supervisor" : "Administrator";
+        const role = nextRole === "admin" ? "Administrator" : "Supervisor";
         return {
           ...person,
           role,
+          classRole: nextRole,
+          auditor: false,
           access:
             role === "Administrator"
               ? "Vollzugriff"
@@ -149,6 +172,30 @@ export default function PeoplePage() {
       setMessage("Person entfernt.");
     } catch {
       setMessage("Die Person konnte nicht entfernt werden.");
+    } finally {
+      setBusyPersonId(null);
+    }
+  }
+
+  async function toggleAuditor(person: Person) {
+    if (busyPersonId !== null || !canManageAuditors || typeof person.id !== "string") return;
+    if (person.classRole !== "student" || person.status !== "Aktiv") return;
+    const enabled = !person.auditor;
+    setBusyPersonId(person.id);
+    try {
+      const result = await setFinanceAuditor({ clerkUserId: person.id, enabled });
+      if (!result.ok) {
+        setMessage(result.error === "AUDITOR_MUST_NOT_BOOK"
+          ? "Nur aktive Mitglieder mit der Rolle Student können Kassenprüfer sein."
+          : result.error === "AUDITOR_SELF_APPOINTMENT"
+            ? "Du kannst dich nicht selbst zum Kassenprüfer ernennen."
+            : "Die Kassenprüfer-Zuordnung konnte nicht geändert werden.");
+        return;
+      }
+      setPeople((current) => current.map((entry) => entry.id === person.id ? { ...entry, auditor: enabled } : entry));
+      setMessage(enabled ? `${person.name} ist jetzt Kassenprüfer.` : `${person.name} ist nicht mehr Kassenprüfer.`);
+    } catch {
+      setMessage("Die Kassenprüfer-Zuordnung konnte nicht geändert werden.");
     } finally {
       setBusyPersonId(null);
     }
@@ -223,7 +270,14 @@ export default function PeoplePage() {
     >
       <LoadingStatus loading={loading} label="Mitglieder werden geladen…" />
       {loadError ? <Alert tone="danger">{loadError}</Alert> : null}
+      {auditorError ? <Alert tone="danger">{auditorError}</Alert> : null}
       {message && !modalOpen ? <Alert>{message}</Alert> : null}
+
+      {canManageAuditors ? (
+        <Card title="Kassenprüfer" description="Kann die Prüfdaten der Klasse ansehen, aber nichts ändern. Die Studentenansicht bleibt erhalten.">
+          <p className="ui-muted">Nur aktive Mitglieder mit der Rolle Student können eingesetzt werden. Die Buchungsrolle bleibt unverändert; selbst buchen muss die Person nicht.</p>
+        </Card>
+      ) : null}
 
       <div className="ui-stack">
           <label className="ui-input-wrap">
@@ -248,7 +302,12 @@ export default function PeoplePage() {
                       leading={<Tile>{person.initials}</Tile>}
                       title={person.name}
                       subtitle={`${person.role} · ${person.access}`}
-                      trailing={person.status === "Aktiv" ? undefined : <Status tone="warning">{person.status}</Status>}
+                      trailing={(
+                        <>
+                          {person.classRole === "student" && person.status === "Aktiv" && person.auditor ? <Status>Kassenprüfer</Status> : null}
+                          {person.status === "Aktiv" ? null : <Status tone="warning">{person.status}</Status>}
+                        </>
+                      )}
                       actions={
                         <DropdownMenu>
                           <DropdownMenuTrigger
@@ -257,6 +316,12 @@ export default function PeoplePage() {
                             <MoreVertical aria-hidden="true" />
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
+                            {canManageAuditors && !auditorError && person.classRole === "student" && person.status === "Aktiv" ? (
+                              <DropdownMenuItem disabled={busyPersonId === person.id} onClick={() => { void toggleAuditor(person); }}>
+                                <ShieldCheck aria-hidden="true" />
+                                {person.auditor ? "Kassenprüfer entfernen" : "Als Kassenprüfer einsetzen"}
+                              </DropdownMenuItem>
+                            ) : null}
                             <DropdownMenuItem disabled={busyPersonId === person.id} onClick={() => setRoleTarget(person)}>
                               <ShieldCheck aria-hidden="true" />
                               {person.role === "Administrator" ? "Zu Supervisor machen" : "Zum Administrator machen"}
@@ -280,7 +345,7 @@ export default function PeoplePage() {
       </div>
 
       {modalOpen ? (
-        <Dialog label="Einladungslink erstellen" onClose={closeModal}>
+        <Dialog dialogClassName="finance-dialog" label="Einladungslink erstellen" onClose={closeModal}>
           <ModalHeader title="Person einladen" description="Teile einen Link zur Rolle. Eine E-Mail-Adresse brauchst du dafür nicht." />
           <ModalBody className="ui-form">
             <Tabs

@@ -19,6 +19,10 @@ type ButtonProps = ButtonPrimitive.Props & {
 };
 
 function Button({ className, variant = "secondary", size = "md", iconOnly, block, ...props }: ButtonProps) {
+  const resolvedClassName = typeof className === "function"
+    ? (state: ButtonPrimitive.State) => cn("ui-btn", className(state))
+    : cn("ui-btn", className);
+
   return (
     <ButtonPrimitive
       data-slot="button"
@@ -26,7 +30,7 @@ function Button({ className, variant = "secondary", size = "md", iconOnly, block
       data-size={size}
       data-icon={iconOnly || undefined}
       data-block={block || undefined}
-      className={cn("ui-btn", typeof className === "string" ? className : undefined)}
+      className={resolvedClassName}
       {...props}
     />
   );

@@ -49,7 +49,7 @@ export function PackageDialog({ packageItem, onClose, onSaved }: {
   }
 
   return (
-    <Dialog label={packageItem ? "Paket bearbeiten" : "Paket anlegen"} size="md" onClose={onClose}>
+    <Dialog dialogClassName="sponsor-dialog" label={packageItem ? "Paket bearbeiten" : "Paket anlegen"} size="md" onClose={onClose}>
       <ModalHeader title={packageItem ? "Paket bearbeiten" : "Neues Paket"} closeDisabled={saving} />
       <form onSubmit={save} noValidate>
         <ModalBody className="ui-form">

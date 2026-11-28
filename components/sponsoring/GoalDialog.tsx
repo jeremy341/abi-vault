@@ -65,7 +65,7 @@ export function GoalDialog({ goal, onClose, onSaved }: {
   }
 
   return (
-    <Dialog label="Sponsoring-Ziel" onClose={onClose}>
+    <Dialog dialogClassName="sponsor-dialog" label="Sponsoring-Ziel" onClose={onClose}>
       <ModalHeader
         title={goal ? "Sponsoring-Ziel ändern" : "Sponsoring-Ziel festlegen"}
         description="Das Ziel gilt für die gesamte Klasse."

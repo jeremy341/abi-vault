@@ -71,7 +71,7 @@ export function MemberDialog({ member, onClose, onDone }: { member: AdminMember;
   }
 
   return (
-    <Dialog label={member.name} size="lg" onClose={() => { if (!saving) onClose(); }}>
+    <Dialog label={member.name} size="lg" dialogClassName="ui-member-dialog" onClose={() => { if (!saving) onClose(); }}>
       <ModalHeader title={member.name} description={member.email || undefined} closeDisabled={saving} />
       <form onSubmit={submit} noValidate>
         <ModalBody className="ui-form">
@@ -106,7 +106,7 @@ export function MemberDialog({ member, onClose, onDone }: { member: AdminMember;
               </p>
               {kind === "locked" ? (
                 <Field label="Dauer">
-                  <Select value={duration} onChange={setDuration} options={LOCK_DURATIONS.map(({ value, label }) => ({ value, label }))} />
+                  <Select aria-label="Dauer" value={duration} onChange={setDuration} options={LOCK_DURATIONS.map(({ value, label }) => ({ value, label }))} />
                 </Field>
               ) : null}
               <Field label="Grund" hint="Die Person sieht diesen Grund. Er steht auch im Protokoll.">

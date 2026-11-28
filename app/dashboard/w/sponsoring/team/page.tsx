@@ -148,6 +148,7 @@ export default function SponsoringTeamPage() {
       ) : null}
       {removeTarget ? (
         <Dialog
+          dialogClassName="sponsor-dialog"
           label={`Mitglied ${removeTarget.name} entfernen`}
           size="sm"
           onClose={() => {

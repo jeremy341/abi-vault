@@ -49,6 +49,8 @@ export function CardForm({
   onValue: (field: keyof CardFormValues, value: string) => void;
   onExpiry: (value: string) => void;
 }) {
+  const selectedColorName = cardColors.find((option) => option.value === color)?.name ?? "Unbekannt";
+
   return (
     <>
       <div className="ui-card-stage" aria-label="Kartenvorschau">
@@ -64,19 +66,21 @@ export function CardForm({
         />
       </div>
 
-      <div className="ui-swatches" role="group" aria-label="Kartenfarbe">
-        {cardColors.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            className="ui-swatch"
-            aria-label={`${option.name} auswählen`}
-            aria-pressed={color === option.value}
-            title={option.name}
-            style={{ background: option.value }}
-            onClick={() => onColor(option.value)}
-          />
-        ))}
+      <div className="ui-field">
+        <span className="ui-label">Kartenfarbe: {selectedColorName}</span>
+        <div className="ui-swatches" role="group" aria-label="Kartenfarbe auswählen">
+          {cardColors.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className="ui-swatch"
+              aria-label={`${option.name} auswählen`}
+              aria-pressed={color === option.value}
+              style={{ background: option.value }}
+              onClick={() => onColor(option.value)}
+            />
+          ))}
+        </div>
       </div>
 
       <div className="ui-field-grid">

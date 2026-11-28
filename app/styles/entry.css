@@ -50,14 +50,3 @@
   .locked-actions > .ui-btn { flex: 1 1 12rem; }
   .locked-mark { top: -2.25rem; width: 7rem; height: 7rem; }
 }
-
-/* Clerk sizes its own boxes; they should fill the panel like the rest of the page. */
-.entry-panel > div,
-.entry-panel .cl-rootBox,
-.entry-panel .cl-cardBox,
-.entry-panel .cl-card {
-  width: 100% !important;
-  max-width: 100% !important;
-}
-
-.entry-panel .cl-footerAction { align-items: center; justify-content: center; }

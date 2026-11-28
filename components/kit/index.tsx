@@ -6,6 +6,8 @@
 import Link from "next/link";
 import { X } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
+import { useId } from "react";
+import { SelectFieldLabelProvider } from "./select";
 import { Button, buttonClass, type ButtonSize, type ButtonVariant } from "@/components/ui/button";
 import { DialogCloseButton } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -412,10 +414,11 @@ export function Field({
   children: ReactNode;
   className?: string;
 }) {
+  const labelId = useId();
   return (
     <label className={cn("ui-field", className)} data-span={span}>
-      <span className="ui-label">{label}</span>
-      {children}
+      <span className="ui-label" id={labelId}>{label}</span>
+      <SelectFieldLabelProvider id={labelId}>{children}</SelectFieldLabelProvider>
       {error ? <span className="ui-error-text" role="alert">{error}</span> : hint ? <span className="ui-hint">{hint}</span> : null}
     </label>
   );
@@ -427,13 +430,13 @@ export function SkeletonRows({ rows = 3, label = "Wird geladen…" }: { rows?: n
   return (
     <div className="ui-skeleton-rows" role="status" aria-label={label}>
       {Array.from({ length: rows }, (_, index) => (
-        <div className="ui-skeleton-row" key={index} aria-hidden="true">
-          <span className="ui-skeleton" style={{ width: "2.25rem", height: "2.25rem" }} />
-          <span style={{ display: "grid", gap: "0.375rem", flex: 1 }}>
-            <span className="ui-skeleton" style={{ width: `${55 - (index % 3) * 10}%` }} />
-            <span className="ui-skeleton" style={{ width: `${32 - (index % 2) * 8}%`, height: "0.625rem" }} />
+        <div className="ui-skeleton-row" key={index} data-skeleton-variant={index % 3} aria-hidden="true">
+          <span className="ui-skeleton ui-skeleton-avatar" />
+          <span className="ui-skeleton-copy">
+            <span className="ui-skeleton ui-skeleton-line-primary" />
+            <span className="ui-skeleton ui-skeleton-line-secondary" />
           </span>
-          <span className="ui-skeleton" style={{ width: "4.5rem" }} />
+          <span className="ui-skeleton ui-skeleton-end" />
         </div>
       ))}
     </div>
@@ -456,7 +459,7 @@ export function ButtonLink({
 export function ModalHeader({ title, description, closeLabel = "Dialog schließen", closeDisabled }: { title: ReactNode; description?: ReactNode; closeLabel?: string; closeDisabled?: boolean }) {
   return (
     <header className="ui-modal-head">
-      <div style={{ minWidth: 0 }}>
+      <div className="ui-modal-head-copy">
         <h2 className="ui-modal-title">{title}</h2>
         {description ? <p className="ui-modal-desc">{description}</p> : null}
       </div>

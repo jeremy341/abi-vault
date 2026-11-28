@@ -64,7 +64,7 @@ function MoveAmountDialog({
   }
 
   return (
-    <Dialog label="Zugesagten Betrag ergänzen" size="sm" onClose={onCancel}>
+    <Dialog dialogClassName="sponsor-dialog" label="Zugesagten Betrag ergänzen" size="sm" onClose={onCancel}>
       <ModalHeader title="Zugesagten Betrag ergänzen" description={`${company.name} · ${SPONSOR_STATUS_LABELS[status].label}`} closeDisabled={busy} />
       <ModalBody className="ui-form">
         <p className="ui-muted">Für diesen Status braucht ihr einen zugesagten Betrag. Status und Betrag werden zusammen gespeichert.</p>
@@ -103,7 +103,7 @@ function LedgerMoveDialog({
   onConfirm: () => void;
 }) {
   return (
-    <Dialog label="Verknüpfte Buchung bestätigen" size="sm" onClose={onCancel}>
+    <Dialog dialogClassName="sponsor-dialog" label="Verknüpfte Buchung bestätigen" size="sm" onClose={onCancel}>
       <ModalHeader title="Firma ist mit Finanzen verknüpft" closeDisabled={busy} />
       <ModalBody>
         <p>{company.name} hat bereits eine verknüpfte Finanzen-Buchung. Soll der Sponsoring-Status trotzdem auf „{SPONSOR_STATUS_LABELS[status].label}“ geändert werden?</p>

@@ -63,6 +63,7 @@ export default function AdaptiveDashboardPage() {
   const [selectedWalletId, setSelectedWalletId] = useState<string | null>(null);
 
   const transactions = snapshot?.transactions ?? [];
+  const missingReceiptCount = committee ? transactions.filter((item) => "receiptMissing" in item && item.receiptMissing).length : 0;
   const goals = (snapshot?.goals ?? []).map((goal) => {
     const target = Number(goal.target_amount_minor);
     const saved = Number(goal.saved_amount_minor);
@@ -223,6 +224,13 @@ export default function AdaptiveDashboardPage() {
         </Card>
 
         <div className="ui-stack">
+          {committee && missingReceiptCount > 0 ? (
+            <Card title="Fehlende Belege" description="Für diese Ausgaben fehlt noch ein geprüfter Beleg.">
+              <ButtonLink href="/dashboard/transactions?filter=receipt-missing" variant="ghost">
+                {missingReceiptCount === 1 ? "1 Beleg fehlt" : `${missingReceiptCount} Belege fehlen`}
+              </ButtonLink>
+            </Card>
+          ) : null}
           <Card title="Ausgaben nach Kategorie">
             <LoadingCollection loading={loading} knownItemCount={categories.length} label="Ausgaben werden geladen…">
               {categories.length ? (

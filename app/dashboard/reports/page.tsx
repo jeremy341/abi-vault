@@ -1,11 +1,11 @@
 "use client";
 
-import { Download } from "lucide-react";
+import { Download, FileText } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { BalanceChart, CashflowChart } from "@/components/reports/MoneyCharts";
 import { useAccess } from "@/components/auth/AccessProvider";
-import { Alert, Bars, Button, Card, EmptyState, Hero, Page, Section, Tabs } from "@/components/kit";
+import { Alert, Bars, Button, ButtonLink, Card, EmptyState, Hero, Page, Section, Tabs } from "@/components/kit";
 import { getReportKpisForCurrentOrganization } from "@/features/finance/actions/queries";
 import { exportReport } from "@/features/reports/actions/export";
 import { useReportSnapshot } from "@/hooks/use-report-snapshot";
@@ -113,6 +113,9 @@ export default function ReportsPage() {
       aria-busy={loading}
       actions={can("exportData") ? (
         <>
+          <ButtonLink href="/dashboard/reports/kassenbericht">
+            <FileText aria-hidden="true" /> Kassenbericht
+          </ButtonLink>
           <Button variant="primary" onClick={() => { void prepareExport("Excel"); }}>
             <Download aria-hidden="true" /> Transaktionen als CSV
           </Button>

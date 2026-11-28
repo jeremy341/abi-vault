@@ -1,9 +1,42 @@
 /* Sponsoring polish: styles for this feature only. Use the --ui-* tokens; no raw colors. */
 
 @layer components {
+  .sponsor-dialog .ui-modal-foot > .ui-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .sponsor-company-detail-title { overflow-wrap: anywhere; }
+  .sponsor-company-notes { overflow-wrap: anywhere; white-space: pre-wrap; }
+
+  .sponsor-company-cell {
+    width: 100%;
+    max-width: 32rem;
+    min-width: 0;
+  }
+
+  .sponsor-company-cell > b,
+  .sponsor-company-cell > .ui-muted {
+    width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   .sponsor-task-row,
   .sponsor-team-row,
   .sponsor-activity-filters { --ui-control-height: var(--h-control-lg); }
+
+  .sponsor-task-date-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: end;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem 1rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  .sponsor-task-date-field { min-width: 0; }
+  .sponsor-task-date-form > .ui-btn { min-height: var(--ui-control-height); }
 
   .sponsor-task-filters { width: min(100%, 24rem); }
   .sponsor-task-filters > .ui-field { flex: 1; }
@@ -44,6 +77,13 @@
 }
 
 @media (max-width: 767px) {
+  .sponsor-dialog :is(input, textarea, select) {
+    font-size: max(16px, var(--fs-input));
+  }
+
+  .sponsor-task-date-form { grid-template-columns: minmax(0, 1fr) auto; }
+  .sponsor-task-date-field { grid-column: 1 / -1; }
+
   .sponsor-task-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

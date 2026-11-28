@@ -53,13 +53,13 @@ export function LoadingCollection({ loading, knownItemCount = 0, children, label
   return (
     <div className="ui-skeleton-rows" role="status" aria-label={label} aria-busy="true" data-loading-collection="true">
       {[0, 1, 2].map((index) => (
-        <div className="ui-skeleton-row" key={index} aria-hidden="true">
-          <span className="ui-skeleton" style={{ width: "2.5rem", height: "2.5rem", flexShrink: 0 }} />
-          <span style={{ display: "grid", gap: "0.375rem", flex: 1 }}>
-            <span className="ui-skeleton" style={{ width: `${58 - index * 9}%` }} />
-            <span className="ui-skeleton" style={{ width: `${34 - index * 4}%`, height: "0.625rem" }} />
+        <div className="ui-skeleton-row" key={index} data-skeleton-variant={index} aria-hidden="true">
+          <span className="ui-skeleton ui-skeleton-avatar" />
+          <span className="ui-skeleton-copy">
+            <span className="ui-skeleton ui-skeleton-line-primary" />
+            <span className="ui-skeleton ui-skeleton-line-secondary" />
           </span>
-          <span className="ui-skeleton" style={{ width: "4.5rem", flexShrink: 0 }} />
+          <span className="ui-skeleton ui-skeleton-end" />
         </div>
       ))}
     </div>

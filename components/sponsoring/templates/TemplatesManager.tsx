@@ -151,6 +151,7 @@ export function TemplatesManager() {
                   return (
                     <Row
                       key={template.id}
+                      className="sponsor-template-row"
                       leading={<Badge>{kindLabel(template.kind)}</Badge>}
                       title={template.name}
                       subtitle={preview}
@@ -183,7 +184,7 @@ export function TemplatesManager() {
       ) : null}
 
       {pendingDelete ? (
-        <Dialog label="Vorlage löschen" size="sm" dialogClassName="sponsor-template-dialog" onClose={() => { if (!busy) setPendingDelete(null); }}>
+        <Dialog label="Vorlage löschen" size="sm" dialogClassName="sponsor-dialog" onClose={() => { if (!busy) setPendingDelete(null); }}>
           <ModalHeader title="Vorlage löschen" closeDisabled={busy} />
           <ModalBody>
             <p>Möchtest du „{pendingDelete.name}“ wirklich löschen?</p>

@@ -5,6 +5,8 @@ import { Alert, Button, Card, Field, Page } from "@/components/kit";
 import { LoadingStatus } from "@/components/ui/loading-state";
 import { getCommitteeSettingsForCurrentOrganization } from "@/features/finance/actions/queries";
 import { updateCommitteeSettings } from "@/features/settings/actions/settings";
+import { useAccess } from "@/components/auth/AccessProvider";
+import { FinanceControlsCard } from "@/components/finance/controls/FinanceControlsCard";
 
 const NOTIFICATIONS = [
   { key: "receipts", label: "Neue Belege", description: "Uploads und offene Prüfungen" },
@@ -13,6 +15,7 @@ const NOTIFICATIONS = [
 ] as const;
 
 export default function SettingsPage() {
+  const { can } = useAccess();
   // Empty until loaded or typed, so a save can never store an invented school or year.
   const [graduationYear, setGraduationYear] = useState("");
   const [school, setSchool] = useState("");
@@ -133,6 +136,7 @@ export default function SettingsPage() {
           </Button>
         </div>
       </form>
+      {can("viewOperationalTransactions") ? <FinanceControlsCard /> : null}
     </Page>
   );
 }

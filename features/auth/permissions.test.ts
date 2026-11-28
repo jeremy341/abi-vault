@@ -3,7 +3,7 @@ import { PERMISSIONS, hasPermission, permissionsOf } from "./permissions";
 
 describe("permissions", () => {
   it("lets students see the public view and nothing that books or manages", () => {
-    expect(permissionsOf("student").sort()).toEqual(["viewGoals", "viewTransparency"]);
+    expect(permissionsOf("student").sort()).toEqual(["viewContributions", "viewGoals", "viewTransparency"]);
   });
 
   it("keeps period locks, archiving and member management for admins", () => {

@@ -147,7 +147,7 @@
   .ui-plan-bar { position: relative; height: 1.125rem; overflow: hidden; border-radius: var(--r-pill); background: var(--hero-rule); }
   .ui-plan-fill, .ui-plan-pending { position: absolute; inset-block: 0; left: 0; transition: width 600ms var(--ease-snap), left 600ms var(--ease-snap); }
   .ui-plan-fill { background: var(--hero-text); border-radius: var(--r-pill); }
-  .ui-plan[data-state="reached"] .ui-plan-fill { background: #5fd08a; }
+  .ui-plan[data-state="reached"] .ui-plan-fill { background: var(--success); }
   .ui-plan-pending { background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--hero-text) 65%, transparent) 0 4px, transparent 4px 8px); }
   .ui-plan-bar i { position: absolute; inset-block: 0.3125rem; width: 2px; margin-left: -1px; background: color-mix(in oklab, var(--hero-muted) 55%, transparent); }
   .ui-plan-note { color: var(--hero-muted); font-size: var(--fs-callout); text-wrap: pretty; }
@@ -194,4 +194,12 @@
   /* The parts of a member's dialog in the admin area. */
   .ui-admin-measure { display: flex; flex-direction: column; gap: 0.75rem; padding-top: 1.125rem; border-top: 1px solid var(--border); }
   .ui-admin-measure h3 { font-size: var(--fs-headline); font-weight: var(--w-semibold); }
+
+  .ui-member-dialog .ui-row-title,
+  .ui-member-dialog .ui-row-sub,
+  .ui-member-dialog .ui-alert-text {
+    overflow-wrap: anywhere;
+  }
+  .ui-member-dialog .ui-row-title,
+  .ui-member-dialog .ui-row-sub { white-space: normal; }
 }

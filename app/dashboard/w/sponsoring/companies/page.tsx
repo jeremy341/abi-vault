@@ -220,7 +220,12 @@ export default function SponsoringCompaniesPage() {
                   return (
                     <tr key={item.id}>
                       <td>
-                        <button type="button" className="ui-cell-button" onClick={() => openDetail(item.id)}>
+                        <button
+                          type="button"
+                          className="ui-cell-button sponsor-company-cell"
+                          title={item.name}
+                          onClick={() => openDetail(item.id)}
+                        >
                           <b>{item.name}</b>
                           <span className="ui-muted">{[item.branch, item.contactName].filter(Boolean).join(" · ") || "Keine Angaben"}</span>
                         </button>

@@ -2,7 +2,7 @@
 
 import { ListChecks } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Button, Card, DateMark, EmptyState, Field, List, Page, Row, Section, Select, SkeletonRows } from "@/components/kit";
+import { Alert, Button, Card, DateField, DateMark, EmptyState, Field, List, Page, Row, Section, Select, SkeletonRows } from "@/components/kit";
 import { useAccess } from "@/components/auth/AccessProvider";
 import { moveTaskDueDateByWeek } from "@/components/sponsoring/tasks/task-dates";
 import { StatusBadge, daysUntil, needsAction, useSponsoring } from "@/components/sponsoring/shared";
@@ -30,6 +30,7 @@ export default function SponsoringTasksPage() {
   const [movingId, setMovingId] = useState<string | null>(null);
   const [moveError, setMoveError] = useState("");
   const [moveNotice, setMoveNotice] = useState("");
+  const [dateEditor, setDateEditor] = useState<{ id: string; value: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -71,9 +72,12 @@ export default function SponsoringTasksPage() {
     ].filter((group) => group.items.length);
   }, [visibleTasks]);
 
-  async function moveOneWeek(item: SponsorCompany) {
+  async function saveTaskDate(item: SponsorCompany, nextStepOn: string) {
     if (movingId) return;
-    const nextStepOn = moveTaskDueDateByWeek(item.nextStepOn, todayIso());
+    if (!nextStepOn) {
+      setMoveError("Wähle einen neuen Termin aus.");
+      return;
+    }
     setMovingId(item.id);
     setMoveError("");
     setMoveNotice("");
@@ -99,8 +103,17 @@ export default function SponsoringTasksPage() {
       setMoveError(result?.error === "FORBIDDEN" ? "Dafür fehlt dir die Berechtigung." : "Der Termin konnte nicht verschoben werden.");
       return;
     }
+    setDateEditor(null);
     setMoveNotice(`Termin für ${item.name} auf ${formatGermanDate(nextStepOn)} verschoben.`);
     void reload();
+  }
+
+  function openDateEditor(item: SponsorCompany) {
+    const today = todayIso();
+    const baseDate = item.nextStepOn && item.nextStepOn > today ? item.nextStepOn : today;
+    setMoveError("");
+    setMoveNotice("");
+    setDateEditor({ id: item.id, value: moveTaskDueDateByWeek(baseDate, today) });
   }
 
   return (
@@ -111,7 +124,7 @@ export default function SponsoringTasksPage() {
 
       <div className="ui-toolbar sponsor-task-filters">
         <Field label="Zuständig">
-          <Select value={assigneeFilter} onChange={setAssigneeFilter} options={assigneeOptions} disabled={!currentUserId && !identityError} />
+          <Select aria-label="Zuständig" value={assigneeFilter} onChange={setAssigneeFilter} options={assigneeOptions} disabled={!currentUserId && !identityError} />
         </Field>
       </div>
       {assigneeFilter === "mine" && identityError ? (
@@ -138,23 +151,60 @@ export default function SponsoringTasksPage() {
                 {group.items.map((item) => {
                   const days = item.nextStepOn ? daysUntil(item.nextStepOn) : null;
                   return (
-                    <Row
-                      key={item.id}
-                      className={item.nextStepOn ? "sponsor-task-row" : "sponsor-task-row sponsor-task-row-undated"}
-                      leading={item.nextStepOn ? <DateMark date={parseDay(item.nextStepOn)} /> : undefined}
-                      title={item.nextStep || "Nächster Schritt offen"}
-                      subtitle={`${item.name}${item.ownerName ? ` · ${item.ownerName}` : ""}`}
-                      trailing={<>{days !== null && days < 0 ? <span className="ui-muted">{-days} Tage drüber</span> : null}<StatusBadge status={item.status} /></>}
-                      actions={can("sponsoring:edit") ? (
-                        <>
-                          <Button size="sm" onClick={() => openLog(item.id)} disabled={Boolean(movingId)} aria-label={`Erledigt: ${item.nextStep || "Nächster Schritt"} bei ${item.name}`}>Erledigt</Button>
-                          <Button size="sm" variant="secondary" onClick={() => { void moveOneWeek(item); }} disabled={Boolean(movingId)} aria-busy={movingId === item.id} aria-label={`Termin bei ${item.name} um eine Woche verschieben`}>
-                            {movingId === item.id ? "Wird verschoben …" : "Verschieben"}
+                    <div key={item.id} className="sponsor-task-entry">
+                      <Row
+                        className={item.nextStepOn ? "sponsor-task-row" : "sponsor-task-row sponsor-task-row-undated"}
+                        leading={item.nextStepOn ? <DateMark date={parseDay(item.nextStepOn)} /> : undefined}
+                        title={item.nextStep || "Nächster Schritt offen"}
+                        subtitle={`${item.name}${item.ownerName ? ` · ${item.ownerName}` : ""}`}
+                        trailing={<>{days !== null && days < 0 ? <span className="ui-muted">{-days} Tage drüber</span> : null}<StatusBadge status={item.status} /></>}
+                        actions={can("sponsoring:edit") ? (
+                          <>
+                            <Button size="sm" onClick={() => openLog(item.id)} disabled={Boolean(movingId)} aria-label={`Erledigt: ${item.nextStep || "Nächster Schritt"} bei ${item.name}`}>Erledigt</Button>
+                            <Button size="sm" variant="secondary" onClick={() => { void saveTaskDate(item, moveTaskDueDateByWeek(item.nextStepOn, todayIso())); }} disabled={Boolean(movingId)} aria-busy={movingId === item.id} aria-label={`Termin bei ${item.name} um eine Woche verschieben`}>
+                              {movingId === item.id ? "Wird verschoben …" : "Verschieben"}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => openDateEditor(item)}
+                              disabled={Boolean(movingId)}
+                              aria-expanded={dateEditor?.id === item.id}
+                              aria-controls={dateEditor?.id === item.id ? `sponsor-task-date-${item.id}` : undefined}
+                              aria-label={`Termin bei ${item.name} für ein anderes Datum wählen`}
+                            >
+                              Datum wählen
+                            </Button>
+                          </>
+                        ) : undefined}
+                        onClick={() => openDetail(item.id)}
+                      />
+                      {dateEditor?.id === item.id ? (
+                        <form
+                          id={`sponsor-task-date-${item.id}`}
+                          className="sponsor-task-date-form"
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            void saveTaskDate(item, dateEditor.value);
+                          }}
+                        >
+                          <Field label="Neuer Termin" className="sponsor-task-date-field">
+                            <DateField
+                              value={dateEditor.value}
+                              min={todayIso()}
+                              onChange={(value) => setDateEditor({ id: item.id, value })}
+                              aria-label={`Neuer Termin für ${item.name}`}
+                            />
+                          </Field>
+                          <Button type="submit" size="sm" variant="primary" disabled={Boolean(movingId)} aria-busy={movingId === item.id}>
+                            {movingId === item.id ? "Wird gespeichert …" : "Termin speichern"}
                           </Button>
-                        </>
-                      ) : undefined}
-                      onClick={() => openDetail(item.id)}
-                    />
+                          <Button type="button" size="sm" variant="ghost" onClick={() => setDateEditor(null)} disabled={Boolean(movingId)}>
+                            Abbrechen
+                          </Button>
+                        </form>
+                      ) : null}
+                    </div>
                   );
                 })}
               </List>

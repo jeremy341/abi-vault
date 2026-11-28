@@ -23,6 +23,12 @@ const MIME_EXTENSIONS = {
   "image/png": "png",
 } as const;
 
+type ReceiptReviewResult = ActionResult<null> | {
+  success: false;
+  error: { code: "FOUR_EYES_REQUIRED"; message: string };
+  timestamp: string;
+};
+
 function invalidReceipt(message = "Die Belegdaten sind ungültig.") {
   return actionFailure("INVALID_PAYLOAD", message);
 }
@@ -94,7 +100,7 @@ export async function uploadReceipt(
 
 export async function reviewReceipt(
   input: ReceiptReviewInput,
-): Promise<ActionResult<null>> {
+): Promise<ReceiptReviewResult> {
   const context = await requirePermission("reviewReceipts");
   const parsed = receiptReviewSchema.safeParse(input);
   if (!parsed.success) return invalidReceipt();
@@ -109,6 +115,13 @@ export async function reviewReceipt(
   if (error) {
     if (error.code === "42501") return actionFailure("FORBIDDEN", "Du darfst diesen Beleg nicht prüfen.");
     if (error.code === "23503") return actionFailure("NOT_FOUND", "Der Beleg ist nicht mehr verfügbar.");
+    if (error.code === "55000" && error.message.includes("FOUR_EYES_REQUIRED")) {
+      return {
+        success: false,
+        error: { code: "FOUR_EYES_REQUIRED", message: "Dieser Beleg wartet auf eine zweite Person." },
+        timestamp: new Date().toISOString(),
+      };
+    }
     return actionFailure("DATABASE_ERROR", "Die Belegprüfung konnte nicht gespeichert werden.");
   }
   return actionSuccess(null);

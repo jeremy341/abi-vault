@@ -110,7 +110,7 @@ export function CompanyDialog({ company, onClose, onChanged }: { company: Sponso
   }
 
   return (
-    <Dialog label={company ? "Firma bearbeiten" : "Firma hinzufügen"} size="lg" onClose={onClose}>
+    <Dialog dialogClassName="sponsor-dialog" label={company ? "Firma bearbeiten" : "Firma hinzufügen"} size="lg" onClose={onClose}>
       <ModalHeader title={company ? "Firma bearbeiten" : "Neue Firma"} closeDisabled={saving} />
       <form onSubmit={save} noValidate>
         <ModalBody className="ui-form">

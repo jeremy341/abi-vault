@@ -5,12 +5,19 @@ import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { getFocusableElements, useDialogOverlayId } from "@/components/ui/dialog";
 import { XIcon } from "lucide-react";
 
 type SheetPointerEvent = Parameters<NonNullable<SheetPrimitive.Popup.Props["onPointerDown"]>>[0];
 
-function Sheet({ ...props }: SheetPrimitive.Root.Props) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />;
+const SheetModalContext = React.createContext<SheetPrimitive.Root.Props["modal"]>(true);
+
+function Sheet({ modal = true, ...props }: SheetPrimitive.Root.Props) {
+  return (
+    <SheetModalContext.Provider value={modal}>
+      <SheetPrimitive.Root data-slot="sheet" modal={modal} {...props} />
+    </SheetModalContext.Provider>
+  );
 }
 
 function SheetTrigger({ ...props }: SheetPrimitive.Trigger.Props) {
@@ -29,10 +36,7 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
   return (
     <SheetPrimitive.Backdrop
       data-slot="sheet-overlay"
-      className={cn(
-        "fixed inset-0 z-50 bg-[var(--scrim)] transition-opacity duration-[var(--t-snap)] ease-[var(--ease-snap)] motion-reduce:duration-100 data-ending-style:opacity-0 data-starting-style:opacity-0",
-        className,
-      )}
+      className={cn("ui-sheet-overlay", className)}
       {...props}
     />
   );
@@ -52,18 +56,37 @@ function SheetContent({
   dragDismiss?: boolean;
   dragHandleClassName?: string;
 }) {
+  const modal = React.useContext(SheetModalContext);
+  const dialogOwner = useDialogOverlayId();
   const closeRef = React.useRef<HTMLButtonElement>(null);
   const dragRef = React.useRef<{ pointerId: number; startY: number; lastY: number; lastTime: number; velocity: number } | null>(null);
   const popupRef = React.useRef<HTMLDivElement>(null);
   const frameRef = React.useRef<number | null>(null);
   const dragOffsetRef = React.useRef(0);
-  const { style, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, ...popupProps } = props;
+  const didDragRef = React.useRef(false);
+  const { style, onKeyDown, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, ...popupProps } = props;
+
+  const handleKeyDown: NonNullable<SheetPrimitive.Popup.Props["onKeyDown"]> = (event) => {
+    onKeyDown?.(event);
+    const panel = event.currentTarget;
+    if (!modal || event.defaultPrevented || event.key !== "Tab" || !(event.target instanceof Node) || !panel.contains(event.target)) return;
+
+    // Wrap before focus reaches Base UI's focus guards, which are outside the panel.
+    const focusable = getFocusableElements(panel);
+    const first = focusable[0];
+    const last = focusable.at(-1);
+    const boundary = event.shiftKey ? first : last;
+    if (event.target !== boundary && event.target !== panel) return;
+    event.preventDefault();
+    ((event.shiftKey ? last : first) ?? panel).focus({ preventScroll: true });
+  };
 
   function handlePointerDown(event: SheetPointerEvent) {
     onPointerDown?.(event);
     if (!dragDismiss || side !== "bottom" || !(event.target instanceof Element) || !event.target.closest("[data-sheet-drag-handle]")) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
+    event.target.closest("button")?.setPointerCapture(event.pointerId);
+    didDragRef.current = false;
     dragRef.current = { pointerId: event.pointerId, startY: event.clientY, lastY: event.clientY, lastTime: performance.now(), velocity: 0 };
     popupRef.current?.style.setProperty("transition", "none");
     popupRef.current?.style.setProperty("will-change", "transform");
@@ -91,6 +114,7 @@ function SheetContent({
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     const distance = Math.max(0, event.clientY - drag.startY);
+    didDragRef.current = distance >= 8;
     dragRef.current = null;
     if (distance >= 72 || drag.velocity >= 0.11) {
       resetDragStyles();
@@ -122,6 +146,10 @@ function SheetContent({
     frameRef.current = null;
     dragOffsetRef.current = 0;
     if (!popupRef.current) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      resetDragStyles();
+      return;
+    }
     popupRef.current.style.setProperty("transition", "transform var(--t-snap) var(--ease-sheet)");
     popupRef.current.style.setProperty("transform", "translate3d(0, 0, 0)");
     window.setTimeout(resetDragStyles, 220);
@@ -133,13 +161,14 @@ function SheetContent({
       <SheetPrimitive.Popup
         ref={popupRef}
         data-slot="sheet-content"
+        data-dialog-owner={dialogOwner ?? undefined}
         data-side={side}
-        className={cn(
-          "fixed z-50 flex flex-col gap-4 bg-popover text-popover-foreground shadow-[var(--shadow-overlay)] transition-[transform,opacity] duration-[var(--t-snap)] ease-[var(--ease-sheet)] data-ending-style:duration-[var(--t-fast)] motion-reduce:duration-100 data-ending-style:opacity-0 data-starting-style:opacity-0 data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:data-ending-style:translate-y-full data-[side=bottom]:data-ending-style:opacity-100 data-[side=bottom]:data-starting-style:translate-y-full data-[side=bottom]:data-starting-style:opacity-100 data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=left]:data-ending-style:translate-x-[-2.5rem] data-[side=left]:data-starting-style:translate-x-[-2.5rem] data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=right]:data-ending-style:translate-x-[2.5rem] data-[side=right]:data-starting-style:translate-x-[2.5rem] data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:data-ending-style:translate-y-[-2.5rem] data-[side=top]:data-starting-style:translate-y-[-2.5rem] data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm",
-          className,
-        )}
+        data-has-close={showCloseButton || undefined}
+        className={cn("ui-sheet-content", className)}
+        aria-modal={modal === true}
         {...popupProps}
         style={style}
+        onKeyDown={handleKeyDown}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={finishDrag}
@@ -151,10 +180,10 @@ function SheetContent({
             <button
               type="button"
               data-sheet-drag-handle
-              className={cn("mx-auto h-11 w-24 shrink-0 cursor-grab touch-none border-0 bg-transparent p-0 after:mx-auto after:block after:h-[5px] after:w-9 after:rounded-full after:bg-[var(--border-strong)] active:cursor-grabbing", dragHandleClassName)}
+              className={cn("ui-sheet-drag-handle", dragHandleClassName)}
               aria-label="Schließen"
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") closeRef.current?.click();
+              onClick={(event) => {
+                if (!didDragRef.current || event.detail === 0) closeRef.current?.click();
               }}
             />
           </>
@@ -164,7 +193,7 @@ function SheetContent({
           <SheetPrimitive.Close
             data-slot="sheet-close"
             render={
-              <Button variant="ghost" size="sm" iconOnly className="!absolute top-3 right-3" />
+              <Button variant="ghost" size="sm" iconOnly className="ui-sheet-close" />
             }
           >
             <XIcon />
@@ -180,7 +209,7 @@ function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="sheet-header"
-      className={cn("flex flex-col gap-0.5 p-4", className)}
+      className={cn("ui-sheet-header", className)}
       {...props}
     />
   );
@@ -190,7 +219,7 @@ function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="sheet-footer"
-      className={cn("mt-auto flex flex-col gap-2 p-4", className)}
+      className={cn("ui-sheet-footer", className)}
       {...props}
     />
   );
@@ -200,10 +229,7 @@ function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
   return (
     <SheetPrimitive.Title
       data-slot="sheet-title"
-      className={cn(
-        "text-base font-semibold text-foreground",
-        className,
-      )}
+      className={cn("ui-sheet-title", className)}
       {...props}
     />
   );
@@ -216,7 +242,7 @@ function SheetDescription({
   return (
     <SheetPrimitive.Description
       data-slot="sheet-description"
-      className={cn("text-sm text-muted-foreground", className)}
+      className={cn("ui-sheet-description", className)}
       {...props}
     />
   );

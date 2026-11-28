@@ -56,7 +56,7 @@ export function ActivityDialog({ companies, companyId, onClose, onChanged }: {
   }
 
   return (
-    <Dialog label="Kontakt erfassen" onClose={onClose}>
+    <Dialog dialogClassName="sponsor-dialog" label="Kontakt erfassen" onClose={onClose}>
       <ModalHeader title="Kontakt erfassen" description={company ? company.name : undefined} closeDisabled={saving} />
       <form onSubmit={save} noValidate>
         <ModalBody className="ui-form">

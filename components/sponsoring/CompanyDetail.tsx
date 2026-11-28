@@ -38,8 +38,8 @@ export function CompanyDetail({ company, activities, onClose, onEdit, onLog, onC
   }
 
   return (
-    <Dialog label={company.name} size="lg" onClose={onClose}>
-      <ModalHeader title={company.name} description={company.branch || undefined} />
+    <Dialog dialogClassName="sponsor-dialog" label={company.name} size="lg" onClose={onClose}>
+      <ModalHeader title={<span className="sponsor-company-detail-title">{company.name}</span>} description={company.branch || undefined} />
       <ModalBody className="ui-form">
         <div><StatusBadge status={company.status} /></div>
         <Facts
@@ -55,7 +55,7 @@ export function CompanyDetail({ company, activities, onClose, onEdit, onLog, onC
             { label: "Letzter Kontakt", value: dateOrDash(company.lastContactOn) },
           ]}
         />
-        {company.notes ? <p className="ui-muted">{company.notes}</p> : null}
+        {company.notes ? <p className="ui-muted sponsor-company-notes">{company.notes}</p> : null}
 
         {/* Each section is its own file under ./detail and renders nothing until it has something to show. */}
         <ContactsSection company={company} onChanged={onChanged} />

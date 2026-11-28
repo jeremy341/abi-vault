@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Browser-tab version: drawn larger, with more room around the coin so it stays apart at 16px. -->
+  <style>
+    .tile { fill: #0b0b0c }
+    .roof { fill: none; stroke: #fff; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round }
+    .coin { fill: #fff }
+    @media (prefers-color-scheme: dark) {
+      .tile { fill: #f4f4f5 }
+      .roof { stroke: #0b0b0c }
+      .coin { fill: #0b0b0c }
+    }
+  </style>
+  <rect class="tile" width="64" height="64" rx="15"/>
+  <g transform="translate(32 32) scale(.96) translate(-32 -31.5)">
+    <path class="roof" d="M13 50 L32 13 L51 50"/>
+    <circle class="coin" cx="32" cy="49" r="5.8"/>
+  </g>
+</svg>

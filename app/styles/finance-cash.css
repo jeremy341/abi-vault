@@ -1,0 +1,152 @@
+/* finance-cash: styles for this feature only. Use the --ui-* tokens; no raw colors. */
+
+.finance-cash-page {
+  min-width: 0;
+}
+
+/* The history is rendered below with confirmation details; keep the existing register card. */
+.finance-cash-page .ui-split:has(> .ui-card:first-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.finance-cash-page .ui-split > .ui-card:first-child {
+  display: none;
+}
+
+.finance-cash-history {
+  width: 100%;
+  max-width: var(--ui-page-max, 76rem);
+  min-width: 0;
+  margin-inline: auto;
+  padding: 0 var(--ui-page-padding-inline, 2.5rem) var(--ui-page-padding-bottom, 2.5rem);
+}
+
+.finance-cash-count-list {
+  min-width: 0;
+}
+
+.finance-cash-count-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 0.55fr);
+  align-items: center;
+  gap: var(--ui-card-gap, 1.5rem);
+  min-width: 0;
+  padding: var(--ui-compact-gap, 0.75rem) var(--card-pad, 1.5rem);
+}
+
+.finance-cash-count-row + .finance-cash-count-row {
+  border-top: 1px solid var(--ui-border-subtle, var(--rule));
+}
+
+.finance-cash-count-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.finance-cash-count-heading {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--ui-compact-gap, 0.75rem);
+  min-width: 0;
+}
+
+.finance-cash-count-heading > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.finance-cash-count-heading .ui-badge {
+  height: auto;
+  min-height: 1.5rem;
+  white-space: normal;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.finance-cash-count-meta,
+.finance-cash-count-note {
+  margin: 0;
+  color: var(--ui-muted-ink, var(--text-muted));
+  font-size: var(--ui-meta-size, var(--fs-callout));
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.finance-cash-waiting {
+  margin: 0.25rem 0 0;
+  color: var(--ui-warning-strong, var(--warning));
+  font-size: var(--ui-meta-size, var(--fs-callout));
+  font-weight: var(--w-semibold);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.finance-cash-count-values {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.finance-cash-count-values > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  color: var(--ui-muted-ink, var(--text-muted));
+  font-size: var(--ui-meta-size, var(--fs-callout));
+}
+
+.finance-cash-count-values strong {
+  color: var(--ui-ink, var(--text));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.finance-cash-count-values strong[data-tone="success"] {
+  color: var(--ui-positive-strong, var(--success));
+}
+
+.finance-cash-count-values strong[data-tone="warning"] {
+  color: var(--ui-warning-strong, var(--warning));
+}
+
+.finance-cash-count-values > .ui-btn {
+  min-height: var(--ui-control-height, var(--h-control));
+}
+
+.finance-cash-history-error {
+  padding: var(--ui-card-gap, 1.5rem);
+}
+
+@media (max-width: 767px) {
+  .finance-cash-history {
+    padding: 0 var(--ui-page-padding-inline, 1rem) var(--ui-page-padding-bottom, 2rem);
+  }
+
+  .finance-cash-count-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ui-compact-gap, 0.75rem);
+    padding: var(--ui-compact-gap, 0.75rem) var(--card-pad, 1.125rem);
+  }
+
+  .finance-cash-count-values {
+    align-items: stretch;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .finance-cash-count-values > span {
+    flex: 1 1 8rem;
+  }
+
+  .finance-cash-count-values > .ui-btn {
+    width: 100%;
+    min-height: var(--ui-control-height, var(--h-control-lg));
+  }
+}

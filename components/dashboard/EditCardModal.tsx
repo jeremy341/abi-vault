@@ -1,29 +1,11 @@
 "use client";
 
-import { X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import AccountCard, {
-  type AccountCardDetails,
-} from "@/components/dashboard/AccountCard";
-import { Input } from "@/components/ui/input";
-import {
-  filterLetters,
-  isValidFutureExpiry,
-  previewCardNumber,
-} from "@/lib/card-format";
-import styles from "./AccountCardModal.module.css";
-
-const cardColors = [
-  { name: "Schwarz", value: "#111114" },
-  { name: "Graphit", value: "#3b3b40" },
-  { name: "Weiß", value: "#e9e9e7" },
-  { name: "Waldgrün", value: "#25453b" },
-  { name: "Burgunder", value: "#542f38" },
-  { name: "Navy", value: "#26364d" },
-  { name: "Sand", value: "#9a8d78" },
-  { name: "Terrakotta", value: "#8b5142" },
-];
+import { useRef, useState } from "react";
+import type { AccountCardDetails } from "@/components/dashboard/AccountCard";
+import { CardForm, cardColors, formatExpiry, type CardFormErrors, type CardFormValues } from "@/components/dashboard/CardForm";
+import { Alert, Button, ModalBody, ModalCancel, ModalFooter, ModalHeader } from "@/components/kit";
+import { Dialog } from "@/components/ui/dialog";
+import { isValidFutureExpiry } from "@/lib/card-format";
 
 type EditCardModalProps = {
   open: boolean;
@@ -33,20 +15,8 @@ type EditCardModalProps = {
   onDelete: () => void;
 };
 
-type FormValues = Omit<AccountCardDetails, "color">;
-type FormErrors = Partial<Record<keyof FormValues, string>>;
-
-function formatCardNumber(value: string) {
-  const digits = value.replace(/\D/g, "").slice(0, 16);
-  return digits.match(/.{1,4}/g)?.join(" ") ?? "";
-}
-
-function formatExpiry(value: string) {
-  const digits = value.replace(/\D/g, "").slice(0, 4);
-  return digits.length > 2
-    ? `${digits.slice(0, 2)}/${digits.slice(2)}`
-    : digits;
-}
+type FormValues = CardFormValues;
+type FormErrors = CardFormErrors;
 
 export default function EditCardModal({
   open,
@@ -68,49 +38,7 @@ export default function EditCardModal({
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
-  const onCloseRef = useRef(onClose);
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
-
-  useEffect(() => {
-    if (!open) return;
-
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-    const form = formRef.current;
-    const focusable = form?.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    );
-    const first = focusable?.[0];
-    const last = focusable?.[focusable.length - 1];
-    const firstInput = form?.querySelector<HTMLElement>("input");
-
-    document.body.style.overflow = "hidden";
-    window.requestAnimationFrame(() => (firstInput ?? first)?.focus());
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onCloseRef.current();
-      if (event.key !== "Tab" || !first || !last) return;
-
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
-      previouslyFocused?.focus();
-    };
-  }, [open]);
-
-  if (!open || !card || typeof document === "undefined") return null;
+  if (!open || !card) return null;
 
   function updateValue(field: keyof FormValues, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -174,224 +102,31 @@ export default function EditCardModal({
     }
   }
 
-  return createPortal(
-    <div
-      className={styles.overlay}
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <form
-        ref={formRef}
-        className={styles.modal}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="edit-card-title"
-        onSubmit={handleSubmit}
-        noValidate
-      >
-        <header className={styles.header}>
-          <div className={styles.heading}>
-            <h2 id="edit-card-title">Kartendaten bearbeiten</h2>
-            <p>Name und Kartendarstellung dieser Kasse aktualisieren.</p>
-          </div>
-          <button
-            type="button"
-            className={styles.closeButton}
-            aria-label="Dialog schließen"
-            onClick={onClose}
-            disabled={saving}
-          >
-            <X aria-hidden="true" />
-          </button>
-        </header>
-
-        <div className={styles.body}>
-          <div className={styles.preview} aria-label="Kartenvorschau">
-            <AccountCard
-              cardColor={selectedColor}
-              details={{
-                ...values,
-                accountName: values.accountName || "Kasse",
-                cardNumber: values.cardNumber || previewCardNumber,
-                holder: values.holder || "Mike Smith",
-                expiry: values.expiry || "06/21",
-              }}
-            />
-          </div>
-
-          <section className={styles.section} aria-labelledby="edit-card-colors">
-            <h3 id="edit-card-colors" className={styles.sectionTitle}>
-              Kartenfarbe
-            </h3>
-            <div className={styles.colorOptions}>
-              {cardColors.map((color) => (
-                <button
-                  key={color.value}
-                  type="button"
-                  className={styles.colorOption}
-                  aria-label={`${color.name} auswählen`}
-                  aria-pressed={selectedColor === color.value}
-                  style={
-                    { "--swatch": color.value } as React.CSSProperties
-                  }
-                  onClick={() => setSelectedColor(color.value)}
-                />
-              ))}
-            </div>
-          </section>
-
-          <section
-            className={styles.section}
-            aria-labelledby="edit-card-information"
-          >
-            <h3 id="edit-card-information" className={styles.sectionTitle}>
-              Karteninformationen
-            </h3>
-            <div className={styles.formGrid}>
-              <Field
-                label="Kassenname"
-                error={errors.accountName}
-                errorId="edit-account-name-error"
-              >
-                <Input
-                  className={`${styles.input} ${errors.accountName ? styles.inputInvalid : ""}`}
-                  name="accountName"
-                  autoComplete="off"
-                  required
-                  aria-invalid={Boolean(errors.accountName)}
-                  aria-describedby="edit-account-name-error"
-                  maxLength={20}
-                  value={values.accountName}
-                  onChange={(event) =>
-                    updateValue(
-                      "accountName",
-                      filterLetters(event.target.value, 20),
-                    )
-                  }
-                  placeholder="Zum Beispiel Getränkekasse"
-                />
-              </Field>
-              <Field
-                label="Kartennummer"
-                error={errors.cardNumber}
-                errorId="edit-card-number-error"
-              >
-                <Input
-                  className={`${styles.input} ${errors.cardNumber ? styles.inputInvalid : ""}`}
-                  name="cardNumber"
-                  autoComplete="off"
-                  inputMode="numeric"
-                  required
-                  aria-invalid={Boolean(errors.cardNumber)}
-                  aria-describedby="edit-card-number-error"
-                  maxLength={19}
-                  value={values.cardNumber}
-                  onChange={(event) =>
-                    updateValue(
-                      "cardNumber",
-                      formatCardNumber(event.target.value),
-                    )
-                  }
-                  placeholder="1234 5678 9012 3456"
-                />
-              </Field>
-              <Field
-                label="Karteninhaber"
-                error={errors.holder}
-                errorId="edit-holder-error"
-              >
-                <Input
-                  className={`${styles.input} ${errors.holder ? styles.inputInvalid : ""}`}
-                  name="holder"
-                  autoComplete="name"
-                  required
-                  aria-invalid={Boolean(errors.holder)}
-                  aria-describedby="edit-holder-error"
-                  maxLength={20}
-                  value={values.holder}
-                  onChange={(event) =>
-                    updateValue(
-                      "holder",
-                      filterLetters(event.target.value, 20),
-                    )
-                  }
-                  placeholder="Vor- und Nachname"
-                />
-              </Field>
-              <Field
-                label="Ablaufdatum"
-                error={errors.expiry}
-                errorId="edit-expiry-error"
-              >
-                <Input
-                  className={`${styles.input} ${errors.expiry ? styles.inputInvalid : ""}`}
-                  name="expiry"
-                  autoComplete="cc-exp"
-                  inputMode="numeric"
-                  required
-                  aria-invalid={Boolean(errors.expiry)}
-                  aria-describedby="edit-expiry-error"
-                  maxLength={5}
-                  value={values.expiry}
-                  onChange={(event) => handleExpiryChange(event.target.value)}
-                  placeholder="MM/YY"
-                />
-              </Field>
-            </div>
-          </section>
-        </div>
-
-        {submitError ? <p className="mt-3 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">{submitError}</p> : null}
-
-        <footer className={`${styles.footer} ${styles.footerSplit}`}>
-          <button
-            type="button"
-            className={styles.destructiveButton}
-            onClick={onDelete}
-            disabled={saving}
-          >
-            Kasse archivieren
-          </button>
-          <div className={styles.footerActions}>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              onClick={onClose}
-              disabled={saving}
-            >
-              Abbrechen
-            </button>
-            <button type="submit" className={styles.primaryButton} disabled={saving} aria-busy={saving}>
-              {saving ? "Wird gespeichert …" : "Änderungen speichern"}
-            </button>
-          </div>
-        </footer>
-      </form>
-    </div>,
-    document.body,
-  );
-}
-
-function Field({
-  label,
-  error,
-  errorId,
-  children,
-}: {
-  label: string;
-  error?: string;
-  errorId: string;
-  children: React.ReactNode;
-}) {
   return (
-    <label className={styles.field}>
-      <span>{label}</span>
-      {children}
-      <span id={errorId} className={styles.fieldError} aria-live="polite">
-        {error || "\u00a0"}
-      </span>
-    </label>
+    <Dialog label="Karte bearbeiten" onClose={() => { if (!saving) onClose(); }}>
+      <ModalHeader title="Karte bearbeiten" closeDisabled={saving} />
+      <form ref={formRef} onSubmit={handleSubmit} noValidate>
+        <ModalBody className="ui-form">
+          <CardForm
+            values={values}
+            errors={errors}
+            color={selectedColor}
+            nameLimit={20}
+            fallbackName="Kasse"
+            onColor={setSelectedColor}
+            onValue={updateValue}
+            onExpiry={handleExpiryChange}
+          />
+          {submitError ? <Alert tone="danger">{submitError}</Alert> : null}
+        </ModalBody>
+        <ModalFooter>
+            <Button variant="danger" data-push="start" onClick={onDelete} disabled={saving}>Kasse archivieren</Button>
+            <ModalCancel disabled={saving} />
+            <Button type="submit" variant="primary" disabled={saving} aria-busy={saving}>
+              {saving ? "Wird gespeichert …" : "Änderungen speichern"}
+            </Button>
+        </ModalFooter>
+      </form>
+    </Dialog>
   );
 }

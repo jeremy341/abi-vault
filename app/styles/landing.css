@@ -1,0 +1,131 @@
+/*
+ * The public start page: one black screen with the way in.
+ * Everything here is scoped to .landing or a landing-* class, because sign-in, sign-up and
+ * invitation pages share the other entry styles.
+ */
+
+@layer components {
+  /* Black in both themes, so it redefines the tones the kit buttons and the logo read. */
+  .landing {
+    --landing-bg: #0b0b0c;
+    --landing-gutter: clamp(1.25rem, 5vw, 5rem);
+    --landing-width: 80rem;
+    --text: #f5f5f5;
+    --text-muted: #b6b6ba;
+    --accent: #ffffff;
+    --accent-hover: #e6e6e6;
+    --on-accent: #0b0b0c;
+    /* Solid, so the wave does not show through a button that sits over it. */
+    --fill: #232326;
+    --fill-active: #333338;
+    --focus-ring: rgb(255 255 255 / 0.75);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 100svh;
+    overflow-x: clip;
+    background: var(--landing-bg);
+    color: var(--text);
+  }
+  :root.dark .landing { --landing-bg: #000000; }
+  /* Also behind the page, so a bounce at the edge does not flash white. */
+  html:has(.landing), html:has(.landing) body { background: #0b0b0c; }
+  html.dark:has(.landing), html.dark:has(.landing) body { background: #000000; }
+
+  .landing-brand, .landing-hero {
+    width: 100%;
+    max-width: calc(var(--landing-width) + 2 * var(--landing-gutter));
+    margin-inline: auto;
+    padding-inline: var(--landing-gutter);
+  }
+  .landing-brand { display: flex; align-items: center; gap: 0.625rem; padding-top: max(1.5rem, env(safe-area-inset-top)); font-size: var(--fs-title-3); }
+
+  .landing-hero {
+    /* In front of the wave, which is positioned and would otherwise paint over the buttons. */
+    position: relative;
+    z-index: 1;
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 3rem;
+    padding-block: 2rem 6rem;
+  }
+  .landing-hero-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 1.5rem; min-width: 0; }
+  .landing-hero-copy h1 { font-size: clamp(2.5rem, 5.7vw, 5.25rem); line-height: 1.02; font-weight: 500; letter-spacing: -0.045em; }
+  .landing-hero-copy h1 strong { display: block; font-weight: 800; }
+  .landing-hero-copy > p { max-width: 32rem; color: var(--text-muted); font-size: clamp(1.0625rem, 1.5vw, 1.375rem); line-height: 1.5; text-wrap: pretty; }
+  .landing-actions { display: flex; flex-wrap: wrap; gap: 0.625rem; }
+  .landing-actions > .ui-btn { min-width: 10rem; }
+
+  /* Sized by the window height too, so everything stays on one screen on a short laptop. */
+  .landing-hero-art { width: 100%; max-width: min(28rem, max(12rem, calc(100svh - 19rem))); margin-inline: auto; }
+  .landing-hero-art .abi-mark { display: block; width: 100%; height: auto; }
+
+  .landing-wave { position: absolute; inset-inline: 0; bottom: 0; height: 76px; overflow: clip; color: #ffffff; pointer-events: none; }
+  /* Each row reaches a full period past both sides, so the drift never shows a gap. */
+  .landing-wave svg { position: absolute; top: 0; left: -640px; display: block; width: calc(100% + 1280px); }
+  .landing-wave-back { opacity: 0.05; translate: 80px 0; }
+  /* The front row sits lower than the back one. */
+  .landing-wave-front { opacity: 0.08; translate: 0 12px; }
+}
+
+@keyframes landing-drift { to { transform: translateX(320px); } }
+@keyframes landing-rise { from { opacity: 0; translate: 0 1.25rem; } to { opacity: 1; translate: 0 0; } }
+@keyframes landing-coin { from { opacity: 0; translate: 0 -20px; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing-wave-front { animation: landing-drift 22s linear infinite; }
+  .landing-wave-back { animation: landing-drift 34s linear infinite reverse; }
+  .landing-hero-copy > * { animation: landing-rise 700ms var(--ease-snap) both; }
+  .landing-hero-copy > :nth-child(2) { animation-delay: 90ms; }
+  .landing-hero-copy > :nth-child(3) { animation-delay: 180ms; }
+  .landing-hero-art { animation: landing-rise 900ms 120ms var(--ease-snap) both; }
+  /* Once, after the letter has arrived, the coin drops into place. */
+  .landing-hero-art .abi-mark-coin { animation: landing-coin 900ms 650ms var(--ease-snap) both; }
+}
+
+@media (max-width: 860px) {
+  /* One column: the text and the logo stay together in the middle of a tall screen. */
+  .landing-hero { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 3rem; }
+  .landing-hero-art { max-width: min(15rem, 60vw); }
+}
+
+/* On a short phone the logo shrinks to what is left under the text. */
+@media (max-width: 860px) and (max-height: 700px) {
+  .landing-hero { gap: 2rem; }
+  .landing-hero-art { max-width: min(9rem, 40vw); }
+}
+
+@media (max-width: 860px) and (max-height: 600px) {
+  .landing-hero { gap: 1.5rem; padding-top: 1rem; }
+  .landing-hero-art { max-width: 7rem; }
+}
+
+/* A short window or a phone held sideways: no room under the text, so the logo goes beside it. */
+@media (max-height: 540px) {
+  .landing-hero { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr); align-content: stretch; gap: 1.5rem; }
+  .landing-hero-art { max-width: min(15rem, 42svh, 100%); }
+}
+
+/* Too narrow for two columns as well. */
+@media (max-width: 499px) and (max-height: 540px) {
+  .landing-hero { grid-template-columns: minmax(0, 1fr); align-content: center; }
+  .landing-hero-art { display: none; }
+}
+
+@media (max-width: 560px) {
+  .landing-hero-copy h1 { font-size: min(2.75rem, 11.2vw); }
+  .landing-actions { align-self: stretch; }
+  .landing-actions > .ui-btn { flex: 1 1 auto; min-width: 0; }
+}
+
+/* Short windows. */
+@media (max-height: 500px) {
+  .landing-brand { padding-top: max(0.75rem, env(safe-area-inset-top)); }
+  .landing-hero { padding-block: 0.75rem 2.5rem; }
+  .landing-hero-copy { gap: 0.875rem; }
+  .landing-hero-copy h1 { font-size: min(2.75rem, 7.4vw, 13vh); }
+  .landing-hero-copy > p { font-size: var(--fs-body); }
+}

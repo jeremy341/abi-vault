@@ -1,0 +1,23 @@
+/* Sponsoring finance: styles for this feature only. Use the --ui-* tokens; no raw colors. */
+.sponsoring-finance-section .ui-btn {
+  min-height: var(--ui-control-height, var(--h-control-lg));
+}
+
+.sponsoring-finance-note,
+.sponsoring-finance-loading {
+  max-width: 64ch;
+  margin: 0;
+  color: var(--ui-muted-ink, var(--text-muted));
+  font-size: var(--ui-meta-size, var(--fs-callout));
+  line-height: 1.5;
+}
+
+.sponsoring-finance-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-compact-gap, 0.75rem);
+}
+
+.sponsoring-finance-dialog-body {
+  gap: var(--ui-card-gap, 1.125rem);
+}

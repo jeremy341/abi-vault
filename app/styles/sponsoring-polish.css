@@ -1,0 +1,162 @@
+/* Sponsoring polish: styles for this feature only. Use the --ui-* tokens; no raw colors. */
+
+@layer components {
+  .sponsor-dialog .ui-modal-foot > .ui-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .sponsor-company-detail-title { overflow-wrap: anywhere; }
+  .sponsor-company-notes { overflow-wrap: anywhere; white-space: pre-wrap; }
+
+  .sponsor-company-cell {
+    width: 100%;
+    max-width: 32rem;
+    min-width: 0;
+  }
+
+  .sponsor-company-cell > b,
+  .sponsor-company-cell > .ui-muted {
+    width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .sponsor-task-row,
+  .sponsor-team-row,
+  .sponsor-activity-filters { --ui-control-height: var(--h-control-lg); }
+
+  .sponsor-task-date-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: end;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem 1rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  .sponsor-task-date-field { min-width: 0; }
+  .sponsor-task-date-form > .ui-btn { min-height: var(--ui-control-height); }
+
+  .sponsor-task-filters { width: min(100%, 24rem); }
+  .sponsor-task-filters > .ui-field { flex: 1; }
+
+  .sponsor-task-row .ui-btn {
+    height: auto;
+    min-height: var(--ui-control-height);
+    line-height: 1.25;
+    white-space: normal;
+  }
+  .sponsor-task-row .ui-row-actions { gap: 0.5rem; }
+  .sponsor-task-row .ui-row-actions .ui-btn { min-width: 7rem; }
+  .sponsor-team-row .ui-row-actions .ui-btn[data-icon="true"] {
+    width: var(--ui-control-height);
+    min-width: var(--ui-control-height);
+    min-height: var(--ui-control-height);
+  }
+
+  .sponsor-activity-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .sponsor-activity-filters > .ui-field { min-width: 0; }
+  .sponsor-activity-kind-filter { grid-column: 1 / -1; }
+  .sponsor-activity-kind-filter .ui-tabs { flex-wrap: wrap; }
+  .sponsor-activity-kind-filter .ui-tab { min-height: var(--ui-control-height); }
+  .sponsor-activity-count { margin-block: -0.5rem 0; }
+  .sponsor-activity-row .ui-row-title,
+  .sponsor-activity-row .ui-row-sub {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  .sponsor-task-row .ui-row-hit:focus-visible,
+  .sponsor-activity-row:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+}
+
+@media (max-width: 767px) {
+  .sponsor-dialog :is(input, textarea, select) {
+    font-size: max(16px, var(--fs-input));
+  }
+
+  .sponsor-task-date-form { grid-template-columns: minmax(0, 1fr) auto; }
+  .sponsor-task-date-field { grid-column: 1 / -1; }
+
+  .sponsor-task-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+  .sponsor-task-row .ui-row-hit {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: start;
+    gap: 0 0.75rem;
+  }
+  .sponsor-task-row .ui-row-lead {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    align-self: start;
+    padding-top: 0.125rem;
+  }
+  .sponsor-task-row .ui-row-text { grid-column: 2; grid-row: 1; align-self: start; }
+  .sponsor-task-row .ui-row-title {
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  .sponsor-task-row .ui-row-sub {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    white-space: normal;
+  }
+  .sponsor-task-row .ui-row-trail {
+    grid-column: 2;
+    grid-row: 2;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    margin-top: 0.25rem;
+  }
+  .sponsor-task-row .ui-row-actions { width: 100%; justify-content: flex-start; padding-inline-start: 3.25rem; }
+  .sponsor-task-row-undated .ui-row-hit { grid-template-columns: minmax(0, 1fr); }
+  .sponsor-task-row-undated .ui-row-text,
+  .sponsor-task-row-undated .ui-row-trail { grid-column: 1; }
+  .sponsor-task-row-undated .ui-row-actions { padding-inline-start: 0; }
+
+  .sponsor-team-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+  .sponsor-team-row .ui-row-title,
+  .sponsor-team-row .ui-row-sub {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    white-space: normal;
+  }
+  .sponsor-team-row .ui-row-trail { width: 100%; align-items: stretch; flex-direction: row; }
+  .sponsor-team-row .ui-row-trail > * { width: 100%; min-width: 0; }
+  .sponsor-team-row .ui-row-actions { width: 100%; justify-content: flex-start; }
+
+  .sponsor-activity-filters { grid-template-columns: minmax(0, 1fr); }
+  .sponsor-activity-kind-filter { grid-column: auto; }
+  .sponsor-activity-kind-filter .ui-tabs { align-self: stretch; }
+  .sponsor-activity-kind-filter .ui-tab { flex: 1 1 auto; }
+  .sponsor-activity-row { flex-wrap: wrap; align-items: flex-start; }
+  .sponsor-activity-row .ui-row-text { flex: 1 1 100%; }
+  .sponsor-activity-row .ui-row-trail { flex-direction: row; margin-left: 0; }
+}

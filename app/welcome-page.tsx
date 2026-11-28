@@ -1,35 +1,48 @@
-import Link from "next/link";
-import AbiLogo from "@/components/AbiLogo";
+import { auth } from "@clerk/nextjs/server";
+import { AbiMark } from "@/components/AbiMark";
+import { ButtonLink } from "@/components/kit";
+import { Wave } from "@/components/landing/Wave";
 import { isLocalMode } from "@/lib/auth/local";
-import styles from "./welcome-page.module.css";
+import { welcomeLinksFor, type WelcomeLink } from "@/lib/auth/welcome-links";
 
-export default function StartPage() {
-  const localMode = isLocalMode();
+const linkContent: Record<WelcomeLink, { href: string; label: string }> = {
+  signIn: { href: "/sign-in", label: "Anmelden" },
+  signUp: { href: "/sign-up", label: "Registrieren" },
+  dashboard: { href: "/dashboard", label: "Zur Übersicht" },
+};
+
+/** The front door: one screen that says what this is and lets people in. */
+export default async function StartPage() {
+  // Local mode has no sign-in, so every visitor is the local administrator.
+  const signedIn = isLocalMode() ? true : (await auth()).isAuthenticated;
+  const links = welcomeLinksFor(signedIn);
+
   return (
-    <main className={`${styles.page} soft-grid flex min-h-[100dvh] flex-col overflow-hidden`}>
-      {/* Header: the logo links back to the welcome screen. */}
-      <header className={`${styles.header} px-6 py-8 sm:px-8 sm:py-10`}>
-        <AbiLogo />
-      </header>
+    <main className="landing">
+      <p className="landing-brand">
+        <AbiMark className="shell-mark" />
+        <b>Abi Vault</b>
+      </p>
 
-      {/* Main content: this is the centered welcome area. */}
-      <section className={`${styles.hero} flex min-h-[75vh] items-center justify-center px-6 py-20 text-center`}>
-        <div className="max-w-2xl">
-          <h1 className="text-balance text-5xl font-semibold leading-tight tracking-tight sm:text-7xl">
-            Klassenfinanzen, klar im Blick.
+      <div className="landing-hero">
+        <div className="landing-hero-copy">
+          <h1>
+            Klassenfinanzen,
+            <strong>klar im Blick.</strong>
           </h1>
-
-          <p className="mx-auto mt-6 max-w-xl text-base leading-7 text-muted sm:text-lg">
-            Einnahmen, Ausgaben, Belege und Spendenziele an einem Ort.
-          </p>
-
-          <div className={styles.actions}>
-            <Link href="/sign-in" className="action-link">Anmelden</Link>
-            <Link href="/sign-up" className="action-link">Registrieren</Link>
-            {localMode ? <Link href="/dashboard" className="action-link">Übersicht</Link> : null}
-          </div>
+          <p>Einnahmen, Ausgaben, Belege und Sparziele eures Abi-Jahrgangs an einem Ort.</p>
+          <nav aria-label="Einstieg" className="landing-actions">
+            {links.map((link, index) => (
+              <ButtonLink key={link} href={linkContent[link].href} size="lg" variant={index === 0 ? "primary" : "secondary"}>
+                {linkContent[link].label}
+              </ButtonLink>
+            ))}
+          </nav>
         </div>
-      </section>
+        <div className="landing-hero-art"><AbiMark bare /></div>
+      </div>
+
+      <Wave />
     </main>
   );
 }

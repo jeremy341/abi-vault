@@ -1,0 +1,174 @@
+/*
+ * Abi Vault design tokens.
+ * Orchard's UI rules (4px grid, three weights, three text tones, concentric radii,
+ * colour only for meaning) with an open, scrolling layout: a plain page, flat tinted
+ * blocks without outlines, and one inverted block per screen that carries the number
+ * that matters. Black and white in light; the Orchard docs scale in dark.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces: the page, a flat block on it, and floating chrome */
+  --bg-app: #ffffff;
+  --bg-surface: #f4f4f4;
+  --bg-raised: #ffffff;
+  --bg-sunken: #ebebeb;
+  --bg-chrome: rgb(255 255 255 / 0.86);
+
+  --hero-bg: #111111;
+  --hero-text: #ffffff;
+  --hero-muted: #a6a6a6;
+  --hero-rule: rgb(255 255 255 / 0.13);
+  --hero-ring: transparent;
+
+  /* Text: exactly three tones */
+  --text: #111111;
+  --text-muted: #525252;
+  --text-faint: #6b6b6b;
+
+  --ink: #111111;
+  --accent: #111111;
+  --accent-hover: #000000;
+  --on-accent: #ffffff;
+
+  --border: #e4e4e4;
+  --border-strong: #d4d4d4;
+  /* Hairline inside a tinted block */
+  --rule: #e4e4e4;
+
+  --fill: color-mix(in oklab, var(--ink) 6%, transparent);
+  --fill-hover: color-mix(in oklab, var(--ink) 9%, transparent);
+  --fill-active: color-mix(in oklab, var(--ink) 11%, transparent);
+  --hover: color-mix(in oklab, var(--ink) 4%, transparent);
+  --focus-ring: color-mix(in oklab, var(--ink) 55%, transparent);
+
+  /* Status: only ever used for status, always with a word */
+  --success: #1c6b3a;
+  --success-bg: #e3f1e8;
+  --warning: #75500f;
+  --warning-bg: #f8ebd2;
+  --danger: #a8242a;
+  --danger-bg: #f9e4e3;
+
+  /* Only floating chrome casts shadows */
+  --shadow-glass: 0 0 0 1px rgb(0 0 0 / 0.07), 0 1px 2px rgb(0 0 0 / 0.06),
+    0 18px 40px -20px rgb(0 0 0 / 0.28);
+  --shadow-floating: 0 0 0 1px rgb(0 0 0 / 0.08), 0 4px 12px rgb(0 0 0 / 0.06),
+    0 16px 36px rgb(0 0 0 / 0.1);
+  --shadow-overlay: 0 0 0 1px rgb(0 0 0 / 0.08), 0 12px 24px rgb(0 0 0 / 0.1),
+    0 32px 64px rgb(0 0 0 / 0.16);
+  --scrim: rgb(10 10 10 / 0.36);
+
+  /* Radii: sheets 28, blocks 16, controls 10, inner tiles 8 */
+  --r-tile: 0.5rem;
+  --r-control: 0.625rem;
+  --r-card: 0.75rem;
+  --r-panel: 1rem;
+  --r-sheet: 1.5rem;
+  --r-pill: 999px;
+  --corner: round;
+  --corner-scale: 1;
+
+  /* Type */
+  --font-ui: var(--font-geist-sans), "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-code: var(--font-geist-mono), "JetBrains Mono", ui-monospace, monospace;
+  --w-regular: 450;
+  --w-medium: 550;
+  --w-semibold: 650;
+  --fs-display: 2.5rem;
+  --fs-hero: 4.25rem;
+  --fs-title-2: 1.375rem;
+  --fs-title-3: 1.125rem;
+  --fs-headline: 1.0625rem;
+  --fs-body: 0.9375rem;
+  --fs-callout: 0.8125rem;
+  --fs-caption: 0.75rem;
+
+  /* Control sizes. Comfortable on a pointer, 44px for fingers (see the coarse block). */
+  --h-control: 2.5rem;
+  --h-control-sm: 2rem;
+  --h-control-lg: 2.75rem;
+  --h-nav: 2.5rem;
+  --fs-input: 0.9375rem;
+
+  /* Motion: named curves only */
+  --ease-snap: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --t-press: 120ms;
+  --t-fast: 140ms;
+  --t-snap: 260ms;
+
+  --z-sticky: 10;
+  --z-nav: 40;
+  --z-dropdown: 600;
+  --z-modal: 800;
+  /* Dropdowns and calendars opened from inside a dialog. */
+  --z-popup: 900;
+}
+
+:root.dark {
+  color-scheme: dark;
+
+  /* The Orchard documentation site's dark scale. */
+  --bg-app: #0a0a0a;
+  --bg-surface: #1a1a1a;
+  --bg-raised: #222222;
+  --bg-sunken: #212121;
+  --bg-chrome: rgb(34 34 34 / 0.9);
+
+  /* Dark mode is for working at night: the hero lifts one step instead of inverting. */
+  --hero-bg: #222222;
+  --hero-text: #ededed;
+  --hero-muted: #9b9a9a;
+  --hero-rule: #333333;
+  --hero-ring: #333333;
+
+  --text: #ededed;
+  --text-muted: #9b9a9a;
+  --text-faint: #8c8c8c;
+
+  --ink: #ededed;
+  --accent: #ededed;
+  --accent-hover: #ffffff;
+  --on-accent: #0a0a0a;
+
+  --border: #242424;
+  --border-strong: #333333;
+  --rule: #2e2e2e;
+
+  --success: #74d791;
+  --success-bg: #131d16;
+  --warning: #e7b36a;
+  --warning-bg: #1f1a12;
+  --danger: #eaaca6;
+  --danger-bg: #281413;
+
+  --shadow-glass: 0 0 0 1px #333333, 0 1px 2px rgb(0 0 0 / 0.4),
+    0 22px 48px -20px rgb(0 0 0 / 0.7);
+  --shadow-floating: 0 0 0 1px #333333, 0 4px 12px rgb(0 0 0 / 0.35),
+    0 16px 36px rgb(0 0 0 / 0.45);
+  --shadow-overlay: 0 0 0 1px #2e2e2e, 0 12px 24px rgb(0 0 0 / 0.45),
+    0 32px 64px rgb(0 0 0 / 0.55);
+  --scrim: rgb(0 0 0 / 0.66);
+}
+
+/* Continuous corners where the browser supports them; plain radius everywhere else. */
+@supports (corner-shape: superellipse(1.4)) {
+  :root {
+    --corner: superellipse(1.4);
+    --corner-scale: 1.25;
+  }
+}
+
+@media (pointer: coarse) {
+  :root {
+    --h-control: 2.75rem;
+    --h-control-sm: 2.75rem;
+    --h-control-lg: 3rem;
+    --h-nav: 2.75rem;
+    /* 16px keeps iOS Safari from zooming the page when a field takes focus. */
+    --fs-input: 1rem;
+  }
+}

@@ -3,34 +3,13 @@
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useAuth } from "@clerk/nextjs";
-import {
-  Check,
-  ChevronsUpDown,
-  Clock3,
-  FileText,
-  Link2,
-  Search,
-  Upload,
-  X,
-} from "lucide-react";
-import styles from "./receipts.module.css";
-import { Dialog } from "@/components/ui/dialog";
-import {
-  FieldDropdown,
-  type FieldDropdownOption,
-} from "@/components/ui/field-dropdown";
+import { Check, ChevronsUpDown, FileText, Search, Upload, X } from "lucide-react";
+import { Alert, Button, Card, DateMark, EmptyState, Field, List, ModalBody, ModalCancel, ModalFooter, ModalHeader, Page, Row, Select, SkeletonRows, Status, Tabs, Tile, type Tone } from "@/components/kit";
+import { Dialog, DialogCloseButton } from "@/components/ui/dialog";
 import { Pagination } from "@/components/ui/pagination";
 import { ModalSkeleton } from "@/components/ui/modal-skeleton";
-import { LoadingCollection, LoadingStatus, LoadingText } from "@/components/ui/loading-state";
-import { EmptyState } from "@/components/ui/empty-state";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { useResponsivePageSize } from "@/hooks/use-responsive-page-size";
-import { usePresentationMode } from "@/hooks/use-presentation-mode";
-import phoneStyles from "./receipts-phone.module.css";
+import { LoadingStatus } from "@/components/ui/loading-state";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   getDashboardSnapshot,
   listReceiptsForCurrentOrganization,
@@ -39,7 +18,9 @@ import { createReceiptDownloadUrl, reviewReceipt, uploadReceipt } from "@/featur
 import { archiveReceipt, updateReceiptMetadata } from "@/features/receipts/actions/receipts";
 import { cachedFinanceQuery, getFinanceCacheState, invalidateFinanceQuery, subscribeFinanceQuery } from "@/lib/finance/client-cache";
 import { RowActionMenu } from "@/components/ui/row-actions";
-import { ReceiptReviewDialog, type ReceiptReviewDecision } from "@/components/receipts/ReceiptReviewDialog";
+import { ReceiptReviewDialog, type ReceiptReviewDecision } from "@/features/receipts/components/ReceiptReviewDialog";
+
+const PAGE_SIZE = 24;
 
 type ReceiptStatus = "Geprüft" | "Zu prüfen" | "Ungültig" | "Ohne Zuordnung";
 type Receipt = {
@@ -59,6 +40,11 @@ type Receipt = {
   uploadedAt: string;
   reviewedByName: string | null;
   reviewedAt: string | null;
+  uploadedById: string | null;
+  uploadedByMe: boolean;
+  needsOtherReviewer: boolean;
+  createdByName: string | null;
+  createdAt: string | null;
 };
 
 function formatReceiptDate(value: string) {
@@ -85,6 +71,11 @@ type ServerReceipt = {
   uploadedAt: string;
   reviewedByName: string | null;
   reviewedAt: string | null;
+  uploadedById: string;
+  uploadedByMe: boolean;
+  needsOtherReviewer: boolean;
+  createdByName: string | null;
+  createdAt: string | null;
 };
 
 function mapReceipt(item: ServerReceipt): Receipt {
@@ -105,200 +96,13 @@ function mapReceipt(item: ServerReceipt): Receipt {
     uploadedAt: item.uploadedAt,
     reviewedByName: item.reviewedByName,
     reviewedAt: item.reviewedAt,
+    uploadedById: item.uploadedById,
+    uploadedByMe: item.uploadedByMe,
+    needsOtherReviewer: item.needsOtherReviewer,
+    createdByName: item.createdByName,
+    createdAt: item.createdAt,
   };
 }
-
-/*
-const receipts: Receipt[] = [];
-  {
-    id: 1,
-    file: "Rechnung_Abizeitung.pdf",
-    type: "PDF",
-    size: "245 KB",
-    transaction: "Abizeitung Druckkosten",
-    kind: "Ausgaben",
-    date: "15.05.2026",
-    amount: -1250,
-    status: "Geprüft",
-  },
-  {
-    id: 2,
-    file: "Bon_Abiball.jpg",
-    type: "JPG",
-    size: "1,3 MB",
-    transaction: "Abiball Deko",
-    kind: "Ausgaben",
-    date: "12.05.2026",
-    amount: -86.5,
-    status: "Geprüft",
-  },
-  {
-    id: 3,
-    file: "Rechnung_Busfahrt.pdf",
-    type: "PDF",
-    size: "312 KB",
-    transaction: "Abifahrt Bus",
-    kind: "Ausgaben",
-    date: "10.05.2026",
-    amount: -2400,
-    status: "Geprüft",
-  },
-  {
-    id: 4,
-    file: "Rechnung_T-Shirts.pdf",
-    type: "PDF",
-    size: "198 KB",
-    transaction: "T-Shirts Abijahrgang",
-    kind: "Ausgaben",
-    date: "08.05.2026",
-    amount: -950,
-    status: "Zu prüfen",
-  },
-  {
-    id: 5,
-    file: "Bon_Supermarkt.jpg",
-    type: "JPG",
-    size: "980 KB",
-    transaction: "Abiball Verpflegung",
-    kind: "Ausgaben",
-    date: "07.05.2026",
-    amount: -168.75,
-    status: "Geprüft",
-  },
-  {
-    id: 6,
-    file: "Rechnung_DJ.pdf",
-    type: "PDF",
-    size: "276 KB",
-    transaction: "Abiball DJ",
-    kind: "Ausgaben",
-    date: "05.05.2026",
-    amount: -600,
-    status: "Zu prüfen",
-  },
-  {
-    id: 7,
-    file: "Bon_Bäckerei.jpg",
-    type: "JPG",
-    size: "512 KB",
-    transaction: "—",
-    kind: "Nicht zugeordnet",
-    date: "03.05.2026",
-    amount: -54.2,
-    status: "Ohne Zuordnung",
-  },
-  {
-    id: 8,
-    file: "Rechnung_Lichttechnik.pdf",
-    type: "PDF",
-    size: "341 KB",
-    transaction: "Abiball Lichttechnik",
-    kind: "Ausgaben",
-    date: "28.04.2026",
-    amount: -350,
-    status: "Geprüft",
-  },
-  {
-    id: 9,
-    file: "Quittung_Deko.pdf",
-    type: "PDF",
-    size: "120 KB",
-    transaction: "Dekoration Klassenraum",
-    kind: "Ausgaben",
-    date: "25.04.2026",
-    amount: -96.4,
-    status: "Geprüft",
-  },
-  {
-    id: 10,
-    file: "Bon_Getränke.jpg",
-    type: "JPG",
-    size: "760 KB",
-    transaction: "Kuchenverkauf",
-    kind: "Einnahmen",
-    date: "22.04.2026",
-    amount: 185.5,
-    status: "Geprüft",
-  },
-  {
-    id: 11,
-    file: "Rechnung_Druck.pdf",
-    type: "PDF",
-    size: "288 KB",
-    transaction: "Druck Nachzahlung",
-    kind: "Ausgaben",
-    date: "20.04.2026",
-    amount: -75,
-    status: "Geprüft",
-  },
-  {
-    id: 12,
-    file: "Bon_Material.jpg",
-    type: "JPG",
-    size: "640 KB",
-    transaction: "Material Einkauf",
-    kind: "Ausgaben",
-    date: "18.04.2026",
-    amount: -180,
-    status: "Zu prüfen",
-  },
-  {
-    id: 13,
-    file: "Quittung_Spende.pdf",
-    type: "PDF",
-    size: "154 KB",
-    transaction: "Spende Eltern",
-    kind: "Einnahmen",
-    date: "15.04.2026",
-    amount: 250,
-    status: "Geprüft",
-  },
-  {
-    id: 14,
-    file: "Rechnung_Bühne.pdf",
-    type: "PDF",
-    size: "402 KB",
-    transaction: "Bühnenaufbau",
-    kind: "Ausgaben",
-    date: "12.04.2026",
-    amount: -420,
-    status: "Geprüft",
-  },
-  {
-    id: 15,
-    file: "Bon_Druckerei.jpg",
-    type: "JPG",
-    size: "890 KB",
-    transaction: "Plakate",
-    kind: "Ausgaben",
-    date: "10.04.2026",
-    amount: -120,
-    status: "Geprüft",
-  },
-  {
-    id: 16,
-    file: "Rechnung_Raum.pdf",
-    type: "PDF",
-    size: "219 KB",
-    transaction: "Raummiete",
-    kind: "Ausgaben",
-    date: "08.04.2026",
-    amount: -300,
-    status: "Zu prüfen",
-  },
-  {
-    id: 17,
-    file: "Bon_Blumen.jpg",
-    type: "JPG",
-    size: "438 KB",
-    transaction: "Dekoration Abiball",
-    kind: "Ausgaben",
-    date: "06.04.2026",
-    amount: -72.5,
-    status: "Geprüft",
-  },
-];
-*/
 
 const statusOptions = [
   "Alle",
@@ -313,72 +117,7 @@ const periodOptions = [
   "Letzter Monat",
   "Dieses Jahr",
 ] as const;
-/*
-const transactionOptions = [
-  { value: "", label: "Ohne Zuordnung", date: "", amount: "" },
-  {
-    value: "Abizeitung Druckkosten",
-    label: "Abizeitung Druckkosten",
-    date: "12.05.2024",
-    amount: "-320,00 €",
-  },
-  {
-    value: "Kuchenverkauf",
-    label: "Kuchenverkauf",
-    date: "11.05.2024",
-    amount: "+185,50 €",
-  },
-  {
-    value: "Dekoration Abiball",
-    label: "Dekoration Abiball",
-    date: "08.05.2024",
-    amount: "-184,90 €",
-  },
-  {
-    value: "Spende Eltern",
-    label: "Spende Eltern",
-    date: "07.05.2024",
-    amount: "+250,00 €",
-  },
-  {
-    value: "Abifahrt Bus",
-    label: "Abifahrt Bus",
-    date: "05.05.2024",
-    amount: "-1.200,00 €",
-  },
-  {
-    value: "T-Shirts Abijahrgang",
-    label: "T-Shirts Abijahrgang",
-    date: "03.05.2024",
-    amount: "-950,00 €",
-  },
-] as const; */
 
-function Dropdown({
-  value,
-  options,
-  onChange,
-  ariaLabel,
-}: {
-  value: string;
-  options: readonly string[];
-  onChange: (value: string) => void;
-  ariaLabel: string;
-}) {
-  const dropdownOptions = options.map((option) => ({
-    value: option,
-    label: option === "Alle" ? `${ariaLabel}: Alle` : option,
-  }));
-  return (
-    <FieldDropdown
-      ariaLabel={ariaLabel}
-      value={value}
-      options={dropdownOptions as readonly FieldDropdownOption[]}
-      onChange={onChange}
-      className={styles.dropdown}
-    />
-  );
-}
 
 type TransactionOption = {
   value: string;
@@ -398,6 +137,7 @@ function TransactionCombobox({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
   const selected = options.find((option) => option.value === value);
   const filteredOptions = options.filter((option) =>
     `${option.label} ${option.date} ${option.amount}`
@@ -406,47 +146,19 @@ function TransactionCombobox({
   );
 
   return (
-    <label className={styles.formField}>
-      <span>Transaktion zuordnen</span>
+    <div className="ui-field">
+      <span className="ui-label">Transaktion zuordnen</span>
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger
-          render={
-            <button
-              type="button"
-              className={styles.comboboxTrigger}
-              aria-expanded={open}
-              aria-label="Transaktion auswählen"
-            />
-          }
-        >
+        <PopoverTrigger render={<button type="button" className="ui-input ui-combobox-trigger" aria-expanded={open} aria-label="Transaktion auswählen" />}>
           <span>{selected?.label || "Transaktion auswählen"}</span>
           <ChevronsUpDown aria-hidden="true" />
         </PopoverTrigger>
-        <PopoverContent
-          align="start"
-          side="bottom"
-          sideOffset={6}
-          collisionAvoidance={{
-            side: "shift",
-            align: "shift",
-            fallbackAxisSide: "none",
-          }}
-          className={styles.comboboxContent}
-        >
-          <label className={styles.comboboxSearch}>
+        <PopoverContent align="start" side="bottom" sideOffset={6} collisionAvoidance={{ side: "shift", align: "shift", fallbackAxisSide: "none" }} className="ui-combobox finance-transaction-picker" aria-label="Transaktion auswählen" initialFocus={searchInput}>
+          <label className="ui-input-wrap">
             <Search aria-hidden="true" />
-            <span className="sr-only">Transaktionen durchsuchen</span>
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Name, Datum oder Betrag suchen …"
-            />
+            <input ref={searchInput} className="ui-input" aria-label="Transaktionen durchsuchen" placeholder="Name, Datum oder Betrag suchen …" value={search} onChange={(event) => setSearch(event.target.value)} />
           </label>
-          <div
-            className={styles.comboboxList}
-            role="listbox"
-            aria-label="Verfügbare Transaktionen"
-          >
+          <div className="ui-combobox-list" role="listbox" aria-label="Verfügbare Transaktionen">
             {filteredOptions.length ? (
               filteredOptions.map((option) => (
                 <button
@@ -454,219 +166,40 @@ function TransactionCombobox({
                   type="button"
                   role="option"
                   aria-selected={option.value === value}
-                  className={styles.comboboxOption}
-                  onClick={() => {
-                    onChange(option.value);
-                    setSearch("");
-                    setOpen(false);
-                  }}
+                  className="ui-menu-item ui-combobox-option"
+                  onClick={() => { onChange(option.value); setSearch(""); setOpen(false); }}
                 >
-                  <span>
-                    <strong>{option.label}</strong>
-                    {option.date ? (
-                      <small>{option.date}</small>
-                    ) : (
-                      <small>Beleg später zuordnen</small>
-                    )}
+                  <span className="ui-row-text">
+                    <span className="ui-row-title">{option.label}</span>
+                    <span className="ui-row-sub">{option.date || "Beleg später zuordnen"}</span>
                   </span>
-                  {option.amount ? (
-                    <b
-                      className={
-                        option.amount.startsWith("+")
-                          ? styles.positive
-                          : styles.negative
-                      }
-                    >
-                      {option.amount}
-                    </b>
-                  ) : null}
-                  {option.value === value ? (
-                    <Check
-                      className={styles.comboboxCheck}
-                      aria-hidden="true"
-                    />
-                  ) : null}
+                  {option.amount ? <span className="ui-amount">{option.amount}</span> : null}
+                  {option.value === value ? <Check aria-hidden="true" /> : null}
                 </button>
               ))
             ) : (
-              <p className={styles.comboboxEmpty}>
-                Keine passende Transaktion gefunden.
-              </p>
+              <p className="ui-combobox-empty">Keine passende Transaktion gefunden.</p>
             )}
           </div>
         </PopoverContent>
       </Popover>
-    </label>
-  );
-}
-
-function formatAmount(amount: number) {
-  return `${amount < 0 ? "-" : "+"}${Math.abs(amount).toLocaleString("de-DE", { minimumFractionDigits: 2 })} €`;
-}
-
-function PhoneReceiptsView({
-  loading,
-  receipts,
-  query,
-  onQueryChange,
-  status,
-  onStatusChange,
-  period,
-  onPeriodChange,
-  page,
-  pageCount,
-  total,
-  pendingCount,
-  unassignedCount,
-  rangeStart,
-  rangeEnd,
-  onPageChange,
-  onAdd,
-  onEdit,
-  onDelete,
-  onReview,
-}: {
-  loading: boolean;
-  receipts: Receipt[];
-  query: string;
-  onQueryChange: (value: string) => void;
-  status: string;
-  onStatusChange: (value: string) => void;
-  period: string;
-  onPeriodChange: (value: string) => void;
-  page: number;
-  pageCount: number;
-  total: number;
-  pendingCount: number;
-  unassignedCount: number;
-  rangeStart: number;
-  rangeEnd: number;
-  onPageChange: (page: number) => void;
-  onAdd: () => void;
-  onEdit: (receipt: Receipt) => void;
-  onDelete: (receipt: Receipt) => void;
-  onReview: (receipt: Receipt) => void;
-}) {
-  return (
-    <div className={phoneStyles.root} aria-busy={loading}>
-      <section className={phoneStyles.summary} aria-label="Belegstatus" data-ui-slot="summary">
-        <div className={phoneStyles.summaryItem}>
-          <span>Alle</span>
-          <strong><LoadingText loading={loading}>{total}</LoadingText></strong>
-        </div>
-        <div className={phoneStyles.summaryItem}>
-          <span>Zu prüfen</span>
-          <strong><LoadingText loading={loading}>{pendingCount}</LoadingText></strong>
-        </div>
-        <div className={phoneStyles.summaryItem}>
-          <span>Ohne Zuordnung</span>
-          <strong><LoadingText loading={loading}>{unassignedCount}</LoadingText></strong>
-        </div>
-      </section>
-
-      <div className={phoneStyles.toolbar} data-ui-slot="toolbar">
-        <label className={phoneStyles.search}>
-          <Search aria-hidden="true" />
-          <span className="sr-only">Belege suchen</span>
-          <input
-            value={query}
-            disabled={loading}
-            onChange={(event) => onQueryChange(event.target.value)}
-            placeholder="Dateiname oder Transaktion …"
-          />
-        </label>
-        <button
-          type="button"
-          className={phoneStyles.uploadButton}
-          onClick={onAdd}
-          disabled={loading}
-          aria-label="Beleg hinzufügen"
-        >
-          <Upload aria-hidden="true" />
-        </button>
-        <div className={phoneStyles.filterRow}>
-          <Dropdown
-            ariaLabel="Status"
-            value={status}
-            options={statusOptions}
-            onChange={onStatusChange}
-          />
-          <Dropdown
-            ariaLabel="Zeitraum"
-            value={period}
-            options={periodOptions}
-            onChange={onPeriodChange}
-          />
-        </div>
-      </div>
-
-      <header className={phoneStyles.listHeader} data-ui-slot="list-header">
-        <h2>Belege</h2>
-        <span><LoadingText loading={loading}>{total} Dateien</LoadingText></span>
-      </header>
-
-      <div className={phoneStyles.rows} data-ui-slot="list-body">
-        <LoadingCollection loading={loading} knownItemCount={receipts.length} emptyHeight="10rem" label="Belege werden geladen…">
-          {receipts.length ? receipts.map((receipt) => (
-          <article className={phoneStyles.row} key={receipt.id}>
-            <FileText aria-hidden="true" />
-            <span className={phoneStyles.rowMain}>
-              <strong>{receipt.file}</strong>
-              <small>Hochgeladen von {receipt.uploadedByName}</small>
-              <span>
-                {receipt.transaction === "—"
-                  ? "Nicht zugeordnet"
-                  : receipt.transaction}
-              </span>
-            </span>
-            <span className={phoneStyles.rowSide}>
-              <b
-                className={
-                  receipt.amount >= 0
-                    ? phoneStyles.positive
-                    : phoneStyles.negative
-                }
-              >
-                {formatAmount(receipt.amount)}
-              </b>
-              <small
-                className={
-                  receipt.status === "Geprüft" ? "" : phoneStyles.review
-                }
-              >
-                {receipt.status}
-              </small>
-            </span>
-            <RowActionMenu
-              label={receipt.file}
-              canEdit={receipt.canEdit}
-              canDelete={receipt.canDelete}
-              onEdit={() => onEdit(receipt)}
-              onDelete={() => onDelete(receipt)}
-              onReceipt={() => onReview(receipt)}
-              receiptLabel={receipt.status === "Zu prüfen" ? "Beleg prüfen" : "Beleg ansehen"}
-            />
-          </article>
-          )) : <div className={phoneStyles.empty}>Keine Belege gefunden.</div>}
-        </LoadingCollection>
-      </div>
-
-      <footer className={phoneStyles.footer} data-ui-slot="footer">
-        <span>
-          <LoadingText loading={loading}>{rangeStart}-{rangeEnd} von {total}</LoadingText>
-        </span>
-        <Pagination
-          page={page}
-          pageCount={pageCount}
-          onPageChange={loading ? () => undefined : onPageChange}
-        />
-      </footer>
     </div>
   );
 }
 
+const displayToDate = (value: string) => {
+  const [day, month, year] = value.split(".").map(Number);
+  return new Date(year, month - 1, day);
+};
+
+function formatAmount(amount: number) {
+  return `${amount < 0 ? "−" : "+"}${Math.abs(amount).toLocaleString("de-DE", { minimumFractionDigits: 2 })} €`;
+}
+
+const statusTone = (status: ReceiptStatus): Tone | undefined =>
+  status === "Geprüft" ? "success" : status === "Ungültig" ? "danger" : status === "Zu prüfen" ? "warning" : undefined;
+
 export default function ReceiptsPage() {
-  const mode = usePresentationMode();
   const { userId, orgId } = useAuth();
   const cacheScope = `${orgId ?? "no-org"}:${userId ?? "anonymous"}`;
   const initialReceipts = getFinanceCacheState<Awaited<ReturnType<typeof listReceiptsForCurrentOrganization>>>("receipts", cacheScope);
@@ -763,7 +296,12 @@ export default function ReceiptsPage() {
     () =>
       items.filter((receipt) => {
         const needle = query.trim().toLowerCase();
-        const month = receipt.date.slice(3, 5);
+        const monthKey = receipt.date.slice(3);
+        const now = new Date();
+        const keyFor = (offset: number) => {
+          const date = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+          return `${String(date.getMonth() + 1).padStart(2, "0")}.${date.getFullYear()}`;
+        };
         return (
           (!needle ||
             `${receipt.file} ${receipt.transaction}`
@@ -771,22 +309,18 @@ export default function ReceiptsPage() {
               .includes(needle)) &&
           (status === "Alle" || receipt.status === status) &&
           (period === "Alle" ||
-            period === "Dieses Jahr" ||
-            (period === "Dieser Monat" ? month === "05" : month === "04"))
+            (period === "Dieses Jahr"
+              ? monthKey.endsWith(String(now.getFullYear()))
+              : monthKey === keyFor(period === "Dieser Monat" ? 0 : -1)))
         );
       }),
     [items, period, query, status],
   );
-  const pageSize = useResponsivePageSize({
-    defaultSize: 9,
-    landscapeSize: 6,
-    wideSize: 10,
-  });
-  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const visible = filtered.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize,
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
   );
 
   function handleFile(event: ChangeEvent<HTMLInputElement>) {
@@ -799,15 +333,6 @@ export default function ReceiptsPage() {
   useEffect(() => () => {
     if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl);
   }, [filePreviewUrl]);
-
-  useEffect(() => {
-    if (!imagePreviewOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setImagePreviewOpen(false);
-    };
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [imagePreviewOpen]);
 
   function removeSelectedFile() {
     setSelectedFile(null);
@@ -854,7 +379,9 @@ export default function ReceiptsPage() {
         status: decision,
       });
       if (!result.success) {
-        setReviewError(result.error.message);
+        setReviewError(result.error.code === "FOUR_EYES_REQUIRED"
+          ? "Dieser Beleg muss von einer zweiten Person geprüft werden."
+          : result.error.message);
         return;
       }
       const nextStatus: ReceiptStatus = decision === "approved" ? "Geprüft" : decision === "rejected" ? "Ungültig" : "Zu prüfen";
@@ -951,406 +478,187 @@ export default function ReceiptsPage() {
     }
   }
 
+  const statusCount = (value: string) => (value === "Alle" ? items.length : items.filter((item) => item.status === value).length);
+  const unavailable = Boolean(loadError) && !items.length;
+  const openUpload = () => { setUploadError(""); setModalOpen(true); };
+  const resetFilters = () => { setQuery(""); setStatus("Alle"); setPeriod("Alle"); setPage(1); };
+
   return (
-    <section
-      className={
-        mode === "phone"
-          ? phoneStyles.pageShell
-          : mode === "tablet"
-            ? `${styles.page} ${styles.tabletPage}`
-            : styles.page
-      }
+    <Page
+      title="Belege"
       aria-busy={loading}
+      actions={
+        <Button variant="primary" onClick={openUpload} disabled={loading}>
+          <Upload aria-hidden="true" /> Beleg hinzufügen
+        </Button>
+      }
     >
       <LoadingStatus loading={loading} label="Belege werden geladen…" />
       {refreshing && !loading ? <span className="sr-only" role="status">Belege werden aktualisiert…</span> : null}
-      {loadError ? <p className="mb-3 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">{loadError}</p> : null}
-      {mode === "phone" ? (
-        <PhoneReceiptsView
-          loading={loading}
-          receipts={visible}
-          query={query}
-          onQueryChange={(value) => {
-            setQuery(value);
-            setPage(1);
-          }}
-          status={status}
-          onStatusChange={(value) => {
-            setStatus(value);
-            setPage(1);
-          }}
-          period={period}
-          onPeriodChange={(value) => {
-            setPeriod(value);
-            setPage(1);
-          }}
-          page={currentPage}
-          pageCount={pageCount}
-          total={filtered.length}
-          pendingCount={items.filter((item) => item.status === "Zu prüfen").length}
-          unassignedCount={items.filter((item) => item.status === "Ohne Zuordnung").length}
-          rangeStart={filtered.length ? (currentPage - 1) * pageSize + 1 : 0}
-          rangeEnd={Math.min(currentPage * pageSize, filtered.length)}
-          onPageChange={setPage}
-          onAdd={() => setModalOpen(true)}
-          onEdit={openEditReceipt}
-          onDelete={openArchiveReceipt}
-          onReview={openReviewReceipt}
-        />
-      ) : (
-        <>
-          <div className={styles.summaryGrid} data-ui-slot="summary">
-            <article className={styles.summaryCard}>
-              <span className={styles.summaryIcon}>
-                <FileText />
-              </span>
-              <div>
-                <span>Alle Belege</span>
-                <strong><LoadingText loading={loading}>{items.length}</LoadingText></strong>
-              </div>
-            </article>
-            <article className={styles.summaryCard}>
-              <span className={`${styles.summaryIcon} ${styles.warningIcon}`}>
-                <Clock3 />
-              </span>
-              <div>
-                <span>Zu prüfen</span>
-                <strong><LoadingText loading={loading}>{items.filter((item) => item.status === "Zu prüfen").length}</LoadingText></strong>
-              </div>
-            </article>
-            <article className={styles.summaryCard}>
-              <span className={styles.summaryIcon}>
-                <Link2 />
-              </span>
-              <div>
-                <span>Ohne Zuordnung</span>
-                <strong><LoadingText loading={loading}>{items.filter((item) => item.status === "Ohne Zuordnung").length}</LoadingText></strong>
-              </div>
-            </article>
-          </div>
+      {loadError ? <Alert tone="danger">{loadError}</Alert> : null}
 
-          <article className={styles.listCard} data-ui-slot="content">
-            <header className={styles.listHeader}>
-              <h2>Belegübersicht</h2>
-              <button
-                type="button"
-                className={styles.primaryButton}
-                onClick={() => setModalOpen(true)}
-                disabled={loading}
-                data-ui-slot="primary-action"
-              >
-                <Upload />
-                Beleg hinzufügen
-              </button>
-            </header>
-            <div className={styles.filters} data-ui-slot="toolbar">
-              <label className={styles.searchField}>
-                <Search />
-                <span className="sr-only">Belege suchen</span>
-                <input
-                  value={query}
-                  disabled={loading}
-                  onChange={(event) => {
-                    setQuery(event.target.value);
-                    setPage(1);
-                  }}
-                  placeholder="Suche nach Dateiname oder Transaktion …"
-                />
-              </label>
-              <Dropdown
-                ariaLabel="Status"
-                value={status}
-                options={statusOptions}
-                onChange={(value) => {
-                  setStatus(value);
-                  setPage(1);
-                }}
-              />
-              <Dropdown
-                ariaLabel="Zeitraum"
-                value={period}
-                options={periodOptions}
-                onChange={setPeriod}
-              />
-            </div>
-            <div className={`${styles.tableWrap} ui-data-table`} data-ui-slot="list-body">
-              <div className={styles.tableHeader}>
-                <span>Beleg</span>
-                <span>Zugeordnete Transaktion</span>
-                <span>Datum</span>
-                <span>Betrag</span>
-                <span>Status</span>
-                <span />
-              </div>
-              <div className={styles.rows}>
-                {loading ? (
-                  <LoadingCollection loading knownItemCount={items.length} emptyHeight="100%" label="Belege werden geladen…"><div /></LoadingCollection>
-                ) : !visible.length ? (
-                  <EmptyState
-                    title="Keine Belege gefunden"
-                    description="Ändere die Suche oder setze die Filter zurück."
-                    action={<button type="button" onClick={() => { setQuery(""); setStatus("Alle"); setPeriod("Alle"); setPage(1); }}>Filter zurücksetzen</button>}
+      <Tabs
+        label="Belegstatus"
+        value={status}
+        onChange={(value) => { setStatus(value); setPage(1); }}
+        items={statusOptions.map((option) => ({ value: option, label: option, count: loading || unavailable ? undefined : statusCount(option) }))}
+      />
+
+      <div className="ui-toolbar">
+        <label className="ui-input-wrap">
+          <Search aria-hidden="true" />
+          <input
+            className="ui-input"
+            type="search"
+            aria-label="Belege suchen"
+            placeholder="Dateiname oder Transaktion suchen …"
+            value={query}
+            disabled={loading}
+            onChange={(event) => { setQuery(event.target.value); setPage(1); }}
+          />
+        </label>
+        <Select
+          variant="toolbar"
+          aria-label="Zeitraum"
+          value={period}
+          onChange={(value) => { setPeriod(value); setPage(1); }}
+          options={periodOptions.map((option) => ({ value: option, label: option === "Alle" ? "Gesamter Zeitraum" : option }))}
+        />
+      </div>
+
+      {loading && !items.length ? (
+        <Card flush><SkeletonRows rows={4} label="Belege werden geladen…" /></Card>
+      ) : unavailable ? null : !visible.length ? (
+        <Card>
+          {items.length ? (
+            <EmptyState icon={<Search />} title="Keine Belege gefunden" description="Ändere die Suche oder setze die Filter zurück." action={<Button onClick={resetFilters}>Filter zurücksetzen</Button>} />
+          ) : (
+            <EmptyState icon={<FileText />} title="Noch keine Belege" description="Fotografiere einen Kassenbon oder lade eine Rechnung hoch." action={<Button variant="primary" onClick={openUpload}>Beleg hinzufügen</Button>} />
+          )}
+        </Card>
+      ) : (
+        <Card flush clip>
+          <List>
+            {visible.map((receipt) => (
+              <Row
+                key={receipt.id}
+                onClick={() => { void openReviewReceipt(receipt); }}
+                leading={<DateMark date={displayToDate(receipt.date)} />}
+                title={receipt.transactionId ? receipt.transaction : receipt.file}
+                subtitle={[receipt.transactionId ? receipt.file : null, receipt.uploadedByName].filter(Boolean).join(" · ")}
+                trailing={
+                  <>
+                    {receipt.transactionId ? <span className="ui-amount" data-tone={receipt.amount >= 0 ? "in" : undefined}>{formatAmount(receipt.amount)}</span> : null}
+                    {receipt.status === "Zu prüfen" || receipt.status === "Ungültig"
+                      ? <Status tone={statusTone(receipt.status)}>{receipt.status}</Status>
+                      : <span className="ui-label-muted">{receipt.status}</span>}
+                  </>
+                }
+                actions={
+                  <RowActionMenu
+                    label={receipt.file}
+                    canEdit={receipt.canEdit}
+                    canDelete={receipt.canDelete}
+                    onEdit={() => openEditReceipt(receipt)}
+                    onDelete={() => openArchiveReceipt(receipt)}
+                    onReceipt={() => { void openReviewReceipt(receipt); }}
+                    receiptLabel={receipt.status === "Zu prüfen" ? "Beleg prüfen" : "Beleg ansehen"}
                   />
-                ) : null}
-                {!loading && visible.map((receipt) => (
-                  <div className={styles.row} key={receipt.id}>
-                    <span className={styles.fileCell}>
-                      <span className={styles.fileIcon}>
-                        <FileText />
-                      </span>
-                      <span>
-                        <strong>{receipt.file}</strong>
-                        <small>Hochgeladen von {receipt.uploadedByName}</small>
-                      </span>
-                    </span>
-                    <span
-                      data-label="Transaktion"
-                      className={styles.transactionCell}
-                    >
-                      <strong>{receipt.transaction}</strong>
-                    </span>
-                    <span
-                      data-label="Datum"
-                      className={`ui-tabular ${styles.muted}`}
-                    >
-                      {receipt.date}
-                    </span>
-                    <span
-                      data-label="Betrag"
-                      className={`ui-tabular ${receipt.amount < 0 ? styles.negative : styles.positive}`}
-                    >
-                      {formatAmount(receipt.amount)}
-                    </span>
-                    <span
-                      data-label="Status"
-                      className={`ui-badge ${styles.statusTag} ${receipt.status === "Geprüft" ? styles.checked : receipt.status === "Zu prüfen" ? styles.review : receipt.status === "Ungültig" ? styles.rejected : styles.unassigned}`}
-                    >
-                      {receipt.status === "Geprüft" ? (
-                        <Check />
-                      ) : receipt.status === "Zu prüfen" ? (
-                        <Clock3 />
-                      ) : receipt.status === "Ungültig" ? (
-                        <X />
-                      ) : (
-                        <Link2 />
-                      )}
-                      {receipt.status}
-                    </span>
-                    <RowActionMenu
-                      label={receipt.file}
-                      canEdit={receipt.canEdit}
-                      canDelete={receipt.canDelete}
-                      onEdit={() => openEditReceipt(receipt)}
-                      onDelete={() => openArchiveReceipt(receipt)}
-                      onReceipt={() => { void openReviewReceipt(receipt); }}
-                      receiptLabel={receipt.status === "Zu prüfen" ? "Beleg prüfen" : "Beleg ansehen"}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-            <footer className={styles.pagination} data-ui-slot="footer">
-              <span>
-                <LoadingText loading={loading}>{filtered.length
-                  ? `${(currentPage - 1) * pageSize + 1}–${Math.min(currentPage * pageSize, filtered.length)} von ${filtered.length}`
-                  : "0 von 0"}</LoadingText>
-              </span>
-              <Pagination
-                page={currentPage}
-                pageCount={pageCount}
-                onPageChange={loading ? () => undefined : setPage}
-                className={styles.pageButtons}
+                }
               />
-            </footer>
-          </article>
-        </>
+            ))}
+          </List>
+        </Card>
       )}
 
+      {filtered.length > PAGE_SIZE ? (
+        <div className="ui-pager">
+          <span>{(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, filtered.length)} von {filtered.length}</span>
+          <Pagination page={currentPage} pageCount={pageCount} onPageChange={(next) => { setPage(next); window.scrollTo({ top: 0 }); }} />
+        </div>
+      ) : null}
+
       {modalOpen ? (
-        <Dialog
-          label={editingReceipt ? "Beleg bearbeiten" : "Beleg hinzufügen"}
-          onClose={closeModal}
-          overlayClassName={styles.overlay}
-          dialogClassName={`${styles.modal} ${mode === "phone" ? phoneStyles.phoneDialog : ""}`}
-        >
-          <header className={styles.modalHeader}>
-            <div>
-              <h2>{editingReceipt ? "Beleg bearbeiten" : "Beleg hinzufügen"}</h2>
-              <p>{editingReceipt ? "Ändere Dateiname oder Zuordnung. Der Prüfstatus bleibt unverändert." : "Lade einen neuen Beleg hoch und ordne ihn direkt zu."}</p>
-            </div>
-            <button
-              type="button"
-              className={styles.closeButton}
-              aria-label="Dialog schließen"
-              onClick={closeModal}
-            >
-              <X />
-            </button>
-          </header>
-          <div className={styles.modalBody}>
+        <Dialog dialogClassName="finance-dialog" label={editingReceipt ? "Beleg bearbeiten" : "Beleg hinzufügen"} onClose={closeModal}>
+          <ModalHeader
+            title={editingReceipt ? "Beleg bearbeiten" : "Beleg hinzufügen"}
+            description={editingReceipt ? "Der Prüfstatus bleibt unverändert." : undefined}
+            closeDisabled={saving}
+          />
+          <ModalBody className="ui-form">
             {!editingReceipt ? (
               <>
-                <input
-                  ref={fileInput}
-                  type="file"
-                  accept=".pdf,image/jpeg,image/png"
-                  hidden
-                  onChange={handleFile}
-                />
+                <input ref={fileInput} type="file" accept=".pdf,image/jpeg,image/png" hidden onChange={handleFile} />
                 {selectedFile ? (
-                  <div className={styles.uploadPreview}>
+                  <div className="ui-file">
                     {filePreviewUrl ? (
-                      <button type="button" className={styles.uploadPreviewButton} onClick={() => setImagePreviewOpen(true)} aria-label={`Open full preview of ${selectedFile.name}`}>
-                        <Image unoptimized width={1200} height={900} src={filePreviewUrl} alt={`Preview of ${selectedFile.name}`} className={styles.uploadPreviewImage} />
+                      <button type="button" className="ui-file-thumb" onClick={() => setImagePreviewOpen(true)} aria-label={`Vorschau von ${selectedFile.name} öffnen`}>
+                        <Image unoptimized width={96} height={96} src={filePreviewUrl} alt={`Vorschau von ${selectedFile.name}`} />
                       </button>
-                    ) : <FileText className={styles.uploadPreviewIcon} aria-hidden="true" />}
-                    <div className={styles.uploadPreviewMeta}>
-                      <strong>{selectedFile.name}</strong>
-                      <span>{selectedFile.type === "application/pdf" ? "PDF document" : "Image file"}</span>
-                    </div>
-                    <button type="button" className={styles.removeFileButton} onClick={removeSelectedFile} aria-label="Remove selected file"><X aria-hidden="true" /></button>
+                    ) : <Tile><FileText /></Tile>}
+                    <span className="ui-row-text">
+                      <span className="ui-row-title">{selectedFile.name}</span>
+                      <span className="ui-row-sub">{selectedFile.type === "application/pdf" ? "PDF-Dokument" : "Bilddatei"}</span>
+                    </span>
+                    <Button variant="ghost" size="sm" iconOnly onClick={removeSelectedFile} aria-label="Ausgewählte Datei entfernen"><X aria-hidden="true" /></Button>
                   </div>
                 ) : (
-                  <button type="button" className={styles.uploadArea} onClick={() => fileInput.current?.click()}>
-                    <Upload />
-                    <strong>Drop receipt here</strong>
-                    <span>PDF or JPG/PNG up to 5 MB. On mobile, the camera is also available.</span>
-                    <span className={styles.uploadButton}>Choose file</span>
+                  <button type="button" className="ui-dropzone" onClick={() => fileInput.current?.click()}>
+                    <Upload aria-hidden="true" />
+                    <b>Foto oder Datei wählen</b>
+                    <span>PDF, JPG oder PNG bis 5 MB</span>
                   </button>
                 )}
               </>
             ) : null}
-            <label className={styles.formField}>
-              <span>Dateiname</span>
-              <input
-                value={fileName}
-                onChange={(event) => setFileName(event.target.value)}
-                placeholder="z. B. Rechnung_Mai_2026.pdf"
-              />
-            </label>
+            <Field label="Dateiname">
+              <input className="ui-input" placeholder="z. B. Rechnung_Mai_2026.pdf" value={fileName} onChange={(event) => setFileName(event.target.value)} />
+            </Field>
             {transactionsLoading ? (
               <ModalSkeleton />
             ) : (
-              <TransactionCombobox
-                value={transaction}
-                onChange={setTransaction}
-                options={availableTransactions}
-              />
+              <TransactionCombobox value={transaction} onChange={setTransaction} options={availableTransactions} />
             )}
-          </div>
-          {uploadError ? <p className="mb-3 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">{uploadError}</p> : null}
-          <footer className={styles.modalFooter}>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              onClick={closeModal}
-              disabled={saving}
-            >
-              Abbrechen
-            </button>
-            <button
-              type="button"
-              className={styles.primaryButton}
-              onClick={submitReceipt}
-              disabled={saving}
-              aria-busy={saving}
-            >
+            {uploadError ? <Alert tone="danger">{uploadError}</Alert> : null}
+          </ModalBody>
+          <ModalFooter>
+            <ModalCancel disabled={saving} />
+            <Button variant="primary" onClick={submitReceipt} disabled={saving} aria-busy={saving}>
               {saving ? (editingReceipt ? "Wird gespeichert …" : "Wird hochgeladen …") : editingReceipt ? "Änderungen speichern" : "Beleg hinzufügen"}
-            </button>
-          </footer>
+            </Button>
+          </ModalFooter>
+        </Dialog>
+      ) : null}
+
+      {imagePreviewOpen && filePreviewUrl && selectedFile ? (
+        <Dialog
+          label={`Vollansicht von ${selectedFile.name}`}
+          overlayClassName="finance-receipt-preview"
+          dialogClassName="finance-receipt-preview-panel"
+          onClose={() => setImagePreviewOpen(false)}
+        >
+          <DialogCloseButton className="ui-lightbox-close" aria-label="Vorschau schließen">
+            <X aria-hidden="true" />
+          </DialogCloseButton>
+          <Image unoptimized width={1600} height={1200} src={filePreviewUrl} alt={`Vollansicht von ${selectedFile.name}`} />
         </Dialog>
       ) : null}
 
       {archiveTarget ? (
-        <Dialog
-          label="Beleg archivieren"
-          onClose={() => { if (!saving) setArchiveTarget(null); }}
-          overlayClassName={styles.overlay}
-          dialogClassName={`${styles.modal} ${mode === "phone" ? phoneStyles.phoneDialog : ""}`}
-        >
-          <header className={styles.modalHeader}>
-            <div>
-              <h2>Beleg archivieren?</h2>
-              <p>Die Datei bleibt für die Nachvollziehbarkeit erhalten und wird aus der aktiven Liste entfernt.</p>
-            </div>
-            {imagePreviewOpen && filePreviewUrl && selectedFile ? (
-              <div
-                className={styles.imageLightbox}
-                role="dialog"
-                aria-modal="true"
-                aria-label={`Full preview of ${selectedFile.name}`}
-                tabIndex={-1}
-                onClick={() => setImagePreviewOpen(false)}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") setImagePreviewOpen(false);
-                }}
-              >
-                <button
-                  type="button"
-                  className={styles.imageLightboxClose}
-                  onClick={() => setImagePreviewOpen(false)}
-                  aria-label="Close image preview"
-                >
-                  <X aria-hidden="true" />
-                </button>
-                <Image
-                  unoptimized
-                  width={1600}
-                  height={1200}
-                  src={filePreviewUrl}
-                  alt={`Full preview of ${selectedFile.name}`}
-                  className={styles.imageLightboxImage}
-                  onClick={(event) => event.stopPropagation()}
-                />
-              </div>
-            ) : null}
-            <button
-              type="button"
-              className={styles.closeButton}
-              onClick={() => setArchiveTarget(null)}
-              disabled={saving}
-              aria-label="Dialog schließen"
-            >
-              <X />
-            </button>
-          </header>
-          <div className={styles.modalBody}>
-            <label className={styles.formField}>
-              <span>Grund</span>
-              <input
-                value={archiveReason}
-                onChange={(event) => setArchiveReason(event.target.value)}
-                placeholder="Warum soll der Beleg archiviert werden?"
-              />
-            </label>
-            {actionError ? (
-              <p
-                className="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-700 dark:text-red-300"
-                role="alert"
-              >
-                {actionError}
-              </p>
-            ) : null}
-          </div>
-          <footer className={styles.modalFooter}>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              onClick={() => setArchiveTarget(null)}
-              disabled={saving}
-            >
-              Abbrechen
-            </button>
-            <button
-              type="button"
-              className={styles.primaryButton}
-              onClick={confirmArchiveReceipt}
-              disabled={saving || !archiveReason.trim()}
-              aria-busy={saving}
-            >
+        <Dialog label="Beleg archivieren" size="sm" onClose={() => { if (!saving) setArchiveTarget(null); }}>
+          <ModalHeader title="Beleg archivieren?" description="Die Datei bleibt für die Nachvollziehbarkeit erhalten und wird aus der aktiven Liste entfernt." closeDisabled={saving} />
+          <ModalBody className="ui-form">
+            <Field label="Grund">
+              <input className="ui-input" placeholder="Warum soll der Beleg archiviert werden?" value={archiveReason} onChange={(event) => setArchiveReason(event.target.value)} />
+            </Field>
+            {actionError ? <Alert tone="danger">{actionError}</Alert> : null}
+          </ModalBody>
+          <ModalFooter>
+            <ModalCancel disabled={saving} />
+            <Button variant="danger" onClick={confirmArchiveReceipt} disabled={saving || !archiveReason.trim()} aria-busy={saving}>
               {saving ? "Wird archiviert …" : "Archivieren"}
-            </button>
-          </footer>
+            </Button>
+          </ModalFooter>
         </Dialog>
       ) : null}
 
@@ -1366,6 +674,6 @@ export default function ReceiptsPage() {
           onDecision={(decision) => { void confirmReviewReceipt(decision); }}
         />
       ) : null}
-    </section>
+    </Page>
   );
 }

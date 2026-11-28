@@ -1,24 +1,28 @@
 "use client";
 
-import { type KeyboardEvent, useState } from "react";
+import { Banknote, Pencil, Plus, ShieldCheck } from "lucide-react";
+import AccountCard, { type AccountCardDetails } from "@/components/dashboard/AccountCard";
+import { LoadingText } from "@/components/ui/loading-state";
 import {
-  Activity,
-  Banknote,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  CreditCard,
-  Pencil,
-  Plus,
-  ShieldCheck,
-  WalletCards,
-} from "lucide-react";
-import AccountCard, {
-  type AccountCardDetails,
-} from "@/components/dashboard/AccountCard";
-import type { PresentationMode } from "@/hooks/use-presentation-mode";
-import { InlineLoading } from "@/components/ui/loading-state";
-import styles from "@/app/dashboard/funds/funds-adaptive.module.css";
+  Alert,
+  Button,
+  Card,
+  EmptyState,
+  Hero,
+  List,
+  Page,
+  Row,
+  SkeletonRows,
+  Status,
+  Tabs,
+  Tile,
+  type HeroFact,
+} from "@/components/kit";
+
+/*
+ * Kassen, one layout for every screen size: pick a register, see what should be in it,
+ * count it. The audit log and the register's card sit underneath.
+ */
 
 type FundsCard = {
   id: string;
@@ -46,1063 +50,154 @@ type FundsAudit = {
   note?: string;
 };
 
-type FundsActivity = {
-  label: string;
-  meta: string;
-  date: string;
-  type: string;
-  description: string;
-  user: string;
-  amount: number;
-};
-
-type AdaptiveFundsViewProps = {
-  mode: PresentationMode;
+type FundsViewProps = {
   loading: boolean;
   error: string | null;
   onRetry: () => void;
+  notice: string;
   cards: FundsCard[];
   activeCard: FundsCard | undefined;
   activeCardIndex: number;
   cashBox: FundsCashBox;
   auditLogs: FundsAudit[];
-  activities: FundsActivity[];
   euro: (value: number) => string;
-  onSwitchCard: (direction: -1 | 1) => void;
   onSelectCard: (index: number) => void;
   onAddCard: () => void;
   onEditCard: () => void;
   onCountCash: () => void;
 };
 
-function PanelLoading({ label }: { label: string }) {
-  return (
-    <div className={styles.panelLoading} aria-busy="true">
-      <InlineLoading label={label} />
-    </div>
-  );
-}
+const isMatch = (difference: number) => Math.abs(difference) < 0.01;
 
-function PanelError({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <div className={styles.panelError} role="alert">
-      <span>{message}</span>
-      <button type="button" className={styles.secondaryAction} onClick={onRetry}>
-        Erneut laden
-      </button>
-    </div>
-  );
-}
-
-type FundsSection = "overview" | "accounts" | "audit";
-
-function totalBankBalance(cards: FundsCard[]) {
-  return cards.reduce((total, card) => total + card.balance, 0);
-}
-
-function FundsTabs({
-  active,
-  onChange,
-}: {
-  active: FundsSection;
-  onChange: (section: FundsSection) => void;
-}) {
-  const tabs: Array<{ value: FundsSection; label: string }> = [
-    { value: "overview", label: "Übersicht" },
-    { value: "accounts", label: "Kassen" },
-    { value: "audit", label: "Prüfung" },
-  ];
-
-  function handleKeyDown(
-    event: KeyboardEvent<HTMLButtonElement>,
-    index: number,
-  ) {
-    let nextIndex = index;
-
-    if (event.key === "ArrowRight") nextIndex = (index + 1) % tabs.length;
-    else if (event.key === "ArrowLeft") {
-      nextIndex = (index - 1 + tabs.length) % tabs.length;
-    } else if (event.key === "Home") nextIndex = 0;
-    else if (event.key === "End") nextIndex = tabs.length - 1;
-    else return;
-
-    event.preventDefault();
-    onChange(tabs[nextIndex].value);
-    const tabButtons = event.currentTarget.parentElement?.querySelectorAll<HTMLElement>(
-      '[role="tab"]',
-    );
-    tabButtons?.[nextIndex]?.focus();
-  }
-
-  return (
-    <div className={styles.tabs} role="tablist" aria-label="Finanzbereiche">
-      {tabs.map((tab, index) => (
-        <button
-          key={tab.value}
-          type="button"
-          role="tab"
-          id={`funds-tab-${tab.value}`}
-          aria-selected={active === tab.value}
-          aria-controls={`funds-panel-${tab.value}`}
-          tabIndex={active === tab.value ? 0 : -1}
-          className={active === tab.value ? styles.activeTab : ""}
-          onKeyDown={(event) => handleKeyDown(event, index)}
-          onClick={() => onChange(tab.value)}
-        >
-          {tab.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function SummaryRail({
-  cards,
-  cashBox,
-  euro,
-  loading,
-}: Pick<AdaptiveFundsViewProps, "cards" | "cashBox" | "euro" | "loading">) {
-  const bankBalance = totalBankBalance(cards);
-  const hasCashBox = Boolean(cashBox.id);
-  const total = bankBalance + (hasCashBox && !cards.length ? cashBox.balance : 0);
-  const matched = hasCashBox && cashBox.countStatus === "matched";
-
-  return (
-    <section className={styles.summaryRail} aria-label="Finanzübersicht">
-      <div>
-        <span>Gesamt verfügbar</span>
-        <strong>{loading ? <InlineLoading label="" className={styles.compactInlineLoading} /> : euro(total)}</strong>
-        <small>{loading ? "Kassen werden geladen…" : `${cards.length} Kassen insgesamt`}</small>
-      </div>
-      <div>
-        <span>Kassenbestand</span>
-        <strong>{loading ? <InlineLoading label="" className={styles.compactInlineLoading} /> : euro(bankBalance)}</strong>
-        <small>{loading ? "Bestand wird geladen…" : cards.length ? "Alle aktiven Kassen" : "Keine Kassen angelegt"}</small>
-      </div>
-      <div>
-        <span>Ausgewählte Kasse</span>
-        <strong>{loading ? <InlineLoading label="" className={styles.compactInlineLoading} /> : hasCashBox ? euro(cashBox.balance) : "Keine Kasse"}</strong>
-        <small>{loading ? "Kasse wird geladen…" : hasCashBox && cashBox.lastCountDate ? `Gezählt am ${cashBox.lastCountDate}` : "Noch nicht geprüft"}</small>
-      </div>
-      <div>
-        <span>Kassenstatus</span>
-        <strong className={hasCashBox && matched ? styles.positive : hasCashBox ? styles.negative : ""}>
-          {loading ? <InlineLoading label="" className={styles.compactInlineLoading} /> : !hasCashBox ? "Keine Kasse" : !cashBox.lastCountDate ? "Noch nicht geprüft" : matched ? "Stimmt" : "Prüfen"}
-        </strong>
-        <small>
-          {loading ? "Status wird geladen…" : !hasCashBox ? "Lege eine Kasse an" : !cashBox.lastCountDate ? "Noch keine Zählung" : matched
-            ? "Keine Differenz festgestellt"
-            : `${euro(cashBox.difference)} Differenz`}
-        </small>
-      </div>
-    </section>
-  );
-}
-
-function AccountList({
-  cards,
-  activeCardIndex,
-  cashSelected,
-  euro,
-  onSelectCard,
-  onAddCard,
+export default function AdaptiveFundsView({
   loading,
   error,
   onRetry,
-}: Pick<
-  AdaptiveFundsViewProps,
-  | "cards"
-  | "activeCardIndex"
-  | "euro"
-  | "onSelectCard"
-  | "onAddCard"
-  | "loading"
-  | "error"
-  | "onRetry"
-> & {
-  cashSelected: boolean;
-}) {
-  return (
-    <section
-      className={styles.accountListPanel}
-      aria-labelledby="account-list-title"
-    >
-      <header className={styles.panelHeader}>
-        <div>
-          <h2 id="account-list-title">Kassen</h2>
-          <p>{loading ? "Kassen werden geladen…" : `${cards.length} Geldbestände`}</p>
-        </div>
-        <button
-          type="button"
-          className={styles.iconAction}
-          aria-label="Kasse hinzufügen"
-          onClick={onAddCard}
-          disabled={loading || Boolean(error)}
-        >
-          <Plus aria-hidden="true" />
-        </button>
-      </header>
-      <div className={styles.accountList}>
-        {error ? <PanelError message={error} onRetry={onRetry} /> : loading ? <PanelLoading label="" /> : cards.length ? cards.map((card, index) => (
-          <button
-            key={card.id}
-            type="button"
-            className={styles.accountRow}
-            aria-pressed={!cashSelected && index === activeCardIndex}
-            onClick={() => onSelectCard(index)}
-          >
-            <span className={styles.accountIcon}>
-              <CreditCard aria-hidden="true" />
-            </span>
-            <span className={styles.accountIdentity}>
-              <strong>{card.details.accountName}</strong>
-            <small>Kassenkarte</small>
-            </span>
-            <span className={styles.accountAmount}>
-              <strong>{euro(card.balance)}</strong>
-              <small>
-                Ledger-basiert
-              </small>
-            </span>
-          </button>
-        )) : <p className={styles.panelEmpty}>Noch keine Kassen angelegt.</p>}
-      </div>
-      <div className={styles.accountListFooter}>
-        <span>Alle Kassen</span>
-        <strong>{loading ? <InlineLoading label="" className={styles.compactInlineLoading} /> : euro(totalBankBalance(cards))}</strong>
-      </div>
-    </section>
-  );
-}
-
-function CardStage({
+  notice,
   cards,
   activeCard,
   activeCardIndex,
-  onSwitchCard,
-  onEditCard,
-  onAddCard,
-  loading,
-}: Pick<
-  AdaptiveFundsViewProps,
-  | "cards"
-  | "activeCard"
-  | "activeCardIndex"
-  | "onSwitchCard"
-  | "onEditCard"
-  | "onAddCard"
-  | "loading"
->) {
-  const hasMultiple = cards.length > 1;
-
-  if (loading) {
-    return (
-      <div className={styles.cardStage} aria-busy="true">
-        <span aria-hidden="true" />
-        <div className={styles.cardSlot}>
-          <PanelLoading label="" />
-        </div>
-        <span aria-hidden="true" />
-        <div className={styles.cardPosition} aria-hidden="true" />
-      </div>
-    );
-  }
-
-  return (
-    <div className={styles.cardStage}>
-      {hasMultiple ? (
-        <button
-          type="button"
-          className={styles.carouselButton}
-          aria-label="Vorherige Karte"
-          onClick={() => onSwitchCard(-1)}
-        >
-          <ChevronLeft aria-hidden="true" />
-        </button>
-      ) : (
-        <span aria-hidden="true" />
-      )}
-      {activeCard ? (
-        <button
-          type="button"
-          className={styles.cardSlot}
-          aria-label={`${activeCard.details.accountName} bearbeiten`}
-          onClick={onEditCard}
-        >
-          <AccountCard
-            details={activeCard.details}
-            cardColor={activeCard.details.color}
-          />
-        </button>
-      ) : (
-        <button
-          type="button"
-          className={styles.cardSlot}
-          aria-label="Kasse hinzufügen"
-          onClick={onAddCard}
-        >
-          <AccountCard variant="add" />
-        </button>
-      )}
-      {hasMultiple ? (
-        <button
-          type="button"
-          className={styles.carouselButton}
-          aria-label="Nächste Karte"
-          onClick={() => onSwitchCard(1)}
-        >
-          <ChevronRight aria-hidden="true" />
-        </button>
-      ) : (
-        <span aria-hidden="true" />
-      )}
-      <div className={styles.cardPosition}>
-        <span>
-          {cards.length
-            ? `Kasse ${activeCardIndex + 1} von ${cards.length}`
-            : "Keine Kasse angelegt"}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function BankDetail({
-  props,
-  compact = false,
-}: {
-  props: AdaptiveFundsViewProps;
-  compact?: boolean;
-}) {
-  const { activeCard, euro } = props;
-
-  if (props.loading) {
-    return (
-      <section className={`${styles.bankDetail} ${compact ? styles.bankDetailCompact : ""}`}>
-        <header className={styles.panelHeader}>
-          <div>
-            <h2>Kasse</h2>
-            <p>Kassendaten werden geladen…</p>
-          </div>
-          <WalletCards aria-hidden="true" />
-        </header>
-        <PanelLoading label="" />
-      </section>
-    );
-  }
-
-  if (!activeCard) {
-    return (
-      <section className={styles.emptyAccount} role="status">
-        <WalletCards aria-hidden="true" />
-        <h2>Keine Kasse angelegt</h2>
-        <p>
-          Lege eine Kasse an, um Bestand und Kartendarstellung zu verwalten.
-        </p>
-        <button
-          type="button"
-          className={styles.primaryAction}
-          onClick={props.onAddCard}
-        >
-          <Plus aria-hidden="true" /> Kasse hinzufügen
-        </button>
-      </section>
-    );
-  }
-
-  return (
-    <section
-      className={`${styles.bankDetail} ${compact ? styles.bankDetailCompact : ""}`}
-    >
-      <header className={styles.panelHeader}>
-        <div>
-          <h2>{activeCard.details.accountName}</h2>
-          <p>Kartendarstellung für diese Kasse</p>
-        </div>
-        <button
-          type="button"
-          className={styles.iconAction}
-          aria-label="Kasse bearbeiten"
-          onClick={props.onEditCard}
-        >
-          <Pencil aria-hidden="true" />
-        </button>
-      </header>
-      <div className={styles.bankDetailBody}>
-        <CardStage {...props} />
-        <div className={styles.balanceBlock}>
-          <span>Verfügbares Guthaben</span>
-          <strong>{euro(activeCard.balance)}</strong>
-          <small>Ledger-basiert</small>
-        </div>
-      </div>
-      {!compact ? (
-        <p className={styles.cardPresentationNote}>
-          Die Kartendaten dienen ausschließlich der visuellen Darstellung.
-        </p>
-      ) : null}
-    </section>
-  );
-}
-
-function CashDetail({ props }: { props: AdaptiveFundsViewProps }) {
-  const { cashBox, euro } = props;
-  if (props.loading) {
-    return (
-      <section className={styles.cashDetail}>
-        <header className={styles.panelHeader}>
-          <div>
-            <h2>Kasse</h2>
-            <p>Kassendaten werden geladen…</p>
-          </div>
-          <Banknote aria-hidden="true" />
-        </header>
-        <PanelLoading label="" />
-      </section>
-    );
-  }
-
-  return (
-    <section className={styles.cashDetail}>
-      <header className={styles.panelHeader}>
-        <div>
-          <h2>{cashBox.name}</h2>
-          <p>{cashBox.name}</p>
-        </div>
-        <Banknote aria-hidden="true" />
-      </header>
-      <div className={styles.cashHero}>
-        <span>Aktueller Bestand</span>
-        <strong>{euro(cashBox.balance)}</strong>
-      </div>
-      <dl className={styles.detailRows}>
-        <div>
-          <dt>Verantwortlich</dt>
-          <dd>{cashBox.responsible}</dd>
-        </div>
-        <div>
-          <dt>Letzte Zählung</dt>
-          <dd>{cashBox.lastCountDate || "Noch keine Zählung"}</dd>
-        </div>
-        <div>
-          <dt>Status</dt>
-          <dd>
-            {cashBox.lastCountDate ? cashBox.countStatus === "matched" ? "Abgeglichen" : "Prüfen" : "Noch nicht geprüft"}
-          </dd>
-        </div>
-      </dl>
-      <div className={styles.panelActions}>
-        <button
-          type="button"
-          className={styles.primaryAction}
-          onClick={props.onCountCash}
-        >
-          <Banknote aria-hidden="true" /> Kasse zählen
-        </button>
-      </div>
-    </section>
-  );
-}
-
-function Reconciliation({ props }: { props: AdaptiveFundsViewProps }) {
-  const { cashBox, euro } = props;
-  if (props.loading) {
-    return (
-      <section className={styles.reconciliation}>
-        <header className={styles.panelHeader}>
-          <div>
-            <h2>Kassenabgleich</h2>
-            <p>Abgleich mit dem Buchbestand</p>
-          </div>
-          <ShieldCheck aria-hidden="true" />
-        </header>
-        <PanelLoading label="" />
-      </section>
-    );
-  }
-
-  const hasCashBox = Boolean(cashBox.id);
-  const hasCount = Boolean(cashBox.lastCountDate);
-  const matched = hasCashBox && hasCount && cashBox.countStatus === "matched";
-  return (
-    <section className={styles.reconciliation}>
-      <header className={styles.panelHeader}>
-        <div>
-          <h2>Kassenabgleich</h2>
-          <p>Abgleich mit dem Buchbestand</p>
-        </div>
-        <ShieldCheck aria-hidden="true" />
-      </header>
-      <div
-        className={`${styles.reconciliationStatus} ${matched ? styles.positive : hasCashBox && hasCount ? styles.negative : ""}`}
-      >
-        {matched ? (
-          <Check aria-hidden="true" />
-        ) : (
-          <ShieldCheck aria-hidden="true" />
-        )}
-        <strong>{!hasCashBox ? "Keine Kasse" : !hasCount ? "Noch nicht geprüft" : matched ? "Stimmt" : "Prüfen"}</strong>
-      </div>
-      <dl className={styles.detailRows}>
-        <div>
-          <dt>Soll</dt>
-          <dd>{hasCashBox ? euro(cashBox.balance) : "—"}</dd>
-        </div>
-        <div>
-          <dt>Ist</dt>
-          <dd>{hasCashBox ? euro(cashBox.balance + cashBox.difference) : "—"}</dd>
-        </div>
-        <div>
-          <dt>Differenz</dt>
-          <dd className={matched ? styles.positive : hasCashBox && hasCount ? styles.negative : ""}>
-            {hasCashBox && hasCount ? euro(cashBox.difference) : "—"}
-          </dd>
-        </div>
-      </dl>
-      <button
-        type="button"
-        className={styles.primaryAction}
-        onClick={props.onCountCash}
-        disabled={!hasCashBox}
-      >
-        Neuen Abgleich durchführen
-      </button>
-    </section>
-  );
-}
-
-function ActivityPanel({
-  props,
-  limit = 5,
-}: {
-  props: AdaptiveFundsViewProps;
-  limit?: number;
-}) {
-  return (
-    <section className={styles.activityPanel}>
-      <header className={styles.panelHeader}>
-        <div>
-          <h2>Letzte Aktivitäten</h2>
-          <p>Bewegungen und Kassenprüfungen</p>
-        </div>
-        <Activity aria-hidden="true" />
-      </header>
-      <div className={styles.activityHeader} aria-hidden="true">
-        <span>Datum</span>
-        <span>Typ</span>
-        <span>Beschreibung</span>
-        <span>Benutzer</span>
-        <span>Betrag</span>
-      </div>
-      <div className={styles.activityRows}>
-        {props.activities.length ? props.activities.slice(0, limit).map((item) => (
-          <div
-            className={styles.activityRow}
-            key={`${item.date}-${item.description}`}
-          >
-            <span>{item.date}</span>
-            <span>{item.type}</span>
-            <strong>{item.description}</strong>
-            <span>{item.user}</span>
-            <b
-              className={item.amount >= 0 ? styles.positive : styles.negative}
-            >
-              {item.amount >= 0 ? "+" : ""}
-              {props.euro(item.amount)}
-            </b>
-          </div>
-        )) : <p className={styles.panelEmpty}>Noch keine Aktivitäten vorhanden.</p>}
-      </div>
-    </section>
-  );
-}
-
-function AuditPanel({ props }: { props: AdaptiveFundsViewProps }) {
-  return (
-    <section className={styles.auditPanel}>
-      <header className={styles.panelHeader}>
-        <div>
-          <h2>Prüfprotokoll</h2>
-          <p>Dokumentierte Kassenabschlüsse</p>
-        </div>
-        <ShieldCheck aria-hidden="true" />
-      </header>
-      <div className={styles.auditRows}>
-        {props.auditLogs.length ? props.auditLogs.map((entry) => (
-          <div className={styles.auditRow} key={entry.id}>
-            <span>
-              <strong>{entry.note ?? "Kassenprüfung"}</strong>
-              <small>
-                {entry.date}, {entry.auditor}
-              </small>
-            </span>
-            <span>
-              <small>Zählbetrag</small>
-              <strong>{props.euro(entry.countedAmount)}</strong>
-            </span>
-            <b
-              className={
-                Math.abs(entry.difference) < 0.01
-                  ? styles.positive
-                  : styles.negative
-              }
-            >
-              {props.euro(entry.difference)}
-            </b>
-          </div>
-        )) : <p className={styles.panelEmpty}>Noch keine Kassenprüfungen vorhanden.</p>}
-      </div>
-    </section>
-  );
-}
-
-function AccessPanel({ props }: { props: AdaptiveFundsViewProps }) {
-  return (
-    <aside className={styles.accessPanel}>
-      <header className={styles.panelHeader}>
-        <div>
-          <h2>Zugriff</h2>
-          <p>Prüfberechtigte Personen</p>
-        </div>
-        <ShieldCheck aria-hidden="true" />
-      </header>
-      <dl className={styles.detailRows}>
-        <div>
-          <dt>Verantwortlich</dt>
-          <dd>{props.cashBox.responsible || "Noch nicht festgelegt"}</dd>
-        </div>
-        <div>
-          <dt>Vertretung</dt>
-          <dd>Keine Vertretung festgelegt</dd>
-        </div>
-        <div>
-          <dt>Letzte Prüfung</dt>
-          <dd>{props.cashBox.lastCountDate}</dd>
-        </div>
-      </dl>
-      <button
-        type="button"
-        className={styles.primaryAction}
-        onClick={props.onCountCash}
-      >
-        Prüfung starten
-      </button>
-    </aside>
-  );
-}
-
-function DesktopFunds(props: AdaptiveFundsViewProps) {
-  const [section, setSection] = useState<FundsSection>("overview");
-  const [cashSelected, setCashSelected] = useState(false);
-
-  function selectCard(index: number) {
-    setCashSelected(false);
-    props.onSelectCard(index);
-  }
-
-  return (
-    <div className={`${styles.root} ${styles.desktopRoot}`}>
-      <SummaryRail
-        cards={props.cards}
-        cashBox={props.cashBox}
-        euro={props.euro}
-        loading={props.loading}
-      />
-      <FundsTabs active={section} onChange={setSection} />
-      {section === "overview" ? (
-        <div
-          className={styles.desktopOverview}
-          role="tabpanel"
-          id="funds-panel-overview"
-          aria-labelledby="funds-tab-overview"
-          aria-label="Übersicht"
-        >
-          <AccountList
-            {...props}
-            cashSelected={cashSelected}
-            onSelectCard={selectCard}
-          />
-          <div className={styles.desktopPrimaryDetail}>
-            {cashSelected ? (
-              <CashDetail props={props} />
-            ) : (
-              <BankDetail props={props} compact />
-            )}
-          </div>
-          <Reconciliation props={props} />
-          <ActivityPanel props={props} />
-        </div>
-      ) : section === "accounts" ? (
-        <div
-          className={styles.desktopAccounts}
-          role="tabpanel"
-          id="funds-panel-accounts"
-          aria-labelledby="funds-tab-accounts"
-          aria-label="Kassen"
-        >
-          <AccountList
-            {...props}
-            cashSelected={cashSelected}
-            onSelectCard={selectCard}
-          />
-          {cashSelected ? (
-            <CashDetail props={props} />
-          ) : (
-            <BankDetail props={props} />
-          )}
-        </div>
-      ) : (
-        <div
-          className={styles.desktopAudit}
-          role="tabpanel"
-          id="funds-panel-audit"
-          aria-labelledby="funds-tab-audit"
-          aria-label="Prüfung"
-        >
-          <AuditPanel props={props} />
-          <AccessPanel props={props} />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function TabletAccountSelector({
-  props,
+  cashBox,
+  auditLogs,
+  euro,
   onSelectCard,
-}: {
-  props: AdaptiveFundsViewProps;
-  onSelectCard: (index: number) => void;
-}) {
+  onAddCard,
+  onEditCard,
+  onCountCash,
+}: FundsViewProps) {
+  const total = cards.reduce((sum, card) => sum + card.balance, 0);
+  const counted = Boolean(cashBox.lastCountDate);
+  const pending = loading && !cards.length;
+
+  const checkDetail = [
+    counted && !isMatch(cashBox.difference) ? euro(cashBox.difference) : null,
+    cashBox.lastCountDate,
+    cashBox.responsible,
+  ].filter(Boolean).join(" · ");
+
+  const facts: HeroFact[] = [
+    {
+      label: "Kassenprüfung",
+      value: !counted ? "Offen" : isMatch(cashBox.difference) ? "Stimmt" : "Abweichung",
+      tone: !counted ? "warning" : isMatch(cashBox.difference) ? "success" : "danger",
+      detail: counted ? checkDetail : "Noch nie gezählt",
+    },
+    {
+      label: "Alle Kassen",
+      value: euro(total),
+      detail: cards.length === 1 ? "1 Kasse" : `${cards.length} Kassen`,
+    },
+  ];
+
   return (
-    <div
-      className={styles.tabletAccountSelector}
-      aria-label="Kassen auswählen"
+    <Page
+      title="Kassen"
+      aria-busy={loading}
+      actions={
+        <Button variant={cards.length ? "secondary" : "primary"} onClick={onAddCard} disabled={loading || Boolean(error)}>
+          <Plus aria-hidden="true" /> Kasse hinzufügen
+        </Button>
+      }
     >
-      {props.cards.map((card, index) => (
-        <button
-          key={card.id}
-          type="button"
-          aria-pressed={index === props.activeCardIndex}
-          onClick={() => onSelectCard(index)}
-        >
-          <CreditCard aria-hidden="true" />
-          <span>
-            <strong>{card.details.accountName}</strong>
-            <small>{props.euro(card.balance)}</small>
-          </span>
-        </button>
-      ))}
-      <button
-        type="button"
-        className={styles.addAccountButton}
-        onClick={props.onAddCard}
-        disabled={props.loading || Boolean(props.error)}
-      >
-        <Plus aria-hidden="true" /> <span>Kasse</span>
-      </button>
-    </div>
-  );
-}
+      {error ? <Alert tone="danger" action={<Button size="sm" onClick={onRetry}>Erneut laden</Button>}>{error}</Alert> : null}
+      {notice ? <Alert>{notice}</Alert> : null}
 
-function TabletFunds(props: AdaptiveFundsViewProps) {
-  const [section, setSection] = useState<FundsSection>("overview");
-  const [cashSelected, setCashSelected] = useState(false);
-
-  function selectCard(index: number) {
-    setCashSelected(false);
-    props.onSelectCard(index);
-  }
-
-  return (
-    <div className={`${styles.root} ${styles.tabletRoot}`}>
-      <SummaryRail
-        cards={props.cards}
-        cashBox={props.cashBox}
-        euro={props.euro}
-        loading={props.loading}
-      />
-      <FundsTabs active={section} onChange={setSection} />
-      {section === "overview" ? (
-        <div
-          className={styles.tabletOverview}
-          role="tabpanel"
-          id="funds-panel-overview"
-          aria-labelledby="funds-tab-overview"
-          aria-label="Übersicht"
-        >
-          <TabletAccountSelector
-            props={props}
-            onSelectCard={selectCard}
-          />
-          <div className={styles.tabletPrimaryDetail}>
-            {cashSelected ? (
-              <CashDetail props={props} />
-            ) : (
-              <BankDetail props={props} compact />
-            )}
-          </div>
-          <Reconciliation props={props} />
-          <ActivityPanel props={props} limit={2} />
-        </div>
-      ) : section === "accounts" ? (
-        <div
-          className={styles.tabletAccounts}
-          role="tabpanel"
-          id="funds-panel-accounts"
-          aria-labelledby="funds-tab-accounts"
-          aria-label="Kassen"
-        >
-          <AccountList
-            {...props}
-            cashSelected={cashSelected}
-            onSelectCard={selectCard}
-          />
-          {cashSelected ? (
-            <CashDetail props={props} />
-          ) : (
-            <BankDetail props={props} />
-          )}
-        </div>
-      ) : (
-        <div
-          className={styles.tabletAudit}
-          role="tabpanel"
-          id="funds-panel-audit"
-          aria-labelledby="funds-tab-audit"
-          aria-label="Prüfung"
-        >
-          <AuditPanel props={props} />
-          <AccessPanel props={props} />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function PhoneAccountCard(props: AdaptiveFundsViewProps) {
-  return (
-    <section className={styles.phoneAccountCard}>
-      {props.error ? <PanelError message={props.error} onRetry={props.onRetry} /> : <CardStage {...props} />}
-      {props.activeCard ? (
-        <div className={styles.phoneAccountSummary}>
-          <span>
-            <strong>{props.activeCard.details.accountName}</strong>
-            <small>Kartendarstellung</small>
-          </span>
-          <b>{props.euro(props.activeCard.balance)}</b>
-        </div>
+      {cards.length > 1 ? (
+        <Tabs
+          label="Kasse auswählen"
+          value={activeCard?.id ?? ""}
+          onChange={(id) => onSelectCard(cards.findIndex((card) => card.id === id))}
+          items={cards.map((card) => ({ value: card.id, label: card.details.accountName }))}
+        />
       ) : null}
-    </section>
-  );
-}
 
-function PhoneRows({ props }: { props: AdaptiveFundsViewProps }) {
-  return (
-    <div className={styles.phoneActivityRows}>
-      {props.activities.length ? props.activities.slice(0, 3).map((item) => (
-        <div key={`${item.date}-${item.description}`}>
-          <span>
-            <strong>{item.description}</strong>
-            <small>{item.date}</small>
-          </span>
-          <b className={item.amount >= 0 ? styles.positive : styles.negative}>
-            {item.amount >= 0 ? "+" : ""}
-            {props.euro(item.amount)}
-          </b>
-        </div>
-      )) : <p className={styles.panelEmpty}>Noch keine Aktivitäten vorhanden.</p>}
-    </div>
-  );
-}
-
-function PhoneFunds(props: AdaptiveFundsViewProps) {
-  const [section, setSection] = useState<FundsSection>("overview");
-  const bankBalance = totalBankBalance(props.cards);
-  const hasCashBox = Boolean(props.cashBox.id);
-  const totalBalance = bankBalance + (hasCashBox && !props.cards.length ? props.cashBox.balance : 0);
-
-  return (
-    <div className={`${styles.root} ${styles.phoneRoot}`}>
-      <section className={styles.phoneBalanceHero} aria-label="Gesamtguthaben">
-        <span>Gesamt verfügbar</span>
-        <strong>{props.loading ? <InlineLoading label="" className={styles.compactInlineLoading} /> : props.euro(totalBalance)}</strong>
-        <div>
-          {props.loading ? <span>Kassen werden geladen…</span> : hasCashBox ? <span>{props.euro(props.cashBox.balance)} Kasse</span> : <span>Keine Kasse angelegt</span>}
-        </div>
-      </section>
-      <FundsTabs active={section} onChange={setSection} />
-      {section === "overview" ? (
-        <div
-          className={styles.phonePanel}
-          role="tabpanel"
-          id="funds-panel-overview"
-          aria-labelledby="funds-tab-overview"
-          aria-label="Übersicht"
-        >
-          <PhoneAccountCard {...props} />
-          <div className={styles.phoneActions}>
-            <button
-              type="button"
-              className={styles.secondaryAction}
-              onClick={props.onCountCash}
-              disabled={!hasCashBox || props.loading}
-            >
-              <Banknote aria-hidden="true" /> Zählen
-            </button>
-            <button
-              type="button"
-              className={styles.secondaryAction}
-              aria-label="Kasse hinzufügen"
-              onClick={props.onAddCard}
-              disabled={props.loading || Boolean(props.error)}
-            >
-              <Plus aria-hidden="true" /> Hinzufügen
-            </button>
-          </div>
-          {hasCashBox ? <section className={styles.phoneSection}>
-            <header>
-              <h2>Kassenstatus</h2>
-              <b>{props.euro(props.cashBox.balance)}</b>
-            </header>
-            <button
-              type="button"
-              className={styles.phoneStatusRow}
-              onClick={props.onCountCash}
-            >
-              <span>
-                <strong>Kassenabgleich</strong>
-                <small>{props.cashBox.lastCountDate ? `Gezählt am ${props.cashBox.lastCountDate}` : "Noch keine Zählung"}</small>
-              </span>
-              <b
-                className={
-                  !props.cashBox.lastCountDate
-                    ? styles.statusPending
-                    : props.cashBox.countStatus === "matched"
-                    ? styles.positive
-                    : styles.negative
-                }
-              >
-                {!props.cashBox.lastCountDate ? "Ausstehend" : props.cashBox.countStatus === "matched" ? "Stimmt" : "Prüfen"}
-              </b>
-            </button>
-          </section> : null}
-          <section className={styles.phoneSection}>
-            <header>
-              <h2>Letzte Aktivitäten</h2>
-            </header>
-            <PhoneRows props={props} />
-          </section>
-        </div>
-      ) : section === "accounts" ? (
-        <section
-          className={styles.phoneSection}
-          role="tabpanel"
-          id="funds-panel-accounts"
-          aria-labelledby="funds-tab-accounts"
-          aria-label="Kassen"
-        >
-          <header>
-            <h2>Kassen</h2>
-            <button
-              type="button"
-              aria-label="Kasse hinzufügen"
-              onClick={props.onAddCard}
-              disabled={props.loading || Boolean(props.error)}
-            >
-              <Plus aria-hidden="true" />
-            </button>
-          </header>
-          <div className={styles.phoneAccountRows}>
-            {props.cards.map((card, index) => (
-              <button
-                key={card.id}
-                type="button"
-                aria-pressed={index === props.activeCardIndex}
-                onClick={() => props.onSelectCard(index)}
-              >
-                <CreditCard aria-hidden="true" />
-                <span>
-                  <strong>{card.details.accountName}</strong>
-                  <small>Kassenkarte</small>
-                </span>
-                <b>{props.euro(card.balance)}</b>
-              </button>
-            ))}
-          </div>
-          {props.activeCard ? (
-            <dl className={styles.phoneBankDetails}>
-              <div>
-                <dt>Darstellung</dt>
-                <dd>Kassenkarte</dd>
-              </div>
-              <div>
-                <dt>Bestand</dt>
-                <dd>{props.euro(props.activeCard.balance)}</dd>
-              </div>
-              <div>
-                <dt>Verwaltung</dt>
-                <dd>Ledger-basiert</dd>
-              </div>
-              <div className={styles.phoneDetailActions}>
-                <button type="button" onClick={props.onEditCard}>
-                  <Pencil aria-hidden="true" /> Bearbeiten
-                </button>
-              </div>
-            </dl>
-          ) : null}
-        </section>
+      {pending ? (
+        <Card flush><SkeletonRows rows={4} label="Kassen werden geladen…" /></Card>
+      ) : error && !activeCard ? null : !activeCard ? (
+        <Card>
+          <EmptyState
+            icon={<Banknote />}
+            title="Noch keine Kasse"
+            description="Lege eine Kasse an, um ihren Bestand zu führen und zu zählen."
+            action={<Button variant="primary" onClick={onAddCard} disabled={Boolean(error)}>Kasse hinzufügen</Button>}
+          />
+        </Card>
       ) : (
-        <section
-          className={styles.phoneSection}
-          role="tabpanel"
-          id="funds-panel-audit"
-          aria-labelledby="funds-tab-audit"
-          aria-label="Prüfung"
-        >
-          <header>
-            <h2>Prüfprotokoll</h2>
-            <b>{props.auditLogs.length}</b>
-          </header>
-          <div className={styles.phoneAuditRows}>
-            {props.auditLogs.length ? props.auditLogs.map((entry) => (
-              <button
-                type="button"
-                key={entry.id}
-                onClick={props.onCountCash}
-              >
-                <ShieldCheck aria-hidden="true" />
-                <span>
-                  <strong>{entry.note ?? "Kassenprüfung"}</strong>
-                  <small>
-                    {entry.date}, {entry.auditor}
-                  </small>
-                </span>
-                <b
-                  className={
-                    Math.abs(entry.difference) < 0.01
-                      ? styles.positive
-                      : styles.negative
-                  }
-                >
-                  {props.euro(entry.difference)}
-                </b>
-              </button>
-            )) : (
-              <div className={styles.auditEmpty}>
-                <p>Noch keine Kassenprüfungen vorhanden.</p>
-                {props.cashBox.id ? <button type="button" className={styles.secondaryAction} onClick={props.onCountCash}>Kasse zählen</button> : null}
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-    </div>
-  );
-}
+        <>
+          <Hero
+            label={<span>Sollbestand · {activeCard.details.accountName}</span>}
+            value={<LoadingText loading={pending}>{euro(activeCardIndex >= 0 ? cashBox.balance : 0)}</LoadingText>}
+            facts={facts}
+          >
+            <div className="ui-hero-actions">
+              <Button variant="primary" size="lg" onClick={onCountCash}>
+                <ShieldCheck aria-hidden="true" /> Kasse zählen
+              </Button>
+              <Button size="lg" onClick={onEditCard}>
+                <Pencil aria-hidden="true" /> Bearbeiten
+              </Button>
+            </div>
+          </Hero>
 
-export default function AdaptiveFundsView(props: AdaptiveFundsViewProps) {
-  if (props.mode === "desktop") return <DesktopFunds {...props} />;
-  if (props.mode === "tablet") return <TabletFunds {...props} />;
-  return <PhoneFunds {...props} />;
+          <div className="ui-split" data-stretch="true">
+            <Card title="Prüfprotokoll" count={auditLogs.length || undefined} flush clip>
+              {auditLogs.length ? (
+                <List>
+                  {auditLogs.map((entry) => (
+                    <Row
+                      key={entry.id}
+                      leading={<Tile tone={isMatch(entry.difference) ? "success" : "danger"}><ShieldCheck /></Tile>}
+                      title={entry.note ?? "Kassenprüfung"}
+                      subtitle={`${entry.date} · ${entry.auditor}`}
+                      trailing={
+                        <>
+                          <span className="ui-amount">{euro(entry.countedAmount)}</span>
+                          <Status tone={isMatch(entry.difference) ? "success" : "danger"}>
+                            {isMatch(entry.difference) ? "Stimmt" : euro(entry.difference)}
+                          </Status>
+                        </>
+                      }
+                    />
+                  ))}
+                </List>
+              ) : (
+                <EmptyState
+                  icon={<ShieldCheck />}
+                  title="Noch keine Prüfung"
+                  description="Jede Zählung wird hier mit Datum und Person festgehalten."
+                  action={<Button onClick={onCountCash}>Kasse zählen</Button>}
+                />
+              )}
+            </Card>
+
+            <Card title="Kassenkarte" description="Nur zur Darstellung, ohne Bankfunktion.">
+              <div className="ui-card-stage">
+                <AccountCard details={activeCard.details} cardColor={activeCard.details.color} />
+              </div>
+            </Card>
+          </div>
+        </>
+      )}
+    </Page>
+  );
 }

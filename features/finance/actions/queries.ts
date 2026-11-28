@@ -3,6 +3,8 @@
 import { requireClerkContext } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requirePermission } from "@/lib/auth/permissions-server";
+import { applyTransactionsToBalances } from "@/lib/finance/balances";
+import { needsOtherReviewer } from "@/features/receipts/logic/four-eyes";
 
 export type TransactionListItem = {
   id: string;
@@ -16,6 +18,14 @@ export type TransactionListItem = {
   receiptFile: string | null;
   receiptType: string | null;
   reviewStatus: "Geprüft" | "Zu prüfen" | "Ungültig";
+  uploadedById?: string | null;
+  uploadedByMe?: boolean;
+  needsOtherReviewer?: boolean;
+  reviewedByName?: string | null;
+  reviewedAt?: string | null;
+  receiptMissing?: boolean;
+  daysOpen?: number | null;
+  receiptReminderDays?: number;
   createdByName: string | null;
   createdAt: string;
   account: string;
@@ -25,6 +35,9 @@ export type TransactionListItem = {
   createdBy: string | null;
   canEdit: boolean;
   canDelete: boolean;
+  /** Accepted from a bank entry. This stays true after the connection is revoked. */
+  fromBank?: boolean;
+  canAttach?: boolean;
 };
 
 export type CashCountListItem = {
@@ -47,6 +60,62 @@ export type AccountingPeriodListItem = {
   lockedByName: string | null;
   lockReason: string | null;
 };
+
+type FinanceControlRpcRow = {
+  four_eyes: boolean;
+  receipt_required_above_minor: string | null;
+  cash_count_confirm_above_minor: string | null;
+  receipt_reminder_days: number;
+};
+
+type FinanceControlRules = {
+  fourEyes: boolean;
+  receiptRequiredAboveMinor: string | null;
+  receiptReminderDays: number;
+};
+
+async function loadFinanceControlRules(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>) {
+  const { data, error } = await supabase.rpc("get_finance_controls");
+  const row = (data as unknown as FinanceControlRpcRow[] | null)?.[0];
+  if (error || !row) return { ok: false as const };
+  return {
+    ok: true as const,
+    data: {
+      fourEyes: row.four_eyes,
+      receiptRequiredAboveMinor: row.receipt_required_above_minor,
+      receiptReminderDays: row.receipt_reminder_days,
+    } satisfies FinanceControlRules,
+  };
+}
+
+async function hasSecondEligibleReviewer(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, organizationId: string) {
+  const { data, error } = await supabase.rpc("has_second_finance_reviewer", { p_organization_id: organizationId });
+  return error || typeof data !== "boolean" ? { ok: false as const } : { ok: true as const, value: data };
+}
+
+function berlinDayKey(value: string) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Berlin",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const values = new Map(parts.map((part) => [part.type, part.value]));
+  return `${values.get("year")}-${values.get("month")}-${values.get("day")}`;
+}
+
+function daysSince(value: string | null) {
+  if (!value) return null;
+  const start = berlinDayKey(value);
+  const today = berlinDayKey(new Date().toISOString());
+  if (!start || !today) return null;
+  const startTime = Date.parse(`${start}T00:00:00Z`);
+  const todayTime = Date.parse(`${today}T00:00:00Z`);
+  return Math.max(0, Math.floor((todayTime - startTime) / 86_400_000));
+}
 
 export async function listTransactionsForCurrentOrganization() {
   const context = await requireClerkContext();
@@ -102,85 +171,137 @@ export async function listTransactionsForCurrentOrganization() {
   if (cashWalletError) return { ok: false as const, error: "DATABASE_ERROR" as const };
   const cashWalletIds = new Set((cashWallets ?? []).map((wallet) => wallet.id));
   if (!cashWalletIds.size) return { ok: true as const, items: [] };
+  const cashWalletFilter = [...cashWalletIds].map((id) => `"${id}"`).join(",");
 
   const { data, error } = await supabase
     .from("transactions")
-    .select("id, title, type, booked_at, amount_minor, category_id, from_wallet_id, to_wallet_id, created_by, created_at, correction_role, superseded_at")
+    .select("id, title, type, booked_at, amount_minor, category_id, from_wallet_id, to_wallet_id, created_by, created_at, correction_role, superseded_at, idempotency_key")
     .eq("organization_id", context.organizationId)
     .eq("status", "posted")
     .is("deleted_at", null)
     .is("superseded_at", null)
     .or("correction_role.is.null,correction_role.neq.reversal")
+    .or(`from_wallet_id.in.(${cashWalletFilter}),to_wallet_id.in.(${cashWalletFilter})`)
     .order("booked_at", { ascending: false });
   if (error) return { ok: false as const, error: "DATABASE_ERROR" as const };
 
-  const cashTransactions = (data ?? []).filter((item) =>
-    cashWalletIds.has(item.from_wallet_id ?? "") || cashWalletIds.has(item.to_wallet_id ?? ""),
-  );
+  const cashTransactions = data ?? [];
   const categoryIds = [...new Set(cashTransactions.map((item) => item.category_id).filter(Boolean))];
   const walletIds = [...new Set(cashTransactions.flatMap((item) => [item.from_wallet_id, item.to_wallet_id]).filter(Boolean))];
+  const creatorIds = [...new Set(cashTransactions.map((item) => item.created_by).filter(Boolean))];
+  const controlsResult = await loadFinanceControlRules(supabase);
+  if (!controlsResult.ok) return { ok: false as const, error: "DATABASE_ERROR" as const };
+  const secondReviewerResult = controlsResult.data.fourEyes
+    ? await hasSecondEligibleReviewer(supabase, context.organizationId)
+    : { ok: true as const, value: false };
+  if (!secondReviewerResult.ok) return { ok: false as const, error: "DATABASE_ERROR" as const };
   const [
     { data: categories, error: categoryError },
     { data: wallets, error: walletError },
     { data: receipts, error: receiptError },
+    { data: creators, error: creatorError },
   ] = await Promise.all([
     categoryIds.length ? supabase.from("categories").select("id, name").in("id", categoryIds) : Promise.resolve({ data: [] as { id: string; name: string }[], error: null }),
     walletIds.length ? supabase.from("wallets").select("id, name").in("id", walletIds) : Promise.resolve({ data: [] as { id: string; name: string }[], error: null }),
-    supabase.from("receipts").select("id, file_name, mime_type, transaction_id, review_status").eq("organization_id", context.organizationId).is("archived_at", null),
+    supabase.from("receipts").select("id, file_name, mime_type, transaction_id, review_status, uploaded_by, reviewed_by, reviewed_at").eq("organization_id", context.organizationId).is("archived_at", null).order("created_at", { ascending: false }),
+    creatorIds.length ? supabase.from("profiles").select("clerk_user_id, display_name, email").in("clerk_user_id", creatorIds) : Promise.resolve({ data: [] as { clerk_user_id: string; display_name: string; email: string }[], error: null }),
   ]);
-  if (categoryError || walletError || receiptError) return { ok: false as const, error: "DATABASE_ERROR" as const };
+  if (categoryError || walletError || receiptError || creatorError) return { ok: false as const, error: "DATABASE_ERROR" as const };
   const categoryMap = new Map((categories ?? []).map((item) => [item.id, item.name]));
   const walletMap = new Map((wallets ?? []).map((item) => [item.id, item.name]));
-  const creatorIds = [...new Set(cashTransactions.map((item) => item.created_by).filter(Boolean))];
-  const { data: creators, error: creatorError } = creatorIds.length
-    ? await supabase.from("profiles").select("clerk_user_id, display_name, email").in("clerk_user_id", creatorIds)
-    : { data: [] as { clerk_user_id: string; display_name: string; email: string }[], error: null };
-  if (creatorError) return { ok: false as const, error: "DATABASE_ERROR" as const };
   const creatorMap = new Map((creators ?? []).map((item) => [item.clerk_user_id, item.display_name || item.email || "Unbekannt"]));
-  const receiptMap = new Map<string, { id: string; fileName: string; type: string; status: string }>(
-    (receipts ?? [])
-      .filter((item) => item.transaction_id)
-      .map((item) => [item.transaction_id as string, { id: item.id, fileName: item.file_name, type: item.mime_type, status: item.review_status }]),
-  );
+  const receiptRows = (receipts ?? []) as Array<{
+    id: string;
+    file_name: string;
+    mime_type: string;
+    transaction_id: string | null;
+    review_status: string;
+    uploaded_by: string;
+    reviewed_by: string | null;
+    reviewed_at: string | null;
+  }>;
+  const receiptProfileIds = new Set(receiptRows.flatMap((item) => [item.uploaded_by, item.reviewed_by]).filter((id): id is string => Boolean(id)));
+  const { data: receiptPeople, error: receiptPeopleError } = receiptProfileIds.size
+    ? await supabase.from("profiles").select("clerk_user_id, display_name, email").in("clerk_user_id", [...receiptProfileIds])
+    : { data: [] as { clerk_user_id: string; display_name: string; email: string }[], error: null };
+  if (receiptPeopleError) return { ok: false as const, error: "DATABASE_ERROR" as const };
+  const receiptProfileMap = new Map((receiptPeople ?? []).map((item) => [item.clerk_user_id, item.display_name || item.email || "Unbekannt"]));
+  const receiptsByTransaction = new Map<string, typeof receiptRows>();
+  for (const receipt of receiptRows) {
+    if (!receipt.transaction_id) continue;
+    const attached = receiptsByTransaction.get(receipt.transaction_id) ?? [];
+    attached.push(receipt);
+    receiptsByTransaction.set(receipt.transaction_id, attached);
+  }
+  const receiptMap = new Map<string, (typeof receiptRows)[number]>();
+  for (const [transactionId, attached] of receiptsByTransaction) {
+    receiptMap.set(transactionId, attached.find((receipt) => receipt.review_status === "approved") ?? attached[0]);
+  }
+  const receiptThreshold = controlsResult.data.receiptRequiredAboveMinor === null
+    ? null
+    : BigInt(controlsResult.data.receiptRequiredAboveMinor);
 
   return {
     ok: true as const,
-    items: cashTransactions.map((item) => ({
-      id: item.id,
-      title: item.title,
-      category: item.category_id ? categoryMap.get(item.category_id) ?? "Sonstiges" : "Sonstiges",
-      date: item.booked_at ?? "",
-      amountMinor: String(item.type === "expense" ? -item.amount_minor : item.amount_minor),
-      type: item.type,
-      receipt: receiptMap.has(item.id),
-      reviewStatus: receiptMap.get(item.id)?.status === "approved" ? "Geprüft" : receiptMap.get(item.id)?.status === "rejected" ? "Ungültig" : "Zu prüfen",
-      createdByName: creatorMap.get(item.created_by) ?? null,
-      createdAt: item.created_at,
-      receiptId: receiptMap.get(item.id)?.id ?? null,
-      receiptFile: receiptMap.get(item.id)?.fileName ?? null,
-      receiptType: receiptMap.get(item.id)?.type ?? null,
-      account: walletMap.get(item.type === "income" ? item.to_wallet_id : item.from_wallet_id) ?? "Nicht zugeordnet",
-      walletId: item.type === "income" ? item.to_wallet_id : item.from_wallet_id,
-      fromWalletId: item.from_wallet_id,
-      toWalletId: item.to_wallet_id,
-      createdBy: item.created_by,
-      canEdit: membership.role === "admin" || item.created_by === context.clerkUserId,
-      canDelete: membership.role === "admin",
-    })),
+    items: cashTransactions.map((item) => {
+      const receipt = receiptMap.get(item.id);
+      const transactionReceipts = receiptsByTransaction.get(item.id) ?? [];
+      const receiptMissing = item.type === "expense"
+        && receiptThreshold !== null
+        && BigInt(String(item.amount_minor)) > receiptThreshold
+        && !transactionReceipts.some((attached) => attached.review_status === "approved");
+      const daysOpen = receiptMissing ? daysSince(item.booked_at ?? item.created_at) : null;
+      return {
+        id: item.id,
+        title: item.title,
+        category: item.category_id ? categoryMap.get(item.category_id) ?? "Sonstiges" : "Sonstiges",
+        date: item.booked_at ?? "",
+        amountMinor: String(item.type === "expense" ? -item.amount_minor : item.amount_minor),
+        type: item.type,
+        receipt: Boolean(receipt),
+        reviewStatus: receipt?.review_status === "approved" ? "Geprüft" : receipt?.review_status === "rejected" ? "Ungültig" : "Zu prüfen",
+        createdByName: creatorMap.get(item.created_by) ?? null,
+        createdAt: item.created_at,
+        receiptId: receipt?.id ?? null,
+        receiptFile: receipt?.file_name ?? null,
+        receiptType: receipt?.mime_type ?? null,
+        uploadedById: receipt?.uploaded_by ?? null,
+        uploadedByMe: receipt?.uploaded_by === context.clerkUserId,
+        needsOtherReviewer: receipt ? needsOtherReviewer({
+          fourEyes: controlsResult.data.fourEyes,
+          currentUserId: context.clerkUserId,
+          uploadedById: receipt.uploaded_by,
+          transactionCreatedById: item.created_by,
+          hasSecondReviewer: secondReviewerResult.value,
+        }) : false,
+        reviewedByName: receipt?.review_status === "approved" && receipt.reviewed_by ? receiptProfileMap.get(receipt.reviewed_by) ?? "Unbekannt" : null,
+        reviewedAt: receipt?.review_status === "approved" ? receipt.reviewed_at : null,
+        receiptMissing,
+        daysOpen,
+        receiptReminderDays: controlsResult.data.receiptReminderDays,
+        account: walletMap.get(item.type === "income" ? item.to_wallet_id : item.from_wallet_id) ?? "Nicht zugeordnet",
+        walletId: item.type === "income" ? item.to_wallet_id : item.from_wallet_id,
+        fromWalletId: item.from_wallet_id,
+        toWalletId: item.to_wallet_id,
+        createdBy: item.created_by,
+        canEdit: membership.role === "admin" || item.created_by === context.clerkUserId,
+        canDelete: membership.role === "admin",
+        fromBank: Boolean(item.idempotency_key?.startsWith("bank:")),
+        canAttach: true,
+      };
+    }),
   };
 }
 
 export async function listReceiptsForCurrentOrganization() {
-  const context = await requireClerkContext();
+  const context = await requirePermission("viewReceipts");
   const supabase = await createSupabaseServerClient();
-  const { data: membership, error: membershipError } = await supabase
-    .from("committee_memberships")
-    .select("role")
-    .eq("organization_id", context.organizationId)
-    .eq("clerk_user_id", context.clerkUserId)
-    .eq("status", "active")
-    .maybeSingle();
-  if (membershipError || !membership) return { ok: false as const, error: "FORBIDDEN" as const };
+  const controlsResult = await loadFinanceControlRules(supabase);
+  if (!controlsResult.ok) return { ok: false as const, error: "DATABASE_ERROR" as const };
+  const secondReviewerResult = controlsResult.data.fourEyes
+    ? await hasSecondEligibleReviewer(supabase, context.organizationId)
+    : { ok: true as const, value: false };
+  if (!secondReviewerResult.ok) return { ok: false as const, error: "DATABASE_ERROR" as const };
   const { data, error } = await supabase
     .from("receipts")
     .select("id, file_name, mime_type, file_size_bytes, transaction_id, review_status, created_at, uploaded_by, reviewed_by, reviewed_at")
@@ -190,16 +311,19 @@ export async function listReceiptsForCurrentOrganization() {
   if (error) return { ok: false as const, error: "DATABASE_ERROR" as const };
 
   const transactionIds = [...new Set((data ?? []).map((item) => item.transaction_id).filter(Boolean))];
-  const { data: transactions, error: transactionError } = transactionIds.length
-    ? await supabase.from("transactions").select("id, title, type, booked_at, amount_minor").in("id", transactionIds)
-    : { data: [] as { id: string; title: string; type: string; booked_at: string | null; amount_minor: number }[] };
+  const { data: transactions, error: transactionError } = await (transactionIds.length
+    ? supabase.from("transactions").select("id, title, type, booked_at, amount_minor, created_by, created_at").in("id", transactionIds)
+    : Promise.resolve({ data: [] as { id: string; title: string; type: string; booked_at: string | null; amount_minor: number; created_by: string | null; created_at: string }[], error: null }));
   if (transactionError) return { ok: false as const, error: "DATABASE_ERROR" as const };
-  const transactionMap = new Map((transactions ?? []).map((item) => [item.id, item]));
-  const profileIds = [...new Set((data ?? []).flatMap((item) => [item.uploaded_by, item.reviewed_by]).filter(Boolean))];
-  const { data: receiptProfiles, error: receiptProfileError } = profileIds.length
-    ? await supabase.from("profiles").select("clerk_user_id, display_name, email").in("clerk_user_id", profileIds)
-    : { data: [] as { clerk_user_id: string; display_name: string; email: string }[], error: null };
+  const profileIds = [...new Set([
+    ...(data ?? []).flatMap((item) => [item.uploaded_by, item.reviewed_by]),
+    ...(transactions ?? []).map((item) => item.created_by),
+  ].filter((id): id is string => Boolean(id)))];
+  const { data: receiptProfiles, error: receiptProfileError } = await (profileIds.length
+    ? supabase.from("profiles").select("clerk_user_id, display_name, email").in("clerk_user_id", profileIds)
+    : Promise.resolve({ data: [] as { clerk_user_id: string; display_name: string; email: string }[], error: null }));
   if (receiptProfileError) return { ok: false as const, error: "DATABASE_ERROR" as const };
+  const transactionMap = new Map((transactions ?? []).map((item) => [item.id, item]));
   const receiptProfileMap = new Map((receiptProfiles ?? []).map((item) => [item.clerk_user_id, item.display_name || item.email || "Unbekannt"]));
   return {
     ok: true as const,
@@ -216,12 +340,23 @@ export async function listReceiptsForCurrentOrganization() {
         date: transaction?.booked_at ?? item.created_at.slice(0, 10),
         amountMinor: transaction ? String(transaction.type === "expense" ? -transaction.amount_minor : transaction.amount_minor) : "0",
         status: item.review_status,
+        uploadedById: item.uploaded_by,
+        uploadedByMe: item.uploaded_by === context.clerkUserId,
+        needsOtherReviewer: needsOtherReviewer({
+          fourEyes: controlsResult.data.fourEyes,
+          currentUserId: context.clerkUserId,
+          uploadedById: item.uploaded_by,
+          transactionCreatedById: transaction?.created_by ?? null,
+          hasSecondReviewer: secondReviewerResult.value,
+        }),
         uploadedByName: receiptProfileMap.get(item.uploaded_by) ?? "Unbekannt",
         uploadedAt: item.created_at,
-        reviewedByName: item.reviewed_by ? receiptProfileMap.get(item.reviewed_by) ?? "Unbekannt" : null,
-        reviewedAt: item.reviewed_at,
-        canEdit: membership.role === "admin" || item.uploaded_by === context.clerkUserId,
-        canDelete: membership.role === "admin",
+        reviewedByName: item.review_status === "approved" && item.reviewed_by ? receiptProfileMap.get(item.reviewed_by) ?? "Unbekannt" : null,
+        reviewedAt: item.review_status === "approved" ? item.reviewed_at : null,
+        createdByName: transaction?.created_by ? receiptProfileMap.get(transaction.created_by) ?? "Unbekannt" : null,
+        createdAt: transaction?.created_by ? transaction.created_at : null,
+        canEdit: context.role === "admin" || item.uploaded_by === context.clerkUserId,
+        canDelete: context.role === "admin",
       };
     }),
   };
@@ -340,11 +475,21 @@ export async function listGoalsForCurrentOrganization() {
     .order("deadline");
   if (error) return { ok: false as const, error: "DATABASE_ERROR" as const };
   const ids = (goals ?? []).map((goal) => goal.id);
-  const { data: contributions } = ids.length
-    ? await supabase.from("goal_contributions").select("goal_id, allocated_amount_minor").in("goal_id", ids)
-    : { data: [] as { goal_id: string; allocated_amount_minor: number }[] };
+  const { data: contributions, error: contributionError } = ids.length
+    ? await supabase.from("goal_contributions").select("goal_id, transaction_id, allocated_amount_minor").in("goal_id", ids)
+    : { data: [] as { goal_id: string; transaction_id: string; allocated_amount_minor: number }[], error: null };
+  /* Money only counts while its booking is in effect: not deleted, not replaced by a correction. */
+  const bookingIds = [...new Set((contributions ?? []).map((contribution) => contribution.transaction_id))];
+  const { data: effective, error: effectiveError } = bookingIds.length
+    ? await supabase.from("transactions").select("id").in("id", bookingIds).eq("status", "posted").is("deleted_at", null).is("superseded_at", null)
+    : { data: [] as { id: string }[], error: null };
+  if (contributionError || effectiveError) return { ok: false as const, error: "DATABASE_ERROR" as const };
+  const counting = new Set((effective ?? []).map((booking) => booking.id));
   const saved = new Map<string, bigint>();
-  for (const contribution of contributions ?? []) saved.set(contribution.goal_id, (saved.get(contribution.goal_id) ?? BigInt(0)) + BigInt(String(contribution.allocated_amount_minor)));
+  for (const contribution of contributions ?? []) {
+    if (!counting.has(contribution.transaction_id)) continue;
+    saved.set(contribution.goal_id, (saved.get(contribution.goal_id) ?? BigInt(0)) + BigInt(String(contribution.allocated_amount_minor)));
+  }
   return {
     ok: true as const,
     items: (goals ?? []).map((goal) => ({
@@ -395,6 +540,39 @@ export async function listMembersForCurrentOrganization() {
 export async function getReportKpisForCurrentOrganization() {
   const context = await requireClerkContext();
   const supabase = await createSupabaseServerClient();
+  const { data: membership } = await supabase
+    .from("committee_memberships")
+    .select("role")
+    .eq("organization_id", context.organizationId)
+    .eq("clerk_user_id", context.clerkUserId)
+    .eq("status", "active")
+    .maybeSingle();
+  if (!membership) return { ok: false as const, error: "FORBIDDEN" as const };
+
+  /* Students may see what is spent and received, nothing about registers, receipts or counts. */
+  if (membership.role === "student") {
+    const { data, error } = await supabase.from("transparency_transactions").select("public_type, amount_minor");
+    if (error) return { ok: false as const, error: "DATABASE_ERROR" as const };
+    let income = BigInt(0);
+    let expenses = BigInt(0);
+    for (const item of data ?? []) {
+      if (item.public_type === "income") income += BigInt(String(item.amount_minor));
+      if (item.public_type === "expense") expenses += BigInt(String(item.amount_minor));
+    }
+    return {
+      ok: true as const,
+      publicOnly: true as const,
+      incomeMinor: income.toString(),
+      expenseMinor: expenses.toString(),
+      netMinor: (income - expenses).toString(),
+      liquidMinor: "0",
+      walletCount: 0,
+      reviewCount: 0,
+      reviewedReceiptCount: 0,
+      unassignedReceiptCount: 0,
+      reconciliationPercent: null,
+    };
+  }
   const [
     { data: transactions, error: transactionError },
     { data: wallets, error: walletError },
@@ -441,6 +619,7 @@ export async function getReportKpisForCurrentOrganization() {
     : null;
   return {
     ok: true as const,
+    publicOnly: false as const,
     incomeMinor: income.toString(),
     expenseMinor: expenses.toString(),
     netMinor: (income - expenses).toString(),
@@ -538,17 +717,10 @@ export async function getDashboardSnapshot() {
     amountMinor: String(amountMinor),
     progress: totalExpense ? Math.round((amountMinor / totalExpense) * 100) : 0,
   }));
-  const balances = new Map(wallets.items.map((wallet) => [wallet.id, BigInt(wallet.openingBalanceMinor)]));
-  for (const transaction of transactions.items) {
-    const amount = BigInt(transaction.amountMinor);
-    if (transaction.type === "income" && transaction.toWalletId) balances.set(transaction.toWalletId, (balances.get(transaction.toWalletId) ?? BigInt(0)) + amount);
-    if (transaction.type === "expense" && transaction.fromWalletId) balances.set(transaction.fromWalletId, (balances.get(transaction.fromWalletId) ?? BigInt(0)) - amount);
-    if (transaction.type === "transfer") {
-      const transferAmount = amount < BigInt(0) ? -amount : amount;
-      if (transaction.fromWalletId) balances.set(transaction.fromWalletId, (balances.get(transaction.fromWalletId) ?? BigInt(0)) - transferAmount);
-      if (transaction.toWalletId) balances.set(transaction.toWalletId, (balances.get(transaction.toWalletId) ?? BigInt(0)) + transferAmount);
-    }
-  }
+  const balances = applyTransactionsToBalances(
+    new Map(wallets.items.map((wallet) => [wallet.id, BigInt(wallet.openingBalanceMinor)])),
+    transactions.items,
+  );
   return { ok: true as const, wallets: wallets.items.map((wallet) => ({ ...wallet, balanceMinor: (balances.get(wallet.id) ?? BigInt(0)).toString() })), transactions: transactions.items, goals: goals.items, categories };
 }
 

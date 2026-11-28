@@ -1,23 +1,24 @@
 import type { ReactNode } from "react";
-import styles from "./empty-state.module.css";
 
 export function EmptyState({
   title,
   description,
   action,
   icon,
+  size,
 }: {
   title: string;
-  description: string;
+  description?: string;
   action?: ReactNode;
   icon?: ReactNode;
+  size?: "sm";
 }) {
   return (
-    <div className={styles.root} role="status">
-      {icon ? <span className={styles.icon}>{icon}</span> : null}
-      <strong>{title}</strong>
-      <span>{description}</span>
-      {action ? <div className={styles.action}>{action}</div> : null}
+    <div className="ui-empty" data-size={size} role="status">
+      {icon ? <span className="ui-tile" aria-hidden="true">{icon}</span> : null}
+      <strong className="ui-empty-title">{title}</strong>
+      {description ? <span className="ui-empty-desc">{description}</span> : null}
+      {action ? <div className="ui-empty-action">{action}</div> : null}
     </div>
   );
 }

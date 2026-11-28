@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // Sponsoring documents go through a server action and may be up to 10 MB.
+  experimental: { serverActions: { bodySizeLimit: "11mb" } },
   async headers() {
     const securityHeaders = [
       { key: "X-Content-Type-Options", value: "nosniff" },

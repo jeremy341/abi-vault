@@ -2,8 +2,14 @@ import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import ResponsiveDashboardShell from "@/components/presentation/ResponsiveDashboardShell";
 import { FinanceCacheLifecycle } from "@/components/finance-cache-lifecycle";
+import { AccessProvider } from "@/components/auth/AccessProvider";
+import { Page } from "@/components/kit";
 import { ensureCurrentOrganizationData } from "@/lib/auth/bootstrap";
+import { getAccess } from "@/lib/auth/access";
 import { isLocalMode } from "@/lib/auth/local";
+import { getMyRestriction } from "@/lib/auth/restriction";
+import { requireClerkContext } from "@/lib/auth/session";
+import { RestrictedScreen } from "@/components/admin/RestrictedScreen";
 
 export default async function DashboardLayout({
   children,
@@ -11,11 +17,18 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }>) {
   if (isLocalMode()) {
+    const { organizationId } = await requireClerkContext();
+    const { restriction } = await getMyRestriction(organizationId);
+    if (restriction) return <RestrictedScreen restriction={restriction} canSignOut={false} />;
+    /* The local account's role is read from the database like any other, so each role can be tried. */
+    const access = await getAccess();
     return (
-      <ResponsiveDashboardShell>
-        <FinanceCacheLifecycle />
-        {children}
-      </ResponsiveDashboardShell>
+      <AccessProvider role={access.role} permissions={access.permissions} workspaces={access.workspaces}>
+        <ResponsiveDashboardShell>
+          <FinanceCacheLifecycle />
+          {children}
+        </ResponsiveDashboardShell>
+      </AccessProvider>
     );
   }
 
@@ -25,18 +38,21 @@ export default async function DashboardLayout({
     redirect("/sign-in");
   }
   if (orgId) await ensureCurrentOrganizationData();
+  if (orgId) {
+    const { restriction } = await getMyRestriction(orgId);
+    if (restriction) return <RestrictedScreen restriction={restriction} canSignOut />;
+  }
+  /* The role in the database decides; Clerk's role does not tell supervisors apart. */
+  const access = orgId ? await getAccess() : { role: null, permissions: [], workspaces: [] };
 
   return (
-    <ResponsiveDashboardShell>
-      <FinanceCacheLifecycle />
-      {orgId ? children : (
-        <main className="flex min-h-full items-center justify-center p-6">
-          <section className="w-full max-w-lg rounded-2xl border border-black/10 bg-white p-6 text-center shadow-sm dark:border-white/10 dark:bg-card">
-            <h1 className="text-lg font-semibold tracking-tight">Kein Arbeitsbereich ausgewählt</h1>
-            <p className="mt-2 text-sm text-muted-foreground">Bitte tritt dem Abi-Arbeitsbereich über einen Einladungslink bei oder wähle einen aktiven Arbeitsbereich aus.</p>
-          </section>
-        </main>
-      )}
-    </ResponsiveDashboardShell>
+    <AccessProvider role={access.role} permissions={access.permissions} workspaces={access.workspaces}>
+      <ResponsiveDashboardShell>
+        <FinanceCacheLifecycle />
+        {orgId ? children : (
+          <Page title="Kein Arbeitsbereich ausgewählt" width="narrow" description="Tritt dem Abi-Arbeitsbereich über einen Einladungslink bei oder wähle einen aktiven Arbeitsbereich aus." />
+        )}
+      </ResponsiveDashboardShell>
+    </AccessProvider>
   );
 }

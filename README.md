@@ -17,10 +17,17 @@ Never mix their credentials, databases, storage buckets, or deployments.
 - Fundraising and savings goals
 - Reports and CSV exports
 - Member roles and invitation links
+- Admin area: lock or ban members, activity per member, and a history of changes
 - Admin-only accounting periods
+- Bankverbindungen: optional, read-only bank transaction import for admins and
+  supervisors. Consent is explicit and revocable, imported transactions are
+  review suggestions only, students never see connected balances or
+  transactions, and card numbers are never stored.
 - Responsive desktop, tablet, and phone layouts
 
-Direct bank connections and Open Banking are intentionally deferred.
+Bankverbindungen is the product's bank-connection feature. The earlier
+GoCardless/Open Banking code stays dormant and is not part of this feature; see
+`docs/deferred/gocardless.md`.
 
 ## Architecture
 
@@ -32,6 +39,11 @@ Level Security, private receipt storage, and application data.
 The official deployment uses Clerk plus Supabase. The demo uses
 `ABI_VAULT_LOCAL_MODE=true`, a separate Supabase project, seeded sample data,
 and a fixed demo administrator. It does not require Clerk at runtime.
+
+Bankverbindungen belongs only in the official deployment. The public demo must
+not offer it or hold bank provider credentials, because it has no real bank data. Bank provider credentials are server-side secrets: never expose
+them through `NEXT_PUBLIC_*` variables, and encrypt stored connection data with
+`APP_ENCRYPTION_KEY`.
 
 ## Requirements
 
@@ -76,6 +88,34 @@ ABI_VAULT_LOCAL_MODE=false
 NEXT_PUBLIC_ABI_VAULT_LOCAL_MODE=false
 NEXT_PUBLIC_APP_URL=https://<official-domain>
 ```
+
+### Locks and bans
+
+An admin can lock a member for a while or ban them. The database enforces it: every policy and command
+asks whether the person is restricted, so sign-in sync, invitation links and the Clerk webhook cannot
+lift it. A restricted person can still sign in to Clerk, then only sees why they are blocked. A ban is
+tied to the account; revoke open invitation links, because a new account is not covered.
+
+The app needs the migrations `20261127000100_goal_contributions.sql` and
+`20261127000200_member_restrictions.sql`. Without the second one, protected actions are refused.
+
+Bankverbindungen is off by default. To enable it in the official deployment,
+add these server-side variables and run the bank migrations:
+
+```text
+ABI_VAULT_BANK_DATA_ENABLED=true
+ENABLE_BANKING_APP_ID=...
+ENABLE_BANKING_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
+ENABLE_BANKING_BASE_URL=https://api.enablebanking.com
+CRON_SECRET=...
+```
+
+Never prefix the Enable Banking private key with `NEXT_PUBLIC_`. See
+[docs/accounts/open-banking.md](docs/accounts/open-banking.md) for the Enable
+Banking terms, the consent flow and the demo provider. Before enabling, check that the consent text matches
+the data actually read, that bank provider credentials are set only as
+server-side secrets, and that a student account cannot reach any bank balance or
+transaction.
 
 Link and migrate only the intended official Supabase project:
 
@@ -192,6 +232,8 @@ NEXT_PUBLIC_APP_URL=https://<demo-domain>
 ```
 
 5. Deploy and verify the root page and every dashboard route before sharing it.
+   Confirm that the demo shows no Bankverbindungen entry point and holds no bank
+   provider credentials.
 
 ## Verification
 

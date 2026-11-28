@@ -1,0 +1,52 @@
+/* finance-periods: styles for this feature only. Use the --ui-* tokens; no raw colors. */
+
+.finance-period-item { min-width: 0; }
+.finance-period-item > .ui-row { min-width: 0; }
+.finance-period-check {
+  --ui-compact-gap: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-compact-gap);
+  min-width: 0;
+  padding: var(--ui-card-gap, 1rem) var(--card-pad, 1.5rem);
+  border-top: 1px solid var(--rule);
+  background: var(--bg-surface);
+}
+.finance-period-check > .ui-section-head { align-items: center; }
+.finance-period-check > .ui-section-head .ui-section-title { font-size: var(--fs-body); }
+.finance-period-check .ui-alert { align-items: flex-start; }
+.finance-period-check .ui-list { min-width: 0; }
+.finance-period-blockers .ui-row { min-height: 3.25rem; padding: 0.5rem 0; }
+.finance-period-blockers .ui-row:first-child { padding-top: 0; }
+.finance-period-blockers .ui-row-title { overflow: visible; white-space: normal; text-wrap: pretty; }
+.finance-period-blockers .ui-row-sub { overflow: visible; white-space: normal; }
+.finance-period-blockers > * + *::before { right: 0; left: 0; }
+.finance-period-check-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-compact-gap, 0.75rem);
+  padding-top: var(--ui-compact-gap, 0.75rem);
+  border-top: 1px solid var(--rule);
+}
+.finance-period-check-actions > span {
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-callout);
+  line-height: 1.5;
+}
+.finance-period-dialog-body { min-width: 0; }
+.finance-period-dialog-actions { flex-wrap: wrap; }
+
+@media (max-width: 767px) {
+  .finance-period-check { padding-inline: var(--card-pad, 1.125rem); }
+  .finance-period-check-actions { align-items: stretch; flex-direction: column; }
+  .finance-period-check-actions > .ui-btn { width: 100%; }
+  .finance-period-dialog-actions { align-items: stretch; flex-direction: column-reverse; }
+  .finance-period-dialog-actions > .ui-btn {
+    flex: 0 0 var(--ui-control-height, var(--h-control));
+    height: var(--ui-control-height, var(--h-control));
+    min-height: var(--ui-control-height, var(--h-control));
+    width: 100%;
+  }
+}

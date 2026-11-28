@@ -1,0 +1,494 @@
+/* finance-report: styles for this feature only. */
+
+.kassenbericht {
+  --ui-ink: var(--text);
+  --ui-muted-ink: var(--text-muted);
+  --ui-surface: var(--bg-raised);
+  --ui-surface-muted: var(--bg-surface);
+  --ui-border: var(--border);
+  --ui-border-subtle: var(--rule);
+  --ui-table-border: var(--rule);
+  --ui-card-radius: var(--r-panel);
+  --ui-control-radius: var(--r-control);
+  --ui-control-height: var(--h-control-lg);
+  --ui-card-gap: var(--h-control);
+  --ui-compact-gap: var(--h-control-sm);
+  --ui-meta-size: var(--fs-caption);
+  --ui-table-header-size: var(--fs-caption);
+  --ui-table-row-size: var(--fs-callout);
+}
+
+.kassenbericht__actions,
+.kassenbericht__period-controls {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--ui-compact-gap);
+}
+
+.kassenbericht__period-controls > .ui-field {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+
+.kassenbericht__period-controls > .ui-btn {
+  min-height: var(--ui-control-height);
+}
+
+.kassenbericht__print-heading {
+  display: grid;
+  gap: var(--ui-compact-gap);
+  padding: var(--ui-card-gap);
+  border-radius: calc(var(--ui-card-radius) * var(--corner-scale));
+  background: var(--ui-surface-muted);
+  color: var(--ui-ink);
+}
+
+.kassenbericht__print-heading p,
+.kassenbericht__print-heading h2 {
+  margin: 0;
+}
+
+.kassenbericht__print-heading h2 {
+  font-size: var(--fs-title-2);
+  line-height: 1.3;
+}
+
+.kassenbericht__class-name {
+  color: var(--ui-muted-ink);
+  font-size: var(--ui-meta-size);
+  font-weight: var(--w-semibold);
+}
+
+.kassenbericht__period-status {
+  align-items: flex-start;
+}
+
+.kassenbericht__section {
+  min-width: 0;
+}
+
+.kassenbericht__table-wrap {
+  min-width: 0;
+  overflow-x: auto;
+  border-radius: calc(var(--ui-control-radius) * var(--corner-scale));
+}
+
+.kassenbericht__table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--ui-ink);
+  font-size: var(--ui-table-row-size);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+.kassenbericht__table th,
+.kassenbericht__table td {
+  padding: var(--ui-compact-gap);
+  border-bottom: 1px solid var(--ui-table-border);
+  vertical-align: top;
+}
+
+.kassenbericht__table thead th {
+  color: var(--ui-muted-ink);
+  font-size: var(--ui-table-header-size);
+  font-weight: var(--w-medium);
+}
+
+.kassenbericht__table tbody th {
+  font-weight: var(--w-medium);
+}
+
+.kassenbericht__table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.kassenbericht__table [data-align="end"] {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.kassenbericht__register-table,
+.kassenbericht__counts-table {
+  min-width: 48rem;
+}
+
+.kassenbericht__category-table {
+  max-width: 40rem;
+}
+
+.kassenbericht__bookings-table {
+  min-width: 58rem;
+}
+
+.kassenbericht__booking-title {
+  overflow-wrap: anywhere;
+}
+
+.kassenbericht__amount {
+  font-family: var(--font-code);
+  white-space: nowrap;
+}
+
+.kassenbericht__receipt-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ui-control-height);
+  padding-inline: var(--ui-compact-gap);
+  border-radius: var(--r-pill);
+  background: var(--ui-surface-muted);
+  color: var(--ui-ink);
+  font-weight: var(--w-medium);
+  white-space: nowrap;
+}
+
+.kassenbericht__receipt-status[data-status="Geprüft"] {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.kassenbericht__receipt-status[data-status="Zu prüfen"] {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.kassenbericht__receipt-status[data-status="Ungültig"],
+.kassenbericht__receipt-status[data-status="Beleg fehlt"] {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.kassenbericht__open-list {
+  display: grid;
+  gap: var(--ui-compact-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kassenbericht__open-list li {
+  display: grid;
+  grid-template-columns: minmax(9rem, auto) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--ui-compact-gap);
+  padding: var(--ui-card-gap);
+  border-radius: calc(var(--ui-control-radius) * var(--corner-scale));
+  background: var(--ui-surface-muted);
+}
+
+.kassenbericht__open-copy {
+  display: grid;
+  min-width: 0;
+  gap: var(--ui-compact-gap);
+}
+
+.kassenbericht__open-copy strong,
+.kassenbericht__open-copy span {
+  overflow-wrap: anywhere;
+}
+
+.kassenbericht__open-copy small,
+.kassenbericht__note {
+  color: var(--ui-muted-ink);
+}
+
+.kassenbericht__signatures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-card-gap);
+  padding-block: var(--ui-card-gap);
+}
+
+.kassenbericht__signatures > div {
+  display: grid;
+  gap: var(--ui-compact-gap);
+  min-width: 0;
+}
+
+.kassenbericht__signature-line {
+  height: var(--h-control);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.kassenbericht__signatures > div > span:last-child {
+  color: var(--ui-muted-ink);
+  font-size: var(--ui-meta-size);
+}
+
+.kassenbericht__checksum {
+  display: grid;
+  gap: var(--ui-compact-gap);
+  padding-top: var(--ui-card-gap);
+  border-top: 1px solid var(--ui-border);
+  color: var(--ui-muted-ink);
+  font-size: var(--ui-meta-size);
+}
+
+.kassenbericht__checksum p {
+  margin: 0;
+}
+
+.kassenbericht__checksum strong {
+  color: var(--ui-ink);
+}
+
+.kassenbericht__checksum code {
+  color: var(--ui-ink);
+  font-family: var(--font-code);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.kassenbericht__checksum details summary {
+  min-height: var(--ui-control-height);
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.kassenbericht__checksum-full {
+  display: block;
+  padding-top: var(--ui-compact-gap);
+}
+
+.kassenbericht__checksum-print {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .kassenbericht__actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .kassenbericht__actions > .ui-btn {
+    width: 100%;
+  }
+
+  .kassenbericht__period-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .kassenbericht__period-controls > .ui-field,
+  .kassenbericht__period-controls > .ui-btn {
+    width: 100%;
+  }
+
+  .kassenbericht__table-wrap {
+    overflow: visible;
+  }
+
+  .kassenbericht__table,
+  .kassenbericht__table tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .kassenbericht__table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .kassenbericht__table tbody {
+    display: grid;
+    gap: var(--ui-compact-gap);
+  }
+
+  .kassenbericht__table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--ui-compact-gap);
+    padding: var(--ui-card-gap);
+    border-radius: calc(var(--ui-control-radius) * var(--corner-scale));
+    background: var(--ui-surface-muted);
+  }
+
+  .kassenbericht__table tbody th,
+  .kassenbericht__table tbody td {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ui-compact-gap);
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .kassenbericht__table tbody th::before,
+  .kassenbericht__table tbody td::before {
+    content: attr(data-label);
+    color: var(--ui-muted-ink);
+    font-size: var(--ui-meta-size);
+    font-weight: var(--w-regular);
+    text-align: inherit;
+  }
+
+  .kassenbericht__table [data-align="end"] {
+    align-items: flex-end;
+    text-align: right;
+  }
+
+  .kassenbericht__table [data-label="Titel"] {
+    grid-column: 1 / -1;
+  }
+
+  .kassenbericht__table [data-label="Titel"] .kassenbericht__booking-title {
+    font-weight: var(--w-semibold);
+  }
+
+  .kassenbericht__receipt-status {
+    min-height: auto;
+    width: fit-content;
+    padding: 0;
+    background: none !important;
+  }
+
+  .kassenbericht__register-table,
+  .kassenbericht__counts-table,
+  .kassenbericht__bookings-table {
+    min-width: 0;
+  }
+
+  .kassenbericht__open-list li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kassenbericht__signatures {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  body:has(.kassenbericht) {
+    background: Canvas !important;
+    color: CanvasText !important;
+  }
+
+  body:has(.kassenbericht) .shell {
+    display: block !important;
+    min-height: 0 !important;
+  }
+
+  body:has(.kassenbericht) .shell-side,
+  body:has(.kassenbericht) .shell-dock,
+  body:has(.kassenbericht) .shell-sheet,
+  body:has(.kassenbericht) .shell-skip,
+  body:has(.kassenbericht) .ui-page-head,
+  body:has(.kassenbericht) .ui-loading-status,
+  body:has(.kassenbericht) .kassenbericht__period-selector,
+  body:has(.kassenbericht) .kassenbericht__actions,
+  body:has(.kassenbericht) .kassenbericht__checksum details {
+    display: none !important;
+  }
+
+  body:has(.kassenbericht) .shell-main {
+    padding: 0 !important;
+  }
+
+  body:has(.kassenbericht) .kassenbericht,
+  body:has(.kassenbericht) .kassenbericht * {
+    color: CanvasText !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    -webkit-print-color-adjust: economy;
+    print-color-adjust: economy;
+  }
+
+  body:has(.kassenbericht) .kassenbericht {
+    width: 100% !important;
+    max-width: none !important;
+    padding: 0 !important;
+    background: Canvas !important;
+  }
+
+  body:has(.kassenbericht) .kassenbericht__print-heading,
+  body:has(.kassenbericht) .kassenbericht__open-list li,
+  body:has(.kassenbericht) .kassenbericht__table tbody tr,
+  body:has(.kassenbericht) .kassenbericht__receipt-status {
+    background: Canvas !important;
+  }
+
+  body:has(.kassenbericht) .kassenbericht__print-heading {
+    break-after: avoid-page;
+  }
+
+  body:has(.kassenbericht) .kassenbericht__table-wrap {
+    overflow: visible !important;
+  }
+
+  body:has(.kassenbericht) .kassenbericht__table,
+  body:has(.kassenbericht) .kassenbericht__table tbody {
+    display: table !important;
+    width: 100% !important;
+  }
+
+  body:has(.kassenbericht) .kassenbericht__table thead {
+    position: static !important;
+    display: table-header-group !important;
+    width: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+    clip-path: none !important;
+  }
+
+  body:has(.kassenbericht) .kassenbericht__table tbody tr {
+    display: table-row !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  body:has(.kassenbericht) .kassenbericht__table tbody th,
+  body:has(.kassenbericht) .kassenbericht__table tbody td {
+    display: table-cell !important;
+    padding: 0.4rem 0.25rem !important;
+    border-bottom: 1px solid CanvasText !important;
+    background: Canvas !important;
+    font-size: var(--ui-meta-size) !important;
+  }
+
+  body:has(.kassenbericht) .kassenbericht__table tbody th::before,
+  body:has(.kassenbericht) .kassenbericht__table tbody td::before {
+    content: none !important;
+  }
+
+  body:has(.kassenbericht) .kassenbericht__register-table,
+  body:has(.kassenbericht) .kassenbericht__counts-table,
+  body:has(.kassenbericht) .kassenbericht__bookings-table {
+    min-width: 0 !important;
+  }
+
+  body:has(.kassenbericht) .kassenbericht__signatures,
+  body:has(.kassenbericht) .kassenbericht__open-list li {
+    break-inside: avoid-page;
+    page-break-inside: avoid;
+  }
+
+  body:has(.kassenbericht) .kassenbericht__receipt-status {
+    display: inline !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+  }
+
+  body:has(.kassenbericht) .kassenbericht__checksum-print {
+    display: block !important;
+  }
+
+  body:has(.kassenbericht) .kassenbericht__checksum {
+    break-inside: avoid-page;
+  }
+}

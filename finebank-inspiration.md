@@ -17,7 +17,7 @@ The shared link opens the Finebank cover page. It presents a large financial-man
 - Rounded cards with restrained shadows
 - Repeated financial patterns: balance, accounts, expenses, goals, transactions, and statistics
 
-## What works for Abi Manager
+## What works for Abi Vault
 
 The strongest idea to borrow is the information architecture:
 
@@ -27,7 +27,7 @@ The strongest idea to borrow is the information architecture:
 4. Separate areas for goals, receipts, expenses, and settings
 5. A clear active navigation state
 
-This fits Abi Manager because users need to answer three questions quickly:
+This fits Abi Vault because users need to answer three questions quickly:
 
 - How much money is available?
 - What recently came in or went out?
@@ -35,7 +35,7 @@ This fits Abi Manager because users need to answer three questions quickly:
 
 ## What we should change
 
-Finebank is designed like a commercial banking product. Abi Manager is a shared class-finance workspace, so we should simplify it:
+Finebank is designed like a commercial banking product. Abi Vault is a shared class-finance workspace, so we should simplify it:
 
 - Replace bank accounts and credit cards with committee funds and periods
 - Replace personal spending categories with class expenses and income sources
@@ -45,7 +45,7 @@ Finebank is designed like a commercial banking product. Abi Manager is a shared 
 - Show the current finance period and committee name prominently
 - Use language students understand: “Money in”, “Money out”, “Receipts missing”, and “Goal progress”
 
-## Recommended Abi Manager adaptation
+## Recommended Abi Vault adaptation
 
 ### Navigation
 
@@ -81,7 +81,7 @@ Bottom row:
 
 ### Visual direction
 
-Keep the structure and clarity of Finebank, but reduce the density. Abi Manager should feel like a calm committee tool, not a professional bank terminal.
+Keep the structure and clarity of Finebank, but reduce the density. Abi Vault should feel like a calm committee tool, not a professional bank terminal.
 
 ## Avoid copying
 
@@ -93,4 +93,4 @@ Keep the structure and clarity of Finebank, but reduce the density. Abi Manager 
 
 ## Decision
 
-Use Finebank primarily for navigation, dashboard hierarchy, table structure, and information density. Use Abi Manager’s own black, white, and gray design tokens, with one carefully chosen accent color for status and actions.
+Use Finebank primarily for navigation, dashboard hierarchy, table structure, and information density. Use Abi Vault’s own black, white, and gray design tokens, with one carefully chosen accent color for status and actions.

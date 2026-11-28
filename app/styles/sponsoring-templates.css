@@ -1,0 +1,174 @@
+/* Sponsoring templates: page, editor preview, and the compact company detail section. */
+
+.sponsor-template-editor-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(16rem, 0.9fr);
+  align-items: start;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.sponsor-template-editor-grid > *,
+.sponsor-template-preview,
+.sponsor-template-use {
+  min-width: 0;
+}
+
+.sponsor-template-body-input {
+  min-height: 14rem;
+  resize: vertical;
+  font-size: max(1rem, var(--fs-input));
+}
+
+.sponsor-template-help,
+.sponsor-template-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.sponsor-template-placeholder-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.sponsor-template-placeholder-buttons > .ui-btn,
+.sponsor-template-use-actions > .ui-btn {
+  min-height: max(2.75rem, var(--ui-control-height, var(--h-control)));
+}
+
+.sponsor-template-placeholder-help {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.375rem 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+  font-size: var(--ui-meta-size, var(--fs-callout));
+}
+
+.sponsor-template-placeholder-help > li {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 0.125rem;
+}
+
+.sponsor-template-placeholder-help code,
+.sponsor-template-placeholder-buttons code {
+  color: var(--text);
+  font-family: var(--font-code);
+  font-size: var(--fs-caption);
+}
+
+.sponsor-template-preview,
+.sponsor-template-use {
+  padding: 1rem;
+  border-radius: calc(var(--ui-card-radius, var(--r-panel)) * var(--corner-scale));
+  corner-shape: var(--corner);
+  background: var(--bg-surface);
+}
+
+.sponsor-template-preview-subject {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sponsor-template-preview-subject > p {
+  color: var(--text);
+  font-weight: var(--w-medium);
+}
+
+.sponsor-template-preview-text {
+  max-height: min(48dvh, 34rem);
+  min-height: 10rem;
+  overflow: auto;
+  margin: 0;
+  padding: 0.875rem;
+  border-radius: calc(var(--ui-control-radius, var(--r-control)) * var(--corner-scale));
+  background: var(--bg-raised);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sponsor-template-use {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.sponsor-template-use .ui-field {
+  gap: 0.375rem;
+}
+
+.sponsor-template-filled-text {
+  max-height: 14rem;
+  min-height: 9rem;
+  overflow: auto;
+  resize: vertical;
+  font-size: max(1rem, var(--fs-input));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sponsor-template-use-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.sponsor-template-copy-status {
+  color: var(--text-muted);
+  font-size: var(--ui-meta-size, var(--fs-callout));
+}
+
+.sponsor-template-row {
+  align-items: flex-start;
+}
+
+.sponsor-template-row .ui-row-title {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+@media (max-width: 767px) {
+  .sponsor-templates-page .ui-page-actions > .ui-btn,
+  .sponsor-templates-page .ui-empty-action > .ui-btn,
+  .sponsor-templates-page .ui-tabs > .ui-tab,
+  .sponsor-templates-page .ui-row-actions > .ui-btn,
+  .sponsor-dialog .ui-modal-head > .ui-btn {
+    min-height: max(2.75rem, var(--ui-control-height, var(--h-control)));
+  }
+
+  .sponsor-templates-page .ui-row-actions > .ui-btn {
+    min-width: max(2.75rem, var(--ui-control-height, var(--h-control)));
+  }
+
+  .sponsor-template-editor-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .sponsor-template-preview-text {
+    max-height: 34dvh;
+    min-height: 8rem;
+  }
+
+  .sponsor-template-placeholder-buttons > .ui-btn,
+  .sponsor-template-use-actions > .ui-btn {
+    flex: 1 1 calc(50% - 0.5rem);
+  }
+
+  .sponsor-template-use-actions > .ui-btn {
+    justify-content: center;
+  }
+}

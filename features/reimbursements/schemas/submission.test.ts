@@ -157,4 +157,3 @@ describe("reimbursement submission validation", () => {
     if (fallback.ok) expect(fallback.data.receiptName).toBe("Beleg.pdf");
   });
 });
-

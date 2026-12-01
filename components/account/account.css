@@ -1,0 +1,31 @@
+.av-account-trigger, .av-account-action, .av-account-back {
+  display: inline-flex; min-width: 0; min-height: 2.75rem; align-items: center; gap: .625rem;
+  padding: .375rem .625rem; color: var(--text); background: transparent; border: 0;
+  border-radius: var(--r-control); text-decoration: none; font: inherit; text-align: start; cursor: pointer;
+}
+.av-account-trigger { width: 100%; font-size: var(--fs-callout); font-weight: var(--w-medium); }
+.av-account-trigger:hover, .av-account-trigger[aria-expanded="true"], .av-account-action:hover, .av-account-back:hover { background: var(--fill); }
+.av-account-trigger:focus-visible, .av-account-action:focus-visible, .av-account-back:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.av-account-avatar { width: 2rem; height: 2rem; flex: none; display: grid; place-items: center; overflow: hidden; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); font-size: var(--fs-caption); font-weight: var(--w-semibold); }
+.av-account-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.av-account-chevron { margin-inline-start: auto; width: .875rem; height: .875rem; color: var(--text-muted); flex-shrink: 0; }
+.av-account-inline { min-width: 0; width: 100%; }
+.av-account-inline > .av-account-trigger[aria-expanded="true"] .av-account-chevron { transform: rotate(180deg); }
+.av-account-identity { display: grid; gap: .125rem; padding: .5rem .625rem; overflow-wrap: anywhere; }
+.av-account-identity strong { color: var(--text); font-weight: var(--w-semibold); }
+.av-account-identity span, .av-account-local, .av-account-placeholder { color: var(--text-muted); font-size: var(--fs-callout); }
+.av-account-popup { width: min(17rem, calc(100vw - 1rem)); max-width: var(--available-width); max-height: min(25rem, var(--available-height)); overflow-y: auto; overscroll-behavior: contain; }
+.av-account-action { display: flex; width: 100%; font-size: var(--fs-callout); overflow-wrap: anywhere; }
+.av-account-action > span { min-width: 0; }
+.av-account-action > svg, .av-account-back > svg, .av-account-placeholder > svg { width: 1.125rem; height: 1.125rem; flex-shrink: 0; }
+.av-account-action:disabled { cursor: wait; opacity: .65; }
+.av-account-actions { margin-top: .25rem; padding: .25rem; border-radius: var(--r-card); background: var(--bg-surface); }
+.av-account-error { margin: .25rem .625rem; color: var(--danger); font-size: var(--fs-caption); }
+.shell[data-presentation="tablet"] .av-account-trigger { width: 2.75rem; justify-content: center; padding: .375rem; }
+.shell[data-presentation="tablet"] .av-account-trigger :is(.av-account-label,.av-account-chevron) { display: none; }
+.av-account-page { box-sizing: border-box; width: min(100%, 56rem); margin-inline: auto; padding: max(1.25rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(2rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+.av-account-page h1 { margin: 1rem 0 1.5rem; font-size: clamp(1.75rem,4vw,2.5rem); line-height: 1.1; font-weight: var(--w-semibold); letter-spacing: -.035em; }
+.av-account-back { margin-inline-start: -.625rem; color: var(--text-muted); font-size: var(--fs-callout); }
+.av-account-page :is(.av-clerk-root,.av-clerk-card-box,.av-clerk-card) { width: 100%; max-width: 100%; min-width: 0; }
+.av-account-page .av-clerk-profile-scroll { max-height: none; overflow: visible; }
+@media (max-width: 47.99rem) { .av-account-page :is(input,select,textarea) { font-size: max(16px,1rem); } }

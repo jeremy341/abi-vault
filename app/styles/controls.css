@@ -53,7 +53,8 @@
   }
   .ui-popup-position .ui-search-select-popup,
   .ui-popup-position .ui-options {
-    max-height: min(20rem, calc(100dvh - 2rem));
+    max-height: min(20rem, var(--available-height, 100dvh), calc(100dvh - 2rem));
+    overscroll-behavior-y: contain;
     overflow-y: auto;
   }
   .ui-option {
@@ -185,9 +186,9 @@
   input[type="checkbox"]:not(.ui-switch) { width: 1.375rem; height: 1.375rem; }
 }
 
-/* Three steppers do not fit side by side on a narrow phone. */
+/* Leave room between the two touch targets for the count, including inside sheets. */
 @media (max-width: 480px) {
-  .ui-denoms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ui-denoms { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.75rem), 1fr)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -24,3 +24,8 @@ export function signInDestination(value: string | string[] | undefined): string 
     return DEFAULT_DESTINATION;
   }
 }
+
+/** Only ordinary entry visits may skip the widget; Clerk owns all continuation steps. */
+export function isBaseAuthEntry(steps: string[] | undefined, query: Record<string, unknown>) {
+  return !steps?.length && !Object.keys(query).some(key => key.startsWith("__clerk") || key === "ticket");
+}

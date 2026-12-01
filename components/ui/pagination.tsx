@@ -14,27 +14,26 @@ export function Pagination({
   className = "",
 }: PaginationProps) {
   return (
-    <div className={`ui-pagination-buttons ${className}`}>
+    <div role="group" aria-label="Seitennavigation" className={`ui-pagination-buttons ${className}`}>
       <button
         type="button"
         aria-label="Vorherige Seite"
-        disabled={page === 1}
+        disabled={page <= 1}
         onClick={() => onPageChange(page - 1)}
       >
         <ChevronLeft aria-hidden="true" />
       </button>
-      <button
-        type="button"
+      <span
         className="ui-pagination-current"
-        aria-label={`Aktuelle Seite ${page}`}
+        aria-label={`Seite ${page} von ${pageCount}`}
         aria-current="page"
       >
-        {page}
-      </button>
+        {page} / {pageCount}
+      </span>
       <button
         type="button"
         aria-label="Nächste Seite"
-        disabled={page === pageCount}
+        disabled={page >= pageCount}
         onClick={() => onPageChange(page + 1)}
       >
         <ChevronRight aria-hidden="true" />

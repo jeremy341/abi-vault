@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { signInDestination } from "./sign-in-destination";
+import { isBaseAuthEntry, signInDestination } from "./sign-in-destination";
 
 describe("sign-in destination", () => {
   it("preserves internal destinations, including invitations and deep links", () => {
@@ -15,5 +15,15 @@ describe("sign-in destination", () => {
     "/sign-up?redirect_url=/dashboard", "/dashboard/../sign-in",
   ])("falls back for a missing, external or looping destination (%j)", (value) => {
     expect(signInDestination(value)).toBe("/dashboard");
+  });
+});
+
+describe("entry vs. continuation steps", () => {
+  it("only skips the widget on an ordinary initial entry", () => {
+    expect(isBaseAuthEntry(undefined, { redirect_url: "/join/abc" })).toBe(true);
+    expect(isBaseAuthEntry(["verify-email-address"], {})).toBe(false);
+    expect(isBaseAuthEntry(["sso-callback"], {})).toBe(false);
+    expect(isBaseAuthEntry([], { __clerk_ticket: "example" })).toBe(false);
+    expect(isBaseAuthEntry([], { ticket: "example" })).toBe(false);
   });
 });

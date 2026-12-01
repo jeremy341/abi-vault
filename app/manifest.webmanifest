@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "Abi Vault",
+  "short_name": "Abi Vault",
+  "lang": "de",
+  "description": "Klassenfinanzen, Kassen, Belege und Sparziele gemeinsam verwalten.",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/icons/abi-vault-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/abi-vault-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

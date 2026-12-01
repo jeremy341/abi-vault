@@ -1,3 +1,7 @@
+:global(.dark) .addArtwork {
+  filter: invert(1);
+}
+
 .card {
   isolation: isolate;
   --tilt-x: 0deg;

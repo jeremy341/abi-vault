@@ -67,7 +67,7 @@ export default function AccountCard({
           fill
           loading="eager"
           sizes="(min-width: 2200px) 440px, (min-width: 1024px) 340px, min(340px, 100vw)"
-          className="absolute inset-0 h-full w-full object-fill dark:invert"
+          className={`${styles.addArtwork} absolute inset-0 h-full w-full object-fill`}
         />
       ) : (
         <div

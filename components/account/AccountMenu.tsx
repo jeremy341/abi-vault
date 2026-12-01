@@ -4,18 +4,35 @@ import { useClerk, useSession, useSessionList, useUser } from "@clerk/nextjs";
 import { useAccess } from "@/components/auth/AccessProvider";
 import { AccountMenuView, type Placement } from "./AccountMenuView";
 
-export default function AccountMenu({ placement = "sidebar" }: { placement?: Placement }) {
+type Props = {
+  placement?: Placement;
+  closeSheetForProfile?: (openProfile: () => void) => void;
+};
+
+export default function AccountMenu({ placement = "sidebar", closeSheetForProfile }: Props) {
   const { localMode } = useAccess();
-  return localMode ? <span className="av-account-local">Lokales Konto</span> : <ClerkAccountMenu placement={placement} />;
+  return localMode ? <span className="av-account-local">Lokales Konto</span> : <ClerkAccountMenu placement={placement} closeSheetForProfile={closeSheetForProfile} />;
 }
 
-function ClerkAccountMenu({ placement }: { placement: Placement }) {
-  const { signOut } = useClerk();
+function ClerkAccountMenu({ placement, closeSheetForProfile }: Props & { placement: Placement }) {
+  const { signOut, openUserProfile } = useClerk();
   const { user, isLoaded } = useUser();
   const { session } = useSession();
   const { sessions, setActive } = useSessionList();
 
+  // Let Clerk own the modal, its subpages and any security/reverification
+  // layers. An app dialog around an embedded UserProfile would trap its portals.
+  function openProfile() {
+    openUserProfile({ appearance: { elements: {
+      modalBackdrop: "av-clerk-modal-backdrop av-account-dialog-overlay",
+      modalContent: "av-clerk-modal av-account-dialog",
+      cardBox: "av-clerk-card-box av-account-dialog-body",
+      modalCloseButton: "av-clerk-modal-close av-account-dialog-close",
+    } } });
+  }
+
   return <AccountMenuView
+    onProfile={closeSheetForProfile ? () => closeSheetForProfile(openProfile) : openProfile}
     placement={placement}
     state={!isLoaded || (user && !session) ? "loading" : user ? "active" : "signed-out"}
     name={user?.fullName || user?.username || user?.primaryEmailAddress?.emailAddress || "Mein Konto"}

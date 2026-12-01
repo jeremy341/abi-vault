@@ -10,6 +10,7 @@ export type PeriodCloseErrorCode =
   | "NOT_FOUND"
   | "PERIOD_HAS_OPEN_ITEMS"
   | "PERIOD_NOT_OPEN"
+  | "PERIOD_NOT_ENDED"
   | "PERIOD_NOT_LOCKED"
   | "LOCK_REASON_REQUIRED"
   | "UNLOCK_REASON_REQUIRED"
@@ -44,6 +45,9 @@ function databaseFailure(error: { code?: string; message?: string }, operation: 
   }
   if (error.code === "55000" && error.message === "PERIOD_HAS_OPEN_ITEMS") {
     return failure("PERIOD_HAS_OPEN_ITEMS", "Der Zeitraum hat noch offene Punkte und kann nicht regulär abgeschlossen werden.");
+  }
+  if (error.code === "55000" && error.message === "PERIOD_NOT_ENDED") {
+    return failure("PERIOD_NOT_ENDED", "Der Buchungszeitraum kann erst nach Monatsende abgeschlossen werden.");
   }
   if (error.code === "55000" && error.message === "PERIOD_NOT_OPEN") {
     return failure("PERIOD_NOT_OPEN", "Der Buchungszeitraum ist nicht mehr offen.");

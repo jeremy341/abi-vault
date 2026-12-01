@@ -59,6 +59,21 @@ export type AccountingPeriodListItem = {
   lockedAt: string | null;
   lockedByName: string | null;
   lockReason: string | null;
+  /** First instant of the following month in the committee's timezone. */
+  closesAt: string;
+  monthEnded: boolean;
+};
+
+type AccountingPeriodListRow = {
+  id: string;
+  year: number;
+  month: number;
+  status: AccountingPeriodListItem["status"];
+  locked_at: string | null;
+  locked_by: string | null;
+  lock_reason: string | null;
+  closes_at: string;
+  month_ended: boolean;
 };
 
 type FinanceControlRpcRow = {
@@ -659,15 +674,13 @@ export async function listCashCountsForCurrentOrganization() {
 export async function listAccountingPeriodsForCurrentOrganization() {
   const context = await requirePermission("lockPeriods");
   const supabase = await createSupabaseServerClient();
-  const { data: periods, error } = await supabase
-    .from("accounting_periods")
-    .select("id, year, month, status, locked_at, locked_by, lock_reason")
-    .eq("organization_id", context.organizationId)
-    .order("year", { ascending: false })
-    .order("month", { ascending: false });
+  const { data, error } = await supabase.rpc("list_accounting_periods_with_close_window", {
+    p_organization_id: context.organizationId,
+  });
   if (error) return { ok: false as const, error: "DATABASE_ERROR" as const };
 
-  const lockedByIds = [...new Set((periods ?? []).map((period) => period.locked_by).filter(Boolean))];
+  const periods = (data ?? []) as AccountingPeriodListRow[];
+  const lockedByIds = [...new Set(periods.flatMap((period) => period.locked_by ? [period.locked_by] : []))];
   const { data: profiles, error: profileError } = lockedByIds.length
     ? await supabase.from("profiles").select("clerk_user_id, display_name, email").in("clerk_user_id", lockedByIds)
     : { data: [] as { clerk_user_id: string; display_name: string; email: string }[], error: null };
@@ -676,7 +689,7 @@ export async function listAccountingPeriodsForCurrentOrganization() {
 
   return {
     ok: true as const,
-    items: (periods ?? []).map((period): AccountingPeriodListItem => ({
+    items: periods.map((period): AccountingPeriodListItem => ({
       id: period.id,
       year: period.year,
       month: period.month,
@@ -684,6 +697,8 @@ export async function listAccountingPeriodsForCurrentOrganization() {
       lockedAt: period.locked_at,
       lockedByName: period.locked_by ? profileMap.get(period.locked_by) ?? "Unbekannt" : null,
       lockReason: period.lock_reason,
+      closesAt: period.closes_at,
+      monthEnded: period.month_ended,
     })),
   };
 }

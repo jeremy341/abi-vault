@@ -37,13 +37,35 @@ describe("period close validation", () => {
       pendingReceipts: { count: 1, examples: [periodId] },
       missingReceipts: { count: 0, examples: [] },
       pendingBankSuggestions: { count: 2, examples: [periodId] },
+      closesAt: "2027-01-01T00:00:00Z",
+      monthEnded: true,
       canLock: false,
     }).success).toBe(true);
     expect(periodCloseCheckResultSchema.safeParse({
       pendingReceipts: { count: -1, examples: [] },
       missingReceipts: { count: 0, examples: [] },
       pendingBankSuggestions: { count: 0, examples: [] },
+      closesAt: "2027-01-01T00:00:00Z",
+      monthEnded: true,
       canLock: true,
+    }).success).toBe(false);
+  });
+
+  it("only marks a month ready when its close time has passed and no items are open", () => {
+    const noItems = { count: 0, examples: [] };
+    const check = {
+      pendingReceipts: noItems,
+      missingReceipts: noItems,
+      pendingBankSuggestions: noItems,
+      closesAt: "2026-12-31T23:00:00+00:00",
+    };
+
+    expect(periodCloseCheckResultSchema.safeParse({ ...check, monthEnded: false, canLock: false }).success).toBe(true);
+    expect(periodCloseCheckResultSchema.safeParse({ ...check, monthEnded: false, canLock: true }).success).toBe(false);
+    expect(periodCloseCheckResultSchema.safeParse({ ...check, monthEnded: true, canLock: true }).success).toBe(true);
+    expect(periodCloseCheckResultSchema.safeParse({ ...check, monthEnded: true, canLock: false }).success).toBe(false);
+    expect(periodCloseCheckResultSchema.safeParse({
+      ...check, closesAt: "not-an-instant", monthEnded: true, canLock: true,
     }).success).toBe(false);
   });
 });

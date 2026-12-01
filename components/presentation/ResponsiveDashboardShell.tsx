@@ -178,7 +178,7 @@ function PhoneNavigation({ pathname, currentHref, items, active, workspaces }: {
   );
 }
 
-export default function ResponsiveDashboardShell({ children }: { children: ReactNode }) {
+export default function ResponsiveDashboardShell({ children, showReimbursements }: { children: ReactNode; showReimbursements: boolean }) {
   const { can, workspaces } = useAccess();
   const mode = usePresentationMode();
   const pathname = usePathname();
@@ -189,7 +189,7 @@ export default function ResponsiveDashboardShell({ children }: { children: React
 
   const active = workspaceOfPath(pathname);
   const { home, items } = workspaceNavigation[active];
-  const visibleItems = items.filter((item) => can(item.permission));
+  const visibleItems = items.filter((item) => can(item.permission) && (item.permission !== "viewReimbursements" || showReimbursements));
   const currentHref = visibleItems
     .map((item) => item.href)
     .filter((href) => pathname === href || (href !== home && pathname.startsWith(`${href}/`)))

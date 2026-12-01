@@ -5,6 +5,7 @@ import { FinanceCacheLifecycle } from "@/components/finance-cache-lifecycle";
 import { AccessProvider } from "@/components/auth/AccessProvider";
 import { Page } from "@/components/kit";
 import { ensureCurrentOrganizationData } from "@/lib/auth/bootstrap";
+import { reimbursementsAvailable } from "@/features/reimbursements/data/access";
 import { getAccess } from "@/lib/auth/access";
 import { isLocalMode } from "@/lib/auth/local";
 import { getMyRestriction } from "@/lib/auth/restriction";
@@ -24,7 +25,7 @@ export default async function DashboardLayout({
     const access = await getAccess();
     return (
       <AccessProvider role={access.role} permissions={access.permissions} workspaces={access.workspaces}>
-        <ResponsiveDashboardShell>
+        <ResponsiveDashboardShell showReimbursements={reimbursementsAvailable()}>
           <FinanceCacheLifecycle />
           {children}
         </ResponsiveDashboardShell>
@@ -47,7 +48,7 @@ export default async function DashboardLayout({
 
   return (
     <AccessProvider role={access.role} permissions={access.permissions} workspaces={access.workspaces}>
-      <ResponsiveDashboardShell>
+      <ResponsiveDashboardShell showReimbursements={reimbursementsAvailable()}>
         <FinanceCacheLifecycle />
         {orgId ? children : (
           <Page title="Kein Arbeitsbereich ausgewählt" width="narrow" description="Tritt dem Abi-Arbeitsbereich über einen Einladungslink bei oder wähle einen aktiven Arbeitsbereich aus." />

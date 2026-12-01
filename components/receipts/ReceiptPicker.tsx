@@ -5,10 +5,10 @@ import { useRef, useState, type ChangeEvent } from "react";
 import { Button, Tile } from "@/components/kit";
 
 const TYPES = ["application/pdf", "image/jpeg", "image/png"];
-const MAX_BYTES = 5 * 1024 * 1024;
+
 
 /** Choose a photo or file for a receipt. On a phone the system offers the camera. */
-export function ReceiptPicker({ file, onChange, disabled }: { file: File | null; onChange: (file: File | null) => void; disabled?: boolean }) {
+export function ReceiptPicker({ file, onChange, disabled, maxMiB = 5 }: { file: File | null; onChange: (file: File | null) => void; disabled?: boolean; maxMiB?: number }) {
   const input = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState("");
 
@@ -18,7 +18,7 @@ export function ReceiptPicker({ file, onChange, disabled }: { file: File | null;
     event.target.value = "";
     if (!next) return;
     if (!TYPES.includes(next.type)) return setProblem("Nur PDF, JPG oder PNG.");
-    if (next.size > MAX_BYTES) return setProblem("Die Datei ist größer als 5 MB.");
+    if (next.size > maxMiB * 1024 * 1024) return setProblem(`Die Datei ist größer als ${maxMiB} MB.`);
     setProblem("");
     onChange(next);
   }
@@ -39,7 +39,7 @@ export function ReceiptPicker({ file, onChange, disabled }: { file: File | null;
         <button type="button" className="ui-dropzone" onClick={() => input.current?.click()} disabled={disabled}>
           <Upload aria-hidden="true" />
           <b>Foto oder Datei wählen</b>
-          <span>PDF, JPG oder PNG bis 5 MB</span>
+          <span>PDF, JPG oder PNG bis {maxMiB} MB</span>
         </button>
       )}
       {problem ? <span className="ui-error-text" role="alert">{problem}</span> : null}

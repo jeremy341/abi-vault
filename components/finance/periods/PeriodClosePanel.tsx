@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, CircleCheck, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useId, useState } from "react";
+import { AlertTriangle, ChevronDown, CircleCheck, RefreshCw } from "lucide-react";
 import { Alert, Badge, Button, Field, List, ModalBody, ModalCancel, ModalFooter, ModalHeader, Row, Section, Status } from "@/components/kit";
 import { Dialog } from "@/components/ui/dialog";
 import { useAccess } from "@/components/auth/AccessProvider";
@@ -55,10 +55,15 @@ function PeriodCloseItems({ check }: { check: PeriodCloseCheck }) {
   );
 }
 
-function PeriodCloseSummary({ check }: { check: PeriodCloseCheck }) {
+function PeriodCloseSummary({ check, period }: { check: PeriodCloseCheck; period: AccountingPeriodListItem }) {
   return (
     <>
-      {check.canLock ? (
+      {!check.monthEnded ? (
+        <Alert>
+          Abschluss ab dem <time dateTime={check.closesAt}>{new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "UTC" })
+            .format(Date.UTC(period.year, period.month, 1))}</time> möglich. Bis dahin kannst du die Belege und Bankvorschläge prüfen.
+        </Alert>
+      ) : check.canLock ? (
         <Alert tone="success" icon={<CircleCheck aria-hidden="true" />}>
           <strong>Bereit zum Abschluss.</strong> Für diesen Zeitraum gibt es keine offenen Punkte.
         </Alert>
@@ -82,6 +87,8 @@ export function PeriodClosePanel({
   onNotice: (notice: string) => void;
 }) {
   const { can } = useAccess();
+  const [expanded, setExpanded] = useState(false);
+  const contentId = useId();
   const [check, setCheck] = useState<PeriodCloseCheck | null>(null);
   const [checkLoading, setCheckLoading] = useState(period.status === "open");
   const [checkError, setCheckError] = useState("");
@@ -105,20 +112,26 @@ export function PeriodClosePanel({
     setCheckLoading(false);
   }, []);
 
-  const loadCheck = useCallback(async () => {
-    const result = await getPeriodCloseCheck(period.id);
-    applyCheckResult(result);
-  }, [applyCheckResult, period.id]);
+  const [checkVersion, setCheckVersion] = useState(0);
+  function refreshCheck() {
+    setCheckLoading(true);
+    setCheckError("");
+    setCheckVersion((version) => version + 1);
+  }
 
   useEffect(() => {
-    if (period.status !== "open") return;
-
+    if (!expanded || period.status !== "open") return;
     let active = true;
     getPeriodCloseCheck(period.id).then((result) => {
       if (active) applyCheckResult(result);
+    }).catch(() => {
+      if (!active) return;
+      setCheck(null);
+      setCheckError("Der Abschluss-Check konnte nicht geladen werden.");
+      setCheckLoading(false);
     });
     return () => { active = false; };
-  }, [applyCheckResult, period.id, period.status]);
+  }, [applyCheckResult, expanded, period.id, period.status, checkVersion]);
 
   function openDialog(mode: "lock" | "unlock") {
     setDialog(mode);
@@ -126,9 +139,7 @@ export function PeriodClosePanel({
     setReason("");
     setActionError("");
     if (mode === "lock") {
-      setCheckLoading(true);
-      setCheckError("");
-      void loadCheck();
+      refreshCheck();
     }
   }
 
@@ -139,7 +150,7 @@ export function PeriodClosePanel({
   }
 
   async function confirmLock(force: boolean) {
-    if (!check || checkLoading || saving) return;
+    if (!check?.monthEnded || checkLoading || saving) return;
     if (!force && !check.canLock) return;
     if (!canForce || (force && reason.trim().length < 10) || (!force && !reason.trim())) return;
 
@@ -154,10 +165,9 @@ export function PeriodClosePanel({
         : `${label} wurde abgeschlossen.`);
     } else {
       setActionError(result.error.message);
-      if (result.error.code === "PERIOD_HAS_OPEN_ITEMS") {
-        setCheckLoading(true);
-        setCheckError("");
-        void loadCheck();
+      if (result.error.code === "PERIOD_HAS_OPEN_ITEMS" || result.error.code === "PERIOD_NOT_ENDED") {
+        setForceMode(false);
+        refreshCheck();
       }
     }
     setSaving(false);
@@ -185,38 +195,53 @@ export function PeriodClosePanel({
     <div className="finance-period-item">
       <Row
         title={label}
-        subtitle={<Status tone={period.status === "open" ? "success" : undefined}>{period.status === "open" ? "Offen" : period.lockedByName ? `Gesperrt von ${period.lockedByName}` : "Gesperrt"}</Status>}
-        actions={period.status === "locked" && canUnlock ? (
-          <Button size="sm" onClick={() => openDialog("unlock")}>Entsperren</Button>
-        ) : undefined}
+        trailing={<>
+          <Status>{period.status === "locked" ? "Gesperrt" : "Offen"}</Status>
+          <ChevronDown className="finance-period-chevron" aria-hidden="true" size={16} />
+        </>}
+        aria-expanded={expanded}
+        aria-controls={contentId}
+        onClick={() => {
+          if (!expanded && period.status === "open") setCheckLoading(true);
+          setExpanded(!expanded);
+        }}
       />
 
-      {period.status === "open" ? (
-        <Section title="Abschluss-Check" className="finance-period-check">
-          {checkLoading ? (
-            <span className="ui-inline-loading" role="status">
-              <span className="ui-spinner" aria-hidden="true" /> Abschluss-Check wird geladen…
-            </span>
-          ) : checkError ? (
-            <Alert
-              tone="danger"
-              action={<Button size="sm" variant="secondary" onClick={() => void loadCheck()}><RefreshCw aria-hidden="true" /> Erneut prüfen</Button>}
-            >
-              {checkError}
-            </Alert>
-          ) : check ? (
-            <>
-              <PeriodCloseSummary check={check} />
-              <div className="finance-period-check-actions">
-                <span>{check.canLock ? "Der Zeitraum kann gesperrt werden." : "Bitte prüfe die offenen Punkte vor dem Abschluss."}</span>
-                <Button variant="primary" onClick={() => openDialog("lock")}>
-                  {check.canLock ? "Zeitraum abschließen" : "Abschluss prüfen"}
-                </Button>
-              </div>
-            </>
-          ) : null}
-        </Section>
-      ) : null}
+      <div id={contentId} hidden={!expanded}>
+        {expanded && period.status === "open" ? (
+          <Section title="Abschluss-Check" className="finance-period-check">
+            {checkLoading ? (
+              <span className="ui-inline-loading" role="status">
+                <span className="ui-spinner" aria-hidden="true" /> Abschluss-Check wird geladen…
+              </span>
+            ) : checkError ? (
+              <Alert
+                tone="danger"
+                action={<Button size="sm" variant="secondary" onClick={refreshCheck}><RefreshCw aria-hidden="true" /> Erneut prüfen</Button>}
+              >
+                {checkError}
+              </Alert>
+            ) : check ? (
+              <>
+                <PeriodCloseSummary check={check} period={period} />
+                {check.monthEnded && canForce ? <div className="finance-period-check-actions">
+                  <Button variant="primary" onClick={() => openDialog("lock")}>
+                    {check.canLock ? "Zeitraum abschließen" : "Abschluss prüfen"}
+                  </Button>
+                </div> : null}
+              </>
+            ) : null}
+          </Section>
+        ) : expanded && period.status === "locked" ? (
+          <Section title="Abschluss" className="finance-period-check">
+            {period.lockedByName ? <p>Gesperrt von {period.lockedByName}.</p> : null}
+            {period.lockReason ? <p>{period.lockReason}</p> : null}
+            {canUnlock ? (
+              <div className="finance-period-check-actions"><Button size="sm" onClick={() => openDialog("unlock")}>Entsperren</Button></div>
+            ) : !period.lockedByName && !period.lockReason ? <p>Dieser Zeitraum ist gesperrt.</p> : null}
+          </Section>
+        ) : null}
+      </div>
 
       {dialog ? (
         <Dialog
@@ -240,14 +265,14 @@ export function PeriodClosePanel({
               ) : checkError ? (
                 <Alert
                   tone="danger"
-                  action={<Button size="sm" variant="secondary" onClick={() => void loadCheck()}><RefreshCw aria-hidden="true" /> Erneut prüfen</Button>}
+                  action={<Button size="sm" variant="secondary" onClick={refreshCheck}><RefreshCw aria-hidden="true" /> Erneut prüfen</Button>}
                 >
                   {checkError}
                 </Alert>
               ) : check ? (
                 <>
-                  <PeriodCloseSummary check={check} />
-                  {forceMode ? (
+                  <PeriodCloseSummary check={check} period={period} />
+                  {check.monthEnded && forceMode ? (
                     <>
                       <Alert tone="warning" icon={<AlertTriangle aria-hidden="true" />}>
                         <strong>Abschluss trotz offener Punkte.</strong> Dieser Ausnahmeabschluss und die angezeigten Zähler werden im Prüfprotokoll festgehalten.
@@ -308,12 +333,12 @@ export function PeriodClosePanel({
           </ModalBody>
           <ModalFooter className="finance-period-dialog-actions">
             <ModalCancel disabled={saving} />
-            {dialog === "lock" && !checkLoading && !checkError && check && !check.canLock && !forceMode && canForce ? (
+            {dialog === "lock" && !checkLoading && !checkError && check?.monthEnded && !check.canLock && !forceMode && canForce ? (
               <Button variant="danger" onClick={() => { setForceMode(true); setReason(""); }}>
                 Trotzdem abschließen
               </Button>
             ) : null}
-            {dialog === "lock" && forceMode ? (
+            {dialog === "lock" && check?.monthEnded && forceMode && !checkLoading && !checkError ? (
               <Button variant="danger" onClick={() => void confirmLock(true)} disabled={saving || reason.trim().length < 10} aria-busy={saving}>
                 {saving ? "Wird gespeichert …" : "Mit offenen Punkten abschließen"}
               </Button>

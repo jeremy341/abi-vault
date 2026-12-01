@@ -1,7 +1,7 @@
 /* finance-periods: styles for this feature only. Use the --ui-* tokens; no raw colors. */
 
-.finance-period-item { min-width: 0; }
-.finance-period-item > .ui-row { min-width: 0; }
+.finance-period-item { position: relative; min-width: 0; }
+.finance-period-item > .ui-row { min-width: 0; min-height: 3.25rem; }
 .finance-period-check {
   --ui-compact-gap: 0.75rem;
   display: flex;
@@ -24,7 +24,7 @@
 .finance-period-check-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: var(--ui-compact-gap, 0.75rem);
   padding-top: var(--ui-compact-gap, 0.75rem);
   border-top: 1px solid var(--rule);
@@ -50,3 +50,7 @@
     width: 100%;
   }
 }
+
+.finance-period-chevron { flex: none; color: var(--text-muted); }
+.finance-period-item > [aria-expanded="true"] .finance-period-chevron { transform: rotate(180deg); }
+.finance-period-item > .ui-row .ui-row-trail { flex-direction: row; align-items: center; gap: .75rem; }

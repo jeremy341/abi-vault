@@ -35,16 +35,18 @@ export const periodCloseCheckResultSchema = z.object({
   pendingReceipts: blockerCheckSchema,
   missingReceipts: blockerCheckSchema,
   pendingBankSuggestions: blockerCheckSchema,
+  closesAt: z.iso.datetime({ offset: true }),
+  monthEnded: z.boolean(),
   canLock: z.boolean(),
 }).strict().superRefine((result, context) => {
   const hasOpenItems = result.pendingReceipts.count > 0
     || result.missingReceipts.count > 0
     || result.pendingBankSuggestions.count > 0;
-  if (result.canLock === hasOpenItems) {
+  if (result.canLock !== (result.monthEnded && !hasOpenItems)) {
     context.addIssue({
       code: "custom",
       path: ["canLock"],
-      message: "Der Abschlussstatus muss den offenen Punkten entsprechen.",
+      message: "Der Abschlussstatus muss zum Monatsende und zu den offenen Punkten passen.",
     });
   }
 });

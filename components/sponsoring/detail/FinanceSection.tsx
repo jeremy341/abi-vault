@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Alert, Button, ButtonLink, Section } from "@/components/kit";
 import { useAccess } from "@/components/auth/AccessProvider";
 import type { SponsorCompany } from "@/features/sponsoring/actions/sponsoring";
+import { formatEuro } from "@/lib/ledger/format";
 import { BookPaymentDialog } from "@/components/sponsoring/finance/BookPaymentDialog";
 
 /** Shows whether a pledge has been paid and linked to a Finanzen booking. */
@@ -13,24 +14,27 @@ export function FinanceSection({ company, onChanged }: { company: SponsorCompany
   const canCreateTransactions = can("createTransactions");
   const canEditSponsoring = can("sponsoring:edit");
 
-  if (company.status !== "pledged" && company.status !== "paid") return null;
-
-  if (company.status === "pledged") {
+  const booking = company.booking;
+  if (booking) {
+    const canReadBooking = can("viewOperationalTransactions");
+    const active = canReadBooking && booking.state === "booked" ? booking : null;
+    const inactive = canReadBooking && booking.state === "inactive";
     return (
       <Section title="Finanzen" className="sponsoring-finance-section">
-        <p className="ui-muted sponsoring-finance-note" role="status">Zugesagt, noch nicht bezahlt</p>
+        <Alert tone={active ? "success" : inactive ? "warning" : "neutral"} action={active ? (
+          <ButtonLink href={`/dashboard/transactions?transaction=${encodeURIComponent(active.transactionId)}`} variant="secondary">Buchung öffnen</ButtonLink>
+        ) : undefined}>
+          {active ? `In Finanzen gebucht: ${formatEuro(active.amountMinor)}` : inactive ? "Die verknüpfte Buchung ist keine aktive Einnahme mehr." : "Eine Buchung ist verknüpft."}
+        </Alert>
       </Section>
     );
   }
 
-  if (company.ledgerTransactionId) {
+  if (company.status !== "pledged" && company.status !== "paid") return null;
+  if (company.status === "pledged") {
     return (
       <Section title="Finanzen" className="sponsoring-finance-section">
-        <Alert tone="success" action={can("viewOperationalTransactions") ? (
-          <ButtonLink href="/dashboard/transactions" variant="secondary">Transaktionen öffnen</ButtonLink>
-        ) : undefined}>
-          In Finanzen gebucht
-        </Alert>
+        <p className="ui-muted sponsoring-finance-note" role="status">Zugesagt, noch nicht als bezahlt gemeldet</p>
       </Section>
     );
   }

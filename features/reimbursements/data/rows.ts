@@ -4,6 +4,11 @@ import type { ReimbursementReceiptMimeType, ReimbursementRequest, ReimbursementS
 
 export type ReimbursementRow = {
   id: string;
+  revision: number;
+  correction_reason: string | null;
+  transaction_id: string | null;
+  transaction_title: string | null;
+  transaction_current: boolean | null;
   amount_cents: number;
   note: string;
   status: ReimbursementStatus;
@@ -19,6 +24,11 @@ export type ReimbursementRow = {
 export function toReimbursementRequest(row: ReimbursementRow): ReimbursementRequest {
   return {
     id: row.id,
+    revision: row.revision,
+    correctionReason: row.correction_reason,
+    transactionId: row.transaction_id,
+    transactionTitle: row.transaction_title,
+    transactionCurrent: row.transaction_current,
     amountCents: row.amount_cents,
     note: row.note,
     status: row.status,

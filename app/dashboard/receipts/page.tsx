@@ -1,6 +1,8 @@
 "use client";
 
-import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useAccess } from "@/components/auth/AccessProvider";
+import { ChangeEvent, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useAuth } from "@clerk/nextjs";
 import { Check, ChevronsUpDown, FileText, Search, Upload, X } from "lucide-react";
@@ -111,6 +113,15 @@ const statusOptions = [
   "Ungültig",
   "Ohne Zuordnung",
 ] as const;
+const statusKeys = { Alle: "", "Geprüft": "approved", "Zu prüfen": "pending", Ungültig: "rejected", "Ohne Zuordnung": "unassigned" } as const;
+
+function updateReceiptUrl(key: "status" | "action", value?: string) {
+  const url = new URL(window.location.href);
+  if (value) url.searchParams.set(key, value);
+  else url.searchParams.delete(key);
+  window.history.replaceState(null, "", url);
+}
+
 const periodOptions = [
   "Alle",
   "Dieser Monat",
@@ -200,6 +211,15 @@ const statusTone = (status: ReceiptStatus): Tone | undefined =>
   status === "Geprüft" ? "success" : status === "Ungültig" ? "danger" : status === "Zu prüfen" ? "warning" : undefined;
 
 export default function ReceiptsPage() {
+  return <Suspense fallback={<Page title="Belege"><SkeletonRows label="Belege werden geladen…" /></Page>}><ReceiptList /></Suspense>;
+}
+
+function ReceiptList() {
+  const params = useSearchParams();
+  const status = statusOptions.find((option) => statusKeys[option] === params.get("status")) ?? "Alle";
+  const { can } = useAccess();
+  const mayUpload = can("uploadReceipts");
+  const uploadIntent = mayUpload && params.get("action") === "upload";
   const { userId, orgId } = useAuth();
   const cacheScope = `${orgId ?? "no-org"}:${userId ?? "anonymous"}`;
   const initialReceipts = getFinanceCacheState<Awaited<ReturnType<typeof listReceiptsForCurrentOrganization>>>("receipts", cacheScope);
@@ -208,10 +228,10 @@ export default function ReceiptsPage() {
   const [refreshing, setRefreshing] = useState(Boolean(initialReceipts.data?.ok && !initialReceipts.fresh));
   const [loadError, setLoadError] = useState("");
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("Alle");
   const [period, setPeriod] = useState("Alle");
   const [page, setPage] = useState(1);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const modalOpen = editModalOpen || uploadIntent;
   const [editingReceipt, setEditingReceipt] = useState<Receipt | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<Receipt | null>(null);
   const [archiveReason, setArchiveReason] = useState("");
@@ -347,7 +367,7 @@ export default function ReceiptsPage() {
     setFileName(receipt.file);
     setTransaction(receipt.transactionId ?? "");
     setUploadError("");
-    setModalOpen(true);
+    setEditModalOpen(true);
   }
 
   function openArchiveReceipt(receipt: Receipt) {
@@ -447,7 +467,8 @@ export default function ReceiptsPage() {
   }
 
   function closeModal() {
-    setModalOpen(false);
+    setEditModalOpen(false);
+    if (uploadIntent) updateReceiptUrl("action");
     setEditingReceipt(null);
     setFileName("");
     setSelectedFile(null);
@@ -480,18 +501,18 @@ export default function ReceiptsPage() {
 
   const statusCount = (value: string) => (value === "Alle" ? items.length : items.filter((item) => item.status === value).length);
   const unavailable = Boolean(loadError) && !items.length;
-  const openUpload = () => { setUploadError(""); setModalOpen(true); };
-  const resetFilters = () => { setQuery(""); setStatus("Alle"); setPeriod("Alle"); setPage(1); };
+  const openUpload = () => { if (mayUpload) { setUploadError(""); updateReceiptUrl("action", "upload"); } };
+  const resetFilters = () => { setQuery(""); updateReceiptUrl("status"); setPeriod("Alle"); setPage(1); };
 
   return (
     <Page
       title="Belege"
       aria-busy={loading}
-      actions={
+      actions={mayUpload ? (
         <Button variant="primary" onClick={openUpload} disabled={loading}>
           <Upload aria-hidden="true" /> Beleg hinzufügen
         </Button>
-      }
+      ) : undefined}
     >
       <LoadingStatus loading={loading} label="Belege werden geladen…" />
       {refreshing && !loading ? <span className="sr-only" role="status">Belege werden aktualisiert…</span> : null}
@@ -500,7 +521,7 @@ export default function ReceiptsPage() {
       <Tabs
         label="Belegstatus"
         value={status}
-        onChange={(value) => { setStatus(value); setPage(1); }}
+        onChange={(value) => { updateReceiptUrl("status", statusKeys[value as keyof typeof statusKeys]); setPage(1); }}
         items={statusOptions.map((option) => ({ value: option, label: option, count: loading || unavailable ? undefined : statusCount(option) }))}
       />
 
@@ -533,7 +554,7 @@ export default function ReceiptsPage() {
           {items.length ? (
             <EmptyState icon={<Search />} title="Keine Belege gefunden" description="Ändere die Suche oder setze die Filter zurück." action={<Button onClick={resetFilters}>Filter zurücksetzen</Button>} />
           ) : (
-            <EmptyState icon={<FileText />} title="Noch keine Belege" description="Fotografiere einen Kassenbon oder lade eine Rechnung hoch." action={<Button variant="primary" onClick={openUpload}>Beleg hinzufügen</Button>} />
+            <EmptyState icon={<FileText />} title="Noch keine Belege" description="Fotografiere einen Kassenbon oder lade eine Rechnung hoch." action={mayUpload ? <Button variant="primary" onClick={openUpload}>Beleg hinzufügen</Button> : undefined} />
           )}
         </Card>
       ) : (

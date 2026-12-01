@@ -12,7 +12,7 @@ import { formatEuro } from "@/lib/ledger/format";
 import { formatGermanDate, todayIso } from "@/lib/ui/calendar";
 import { getSponsoringGoal } from "@/features/sponsoring/actions/goal";
 import type { SponsoringGoal } from "@/features/sponsoring/schemas/goal";
-import { activeMembers, goalProgress, monthlyPledges, sponsoringRates } from "./figures";
+import { activeMembers, goalProgress, monthlyPledges, paymentFigures, sponsoringRates } from "./figures";
 
 type GoalState =
   | { status: "loading" }
@@ -49,18 +49,13 @@ export function SponsoringOverview() {
   const today = todayIso();
   const figures = useMemo(() => {
     const companies = data?.companies ?? [];
-    const sum = (statuses: string[]) => companies
-      .filter((company) => statuses.includes(company.status))
-      .reduce((total, company) => total + (company.pledgedMinor ?? 0), 0);
+    const payments = paymentFigures(companies);
     const open = companies.filter((company) => ["contacted", "replied", "negotiating"].includes(company.status));
     const tasks = companies.filter(needsAction).filter((company) => company.nextStepOn)
       .sort((a, b) => a.nextStepOn.localeCompare(b.nextStepOn));
-    const pledged = sum(["pledged", "paid"]);
-    const paid = sum(["paid"]);
     return {
-      pledged,
-      paid,
-      unpaidPledged: Math.max(0, pledged - paid),
+      ...payments,
+      unpaidPledged: Math.max(0, payments.pledged - payments.reported),
       open: open.length,
       overdue: tasks.filter((company) => daysUntil(company.nextStepOn) < 0).length,
       next: tasks.slice(0, 5),
@@ -75,6 +70,8 @@ export function SponsoringOverview() {
     };
   }, [data, today]);
 
+  const mayReconcile = can("viewOperationalTransactions") && data?.ledgerAccess === "ready";
+  const ledgerUnavailable = can("viewOperationalTransactions") && data?.ledgerAccess === "unavailable";
   const mayEdit = can("sponsoring:edit");
   const mayManage = can("sponsoring:manage");
   const goal = goalState.status === "ready" ? goalState.goal : null;
@@ -155,6 +152,9 @@ export function SponsoringOverview() {
             label="Zugesagt insgesamt"
             value={formatEuro(figures.pledged)}
             facts={[
+              ...(mayReconcile ? [{
+                label: "In Finanzen gebucht", value: formatEuro(figures.booked), detail: "Summe der verknüpften, aktiven Einnahmen",
+              }] : []),
               ...(goal ? [
                 { label: "Ziel", value: formatEuro(goal.amountMinor), detail: "Gemeinsames Klassenziel" },
                 { label: "Frist", value: goal.deadline ? formatGermanDate(goal.deadline) : "Keine Frist", detail: deadlineDetail, tone: deadlineTone },
@@ -178,15 +178,36 @@ export function SponsoringOverview() {
                 </p>
               )}
               <div className="sponsoring-overview-payment-split">
-                <span className="ui-label-muted">Bezahlt vs. zugesagt</span>
+                <span className="ui-label-muted">Zahlungsstand laut Sponsoring</span>
                 <Ratio
-                  a={{ label: "Bezahlt", amount: figures.paid, text: formatEuro(figures.paid) }}
-                  b={{ label: "Noch offen", amount: figures.unpaidPledged, text: formatEuro(figures.unpaidPledged) }}
+                  a={{ label: "Als bezahlt gemeldet", amount: figures.reported, text: formatEuro(figures.reported) }}
+                  b={{ label: "Noch nicht als bezahlt gemeldet", amount: figures.unpaidPledged, text: formatEuro(figures.unpaidPledged) }}
                 />
               </div>
             </div>
           </Hero>
 
+          {ledgerUnavailable ? (
+            <Alert tone="warning" action={<Button size="sm" onClick={reload}>Erneut laden</Button>}>
+              Die gebuchten Beträge konnten nicht geladen werden. Die Zusagen sind davon unabhängig.
+            </Alert>
+          ) : null}
+          {mayReconcile && figures.unmatched.length ? (
+            <Card title="Zahlungen prüfen" description="Nur Firmen ohne passende aktive Buchung oder mit abweichendem Betrag oder Zahlungsstand." flush>
+              <details className="ui-pad">
+                <summary className="ui-link">{figures.unmatched.length} {figures.unmatched.length === 1 ? "Firma anzeigen" : "Firmen anzeigen"}</summary>
+                <List>
+                  {figures.unmatched.map((item) => (
+                    <Row key={item.id} title={item.name}
+                      subtitle={item.status === "paid" ? `Als bezahlt gemeldet: ${euroOrDash(item.pledgedMinor)}` : "Nicht als bezahlt gemeldet"}
+                      trailing={item.booking?.state === "booked" ? `Gebucht: ${formatEuro(item.booking.amountMinor)}` : "Keine aktive Buchung"}
+                      onClick={() => openDetail(item.id)}
+                    />
+                  ))}
+                </List>
+              </details>
+            </Card>
+          ) : null}
           <div className="sponsoring-overview-primary">
             <Card title="Als Nächstes" actions={<Link className="ui-link" href="/dashboard/w/sponsoring/tasks">Alle Aufgaben</Link>} flush clip>
               {figures.next.length ? (

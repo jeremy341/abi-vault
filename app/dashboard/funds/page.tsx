@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useAccess } from "@/components/auth/AccessProvider";
 import { useAuth } from "@clerk/nextjs";
 import AddCardModal from "@/components/dashboard/AddCardModal";
 import EditCardModal from "@/components/dashboard/EditCardModal";
@@ -88,6 +90,11 @@ const euro = (value: number) => formatEuro(Math.round(value * 100));
 
 export default function FundsPage() {
   const { userId, orgId } = useAuth();
+  const router = useRouter();
+  const params = useSearchParams();
+  const fromBooking = params.get("action") === "new" && params.get("from") === "booking";
+  const { can } = useAccess();
+  const mayManage = can("manageWallets");
   const cacheScope = `${orgId ?? "no-org"}:${userId ?? "anonymous"}`;
   type DashboardResult = Awaited<ReturnType<typeof getDashboardSnapshot>>;
   const initialSnapshot = getFinanceCacheState<DashboardResult>("dashboard-snapshot", cacheScope);
@@ -105,6 +112,11 @@ export default function FundsPage() {
   const [loadError, setLoadError] = useState("");
 
   const [isAddCardOpen, setIsAddCardOpen] = useState(false);
+  useEffect(() => {
+    if (!fromBooking || !mayManage || loading || loadError) return;
+    const timer = window.setTimeout(() => setIsAddCardOpen(true), 0);
+    return () => window.clearTimeout(timer);
+  }, [fromBooking, mayManage, loading, loadError]);
   const [isEditCardOpen, setIsEditCardOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isCountOpen, setIsCountOpen] = useState(false);
@@ -291,6 +303,7 @@ export default function FundsPage() {
     setIsAddCardOpen(false);
     invalidateFinanceQuery("wallets", "dashboard-snapshot", "transactions", "report-snapshot", "report-kpis");
     setNotice("Kasse hinzugefügt.");
+    if (fromBooking) router.replace("/dashboard/transactions?action=new");
     return true;
   }
 

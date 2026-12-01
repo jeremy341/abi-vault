@@ -6,6 +6,7 @@ export const manualUiTransactionSchema = z.object({
   amount: z.string().trim().min(1),
   direction: z.enum(["income", "expense"]),
   categoryName: z.string().trim().min(1).max(80),
+  bookedAt: z.iso.date(),
   walletId: z.string().uuid(),
   idempotencyKey: z.string().trim().min(16).max(128),
 });

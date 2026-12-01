@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import { Filter, Plus, ReceiptText, Search } from "lucide-react";
 import {
   Alert,
   Button,
+  ButtonLink,
   Card,
   DateField,
   DateMark,
@@ -30,6 +32,8 @@ import {
 } from "@/components/kit";
 import { useAccess } from "@/components/auth/AccessProvider";
 import { BankInbox } from "@/components/accounts/BankInbox";
+import { berlinBookingDate, readBookingDraft } from "@/features/finance/manual/booking-draft";
+import { ReceiptPicker } from "@/components/receipts/ReceiptPicker";
 import { AttachReceipt } from "@/components/receipts/AttachReceipt";
 import { Dialog } from "@/components/ui/dialog";
 import { Pagination } from "@/components/ui/pagination";
@@ -39,8 +43,9 @@ import { createManualTransactionFromUi } from "@/features/finance/actions/manual
 import { archiveTransaction as archiveTransactionAction, correctTransactionFromUi } from "@/features/finance/actions/corrections";
 import { cachedFinanceQuery, getFinanceCacheState, invalidateFinanceQuery, subscribeFinanceQuery } from "@/lib/finance/client-cache";
 import { RowActionMenu } from "@/components/ui/row-actions";
-import { createReceiptDownloadUrl, reviewReceipt } from "@/features/receipts/actions/receipts";
+import { createReceiptDownloadUrl, reviewReceipt, uploadReceipt } from "@/features/receipts/actions/receipts";
 import { ReceiptReviewDialog, type ReceiptReviewDecision, type ReceiptReviewDialogReceipt } from "@/features/receipts/components/ReceiptReviewDialog";
+import { parseEuroToMinor } from "@/lib/finance/money";
 import { formatEuro } from "@/lib/ledger/format";
 import { groupByMonth } from "@/lib/ledger/group";
 
@@ -49,7 +54,7 @@ const CATEGORIES = ["Material", "Sonstiges", "Veranstaltung"] as const;
 
 type Category = "Material" | "Sonstiges" | "Veranstaltung";
 type ReceiptFilter = "Alle" | "Vorhanden" | "Fehlt";
-type ReceiptMissingFilter = "Alle" | "Beleg fehlt";
+type ReceiptMissingFilter = "Alle" | "Beleg fehlt" | "Pflichtbeleg fehlt";
 type ReviewFilter = "Alle" | "Geprüft" | "Zu prüfen" | "Ungültig";
 type AccountFilter = string;
 type Transaction = {
@@ -176,6 +181,7 @@ function receiptReminderIsDue(transaction: Pick<Transaction, "receiptMissing" | 
 }
 
 export default function TransactionsPage() {
+  const search = useSearchParams().toString();
   const { can } = useAccess();
   const mayCreate = can("createTransactions");
   const committee = can("viewOperationalTransactions");
@@ -192,6 +198,13 @@ export default function TransactionsPage() {
   const [refreshing, setRefreshing] = useState(Boolean(initialSnapshot.data?.ok && !initialSnapshot.fresh));
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [bookedAt, setBookedAt] = useState("");
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [savedBookingId, setSavedBookingId] = useState<string | null>(null);
+  const [checkReceipt, setCheckReceipt] = useState(false);
+  const [uncertainSave, setUncertainSave] = useState(false);
+  const submitting = useRef(false);
   const idempotencyKey = useRef<string | null>(null);
   const archiveIdempotencyKey = useRef<string | null>(null);
   useEffect(() => {
@@ -205,7 +218,7 @@ export default function TransactionsPage() {
       setItems(result.transactions.map(mapTransaction));
       const nextWallets = result.wallets.map((item) => ({ id: item.id, name: item.name }));
       setCashRegisters(nextWallets);
-      setSelectedCashRegisterId((current: string) => current || nextWallets[0]?.id || "");
+      setSelectedCashRegisterId((current: string) => nextWallets.some((wallet) => wallet.id === current) ? current : nextWallets[0]?.id || "");
       setLoadError("");
       setTransactionsLoading(false);
       setWalletLoading(false);
@@ -261,11 +274,56 @@ export default function TransactionsPage() {
   const [receiptPreviewLoading, setReceiptPreviewLoading] = useState(false);
   const [receiptPreviewError, setReceiptPreviewError] = useState("");
   const [receiptReviewError, setReceiptReviewError] = useState("");
+  const openCreate = useCallback((draft: ReturnType<typeof readBookingDraft> = null) => {
+    setEditing(null);
+    setFormError("");
+    setNotice("");
+    setNewTitle(draft?.title ?? "");
+    setNewAmount(draft?.amount ?? "");
+    setNewType(draft?.type ?? "Einnahme");
+    setNewCategory("Sonstiges");
+    setBookedAt(berlinBookingDate());
+    setReceiptFile(null);
+    setSavedBookingId(null);
+    setUncertainSave(false);
+    setCheckReceipt(false);
+    idempotencyKey.current = null;
+    setAddOpen(true);
+  }, []);
+
+  const handledSearch = useRef("");
+  const loading = transactionsLoading || walletLoading;
   useEffect(() => {
-    if (!committee || new URLSearchParams(window.location.search).get("filter") !== "receipt-missing") return;
-    const timer = window.setTimeout(() => setReceiptMissingFilter("Beleg fehlt"), 0);
+    if (loading || loadError) return;
+    const token = cacheScope + ":" + search;
+    if (handledSearch.current === token) return;
+    const timer = window.setTimeout(() => {
+      handledSearch.current = token;
+      const params = new URLSearchParams(search);
+      const filter = params.get("filter");
+      if (committee && filter) {
+        setReceiptMissingFilter(filter === "receipt-missing" ? "Beleg fehlt" : filter === "receipt-absent" ? "Pflichtbeleg fehlt" : "Alle");
+        setReviewFilter(filter === "receipt-review" ? "Zu prüfen" : filter === "receipt-rejected" ? "Ungültig" : "Alle");
+        setPage(1);
+      }
+      if (params.get("action") === "new" && mayCreate && cashRegisters.length) {
+        let draft: ReturnType<typeof readBookingDraft> = null;
+        try {
+          draft = readBookingDraft(sessionStorage.getItem("abi-vault:booking-draft"));
+          sessionStorage.removeItem("abi-vault:booking-draft");
+        } catch { /* Storage is optional; the booking form works without it. */ }
+        openCreate(draft);
+        const url = new URL(window.location.href);
+        url.searchParams.delete("action");
+        window.history.replaceState(window.history.state, "", url);
+      } else if (params.has("transaction")) {
+        const match = items.find((item) => String(item.id) === params.get("transaction"));
+        if (match) setSelected(match);
+        else setNotice("Diese Buchung ist hier nicht verfügbar.");
+      }
+    }, 0);
     return () => window.clearTimeout(timer);
-  }, [committee]);
+  }, [cacheScope, cashRegisters.length, committee, items, loadError, loading, mayCreate, openCreate, search]);
 
   const results = useMemo(
     () =>
@@ -291,8 +349,8 @@ export default function TransactionsPage() {
               (receiptFilter === "Vorhanden"
                 ? Boolean(item.receipt)
                 : !item.receipt)) &&
-            (reviewFilter === "Alle" || item.reviewStatus === reviewFilter)
-            && (receiptMissingFilter === "Alle" || Boolean(item.receiptMissing))
+            (reviewFilter === "Alle" || (Boolean(item.receiptId) && item.reviewStatus === reviewFilter))
+            && (receiptMissingFilter === "Alle" || (Boolean(item.receiptMissing) && (receiptMissingFilter !== "Pflichtbeleg fehlt" || !item.receiptId)))
           );
         })
         .sort(
@@ -391,19 +449,29 @@ export default function TransactionsPage() {
     setFilterOpen(false);
   }
 
-  const loading = transactionsLoading || walletLoading;
-
   async function addTransaction() {
-    if (saving) return;
-    const amount = Number(newAmount.replace(",", "."));
-    if (!newTitle.trim() || !Number.isFinite(amount) || (!editing && !selectedCashRegisterId) || (editing && !correctionReason.trim())) {
+    if (submitting.current || saving) return;
+    let amount = 0;
+    try {
+      amount = Number(parseEuroToMinor(newAmount)) / 100;
+      if (!(amount > 0) || !Number.isFinite(amount)) throw new Error();
+    } catch {
+      setFormError("Bitte einen positiven Betrag mit höchstens zwei Nachkommastellen eingeben.");
+      return;
+    }
+    if (!newTitle.trim() || (!editing && !savedBookingId && !selectedCashRegisterId) || (editing && !correctionReason.trim())) {
       setFormError(editing ? "Bitte Bezeichnung, Betrag und Korrekturgrund ausfüllen." : "Bitte Kasse, Bezeichnung und Betrag vollständig ausfüllen.");
       return;
     }
+    if (!editing && !bookedAt) {
+      setFormError("Bitte ein gültiges Buchungsdatum eingeben.");
+      return;
+    }
+    submitting.current = true;
     setSaving(true);
     setFormError("");
-    idempotencyKey.current ??= `ui-${crypto.randomUUID()}`;
     try {
+      idempotencyKey.current ??= `ui-${crypto.randomUUID()}`;
       if (editing) {
         const corrected = await correctTransactionFromUi({
           transactionId: editing.id.toString(),
@@ -434,54 +502,89 @@ export default function TransactionsPage() {
         idempotencyKey.current = null;
         return;
       }
-      const persisted = await createManualTransactionFromUi({
-        title: newTitle.trim(),
-        amount: newAmount,
-        direction: newType === "Einnahme" ? "income" : "expense",
-        categoryName: newType === "Einnahme" ? "Verkäufe" : newCategory,
-        walletId: selectedCashRegisterId,
-        idempotencyKey: idempotencyKey.current,
-      });
-      if (!persisted.ok) {
-        setFormError("Die Transaktion konnte nicht gespeichert werden.");
+      let transactionId = savedBookingId;
+      if (!transactionId) {
+        const persisted = await createManualTransactionFromUi({
+          title: newTitle.trim(), amount: newAmount,
+          direction: newType === "Einnahme" ? "income" : "expense",
+          categoryName: newType === "Einnahme" ? "Verkäufe" : newCategory,
+          walletId: selectedCashRegisterId, bookedAt, idempotencyKey: idempotencyKey.current,
+        });
+        if (!persisted.ok) {
+          const message: Record<string, string> = {
+            INVALID_INPUT: "Bitte die Angaben zur Buchung prüfen.",
+            INVALID_AMOUNT: "Bitte einen positiven Betrag mit höchstens zwei Nachkommastellen eingeben.",
+            PERIOD_NOT_OPEN: "Der Monat für dieses Buchungsdatum ist gesperrt.",
+            PERIOD_NOT_FOUND: "Für diesen Monat ist keine Buchungsperiode eingerichtet.",
+            ACCOUNT_SETUP_INCOMPLETE: "Kasse oder Kategorie ist nicht mehr verfügbar.",
+          };
+          setFormError(message[persisted.error] ?? "Die Transaktion konnte nicht gespeichert werden.");
+          return;
+        }
+        transactionId = persisted.id;
+        setSavedBookingId(transactionId);
+        setUncertainSave(false);
+        reloadBookings();
+      }
+      if (checkReceipt) {
+        // A dropped upload response is not proof of failure. Read the persisted
+        // booking before allowing another upload of the same file.
+        try {
+          const fresh = await getDashboardSnapshot();
+          const item = fresh.ok ? fresh.transactions.find((row) => row.id === transactionId) : null;
+          if (!item) {
+            setFormError("Belegstatus nicht abrufbar. Prüfe ihn später in den Buchungsdetails.");
+            return;
+          }
+          if (item.receiptId) {
+            setAddOpen(false);
+            setSelected(mapTransaction(item));
+            reloadBookings();
+            return;
+          }
+          setCheckReceipt(false);
+          setFormError("An dieser Buchung ist kein Beleg hinterlegt. Du kannst den Upload erneut versuchen.");
+        } catch {
+          setFormError("Belegstatus nicht abrufbar. Prüfe ihn später in den Buchungsdetails.");
+        }
         return;
       }
-      const selectedCashRegister = cashRegisters.find((item) => item.id === selectedCashRegisterId);
-    setItems((current) => [
-      {
-        id: persisted.id,
-        title: newTitle.trim(),
-        category: newCategory,
-        date: displayDate(new Date()),
-        amount: newType === "Ausgabe" ? -Math.abs(amount) : Math.abs(amount),
-        reviewStatus: "Zu prüfen",
-        receiptId: null,
-        receiptType: null,
-        createdByName: null,
-        createdAt: new Date().toISOString(),
-        account: selectedCashRegister?.name ?? "Nicht zugeordnet",
-        walletId: selectedCashRegisterId,
-        type: newType === "Einnahme" ? "income" : "expense",
-        createdBy: null,
-        canEdit: true,
-        canDelete: false,
-        fromBank: false,
-        canAttach: true,
-      },
-      ...current,
-    ]);
-    setNewTitle("");
-    setNewAmount("");
-    setAddOpen(false);
-    setPage(1);
-      invalidateFinanceQuery("transactions", "wallets", "dashboard-snapshot", "report-snapshot", "report-kpis");
+      if (receiptFile) {
+        const data = new FormData();
+        data.set("file", receiptFile);
+        data.set("transactionId", transactionId);
+        try {
+          const uploaded = await uploadReceipt(data);
+          if (!uploaded.success) {
+            setFormError(uploaded.error.message);
+            return;
+          }
+        } catch {
+          setCheckReceipt(true);
+          setFormError("Der Belegupload konnte nicht bestätigt werden. Prüfe zuerst, ob der Beleg bereits gespeichert ist.");
+          return;
+        }
+        reloadBookings();
+      }
+      setNotice(receiptFile ? "Buchung und Beleg gespeichert." : "Buchung gespeichert.");
+      setAddOpen(false);
+      setPage(1);
       idempotencyKey.current = null;
+    } catch {
+      setUncertainSave(true);
+      setFormError("Speichern konnte nicht bestätigt werden. Erneut versuchen, ohne eine zweite Buchung anzulegen.");
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   }
 
   function openEdit(transaction: Transaction) {
+    idempotencyKey.current = null;
+    setUncertainSave(false);
+    setSavedBookingId(null);
+    setReceiptFile(null);
+    setCheckReceipt(false);
     setSelected(null);
     setEditing(transaction);
     setNewTitle(transaction.title);
@@ -495,6 +598,7 @@ export default function TransactionsPage() {
 
   function closeTransactionModal() {
     if (saving) return;
+    if (savedBookingId) setNotice("Die Buchung ist gespeichert. Du kannst den Beleg in den Details hinzufügen.");
     setAddOpen(false);
     setEditing(null);
     setCorrectionReason("");
@@ -589,7 +693,10 @@ export default function TransactionsPage() {
 
   const monthGroups = groupByMonth(visible, (item) => parseDate(item.date));
   const canCreate = !loading && Boolean(selectedCashRegisterId) && !loadError;
-  const openCreate = () => { setEditing(null); setFormError(""); setNewTitle(""); setNewAmount(""); setAddOpen(true); };
+  const noWallet = !loading && !loadError && !cashRegisters.length;
+  const firstWallet = can("manageWallets") ? (
+    <ButtonLink variant="primary" href="/dashboard/funds?action=new&from=booking">Erste Kasse anlegen</ButtonLink>
+  ) : undefined;
   const unavailable = Boolean(loadError) && !items.length;
   const total = (value: number) => (unavailable ? "–" : euro(value));
 
@@ -597,8 +704,8 @@ export default function TransactionsPage() {
     <Page
       title="Transaktionen"
       aria-busy={loading}
-      actions={mayCreate ? (
-        <Button variant="primary" onClick={openCreate} disabled={!canCreate}>
+      actions={mayCreate && !noWallet ? (
+        <Button variant="primary" onClick={() => openCreate()} disabled={!canCreate}>
           <Plus aria-hidden="true" /> Transaktion erfassen
         </Button>
       ) : undefined}
@@ -606,6 +713,13 @@ export default function TransactionsPage() {
       <LoadingStatus loading={loading} label="Transaktionen werden geladen…" />
       {refreshing && !loading ? <span className="sr-only" role="status">Transaktionen werden aktualisiert…</span> : null}
       {loadError ? <Alert tone="danger">{loadError}</Alert> : null}
+
+      {notice ? <Alert>{notice}</Alert> : null}
+      {noWallet ? (
+        <Card><EmptyState title="Noch keine Kasse" icon={<ReceiptText />}
+          description={firstWallet ? "Lege zuerst eine Kasse an, um Einnahmen und Ausgaben zu buchen." : "Bitte den Finanzausschuss, zuerst eine Kasse anzulegen."}
+          action={firstWallet} /></Card>
+      ) : null}
 
       <Metrics aria-label="Summen aller Buchungen">
         <Metric label="Einnahmen" value={<LoadingText loading={loading}>{total(totalIncome)}</LoadingText>} />
@@ -650,7 +764,8 @@ export default function TransactionsPage() {
             onChange={(value) => { setReceiptMissingFilter(value); setPage(1); }}
             items={[
               { value: "Alle", label: "Alle Buchungen" },
-              { value: "Beleg fehlt", label: "Beleg fehlt", count: missingReceiptCount },
+              { value: "Beleg fehlt", label: "Ohne geprüften Pflichtbeleg", count: missingReceiptCount },
+              ...(receiptMissingFilter === "Pflichtbeleg fehlt" ? [{ value: "Pflichtbeleg fehlt" as const, label: "Pflichtbeleg fehlt" }] : []),
             ]}
           />
         ) : null}
@@ -676,7 +791,7 @@ export default function TransactionsPage() {
               icon={<ReceiptText />}
               title="Noch keine Transaktionen"
               description="Die erste Einnahme oder Ausgabe erscheint hier."
-              action={mayCreate ? <Button variant="primary" onClick={openCreate} disabled={!canCreate}>Transaktion erfassen</Button> : undefined}
+              action={mayCreate && !noWallet ? <Button variant="primary" onClick={() => openCreate()} disabled={!canCreate}>Transaktion erfassen</Button> : undefined}
             />
           )}
         </Card>
@@ -784,53 +899,70 @@ export default function TransactionsPage() {
         <Dialog dialogClassName="finance-dialog" label={editing ? "Transaktion bearbeiten" : "Transaktion erfassen"} onClose={closeTransactionModal}>
           <ModalHeader
             title={editing ? "Transaktion bearbeiten" : "Transaktion erfassen"}
-            description={editing ? "Die Änderung wird als Korrektur im Kassenbuch festgehalten." : undefined}
+            description={editing ? "Die Änderung wird als Korrektur im Kassenbuch festgehalten." : "Eine Einnahme oder Ausgabe im Kassenbuch festhalten. Es wird kein Geld überwiesen."}
             closeDisabled={saving}
           />
           <form onSubmit={(event) => { event.preventDefault(); void addTransaction(); }} noValidate>
             <ModalBody className="ui-form">
-              <Tabs label="Typ" value={newType} onChange={setNewType} items={[{ value: "Einnahme", label: "Einnahme" }, { value: "Ausgabe", label: "Ausgabe" }]} />
-              <Field label="Betrag">
-                <span className="ui-input-wrap">
-                  <input className="ui-input" data-size="xl" inputMode="decimal" placeholder="0,00" value={newAmount} onChange={(event) => setNewAmount(event.target.value)} />
-                  <span className="ui-input-suffix" aria-hidden="true">€</span>
-                </span>
-              </Field>
-              <Field label="Bezeichnung">
-                <input className="ui-input" placeholder="z. B. Sponsoring Schule" value={newTitle} onChange={(event) => setNewTitle(event.target.value)} />
-              </Field>
-              <div className="ui-field-grid">
-                <Field
-                  label="Kasse"
-                  span={newType === "Einnahme" ? 2 : undefined}
-                  hint={editing ? "Die Kasse einer gebuchten Transaktion kann nicht geändert werden." : undefined}
-                >
-                  <Select
-                    aria-label="Kasse"
-                    value={editing?.walletId ?? selectedCashRegisterId}
-                    disabled={Boolean(editing)}
-                    onChange={setSelectedCashRegisterId}
-                    options={cashRegisters.map((option) => ({ value: option.id, label: option.name }))}
-                  />
+              {savedBookingId ? (
+                <Alert tone="success">Buchung gespeichert. Du kannst den Beleg hinzufügen, ohne erneut zu buchen.</Alert>
+              ) : null}
+              {savedBookingId ? <Facts items={[
+                { label: "Buchung", value: newTitle }, { label: "Betrag", value: newAmount + " €" },
+                { label: "Buchungsdatum", value: displayDate(fromIso(bookedAt)) },
+              ]} /> : <fieldset disabled={saving || uncertainSave} className="ui-form" style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+                <Tabs label="Typ" value={newType} onChange={setNewType} items={[{ value: "Einnahme", label: "Einnahme" }, { value: "Ausgabe", label: "Ausgabe" }]} />
+                <Field label="Betrag">
+                  <span className="ui-input-wrap">
+                    <input className="ui-input" data-size="xl" inputMode="decimal" placeholder="0,00" value={newAmount} onChange={(event) => setNewAmount(event.target.value)} />
+                    <span className="ui-input-suffix" aria-hidden="true">€</span>
+                  </span>
                 </Field>
-                {/* Income is always booked as sales, so only expenses ask for a category. */}
-                {newType === "Ausgabe" ? (
-                  <Field label="Kategorie">
-                    <Select aria-label="Kategorie" value={newCategory} onChange={setNewCategory} options={CATEGORIES.map((value) => ({ value, label: value }))} />
+                <Field label="Bezeichnung">
+                  <input className="ui-input" placeholder="z. B. Sponsoring Schule" value={newTitle} onChange={(event) => setNewTitle(event.target.value)} />
+                </Field>
+                <div className="ui-field-grid">
+                  <Field
+                    label="Kasse"
+                    span={newType === "Einnahme" ? 2 : undefined}
+                    hint={editing ? "Die Kasse einer gebuchten Transaktion kann nicht geändert werden." : undefined}
+                  >
+                    <Select
+                      aria-label="Kasse"
+                      value={editing?.walletId ?? selectedCashRegisterId}
+                      disabled={Boolean(editing) || saving || uncertainSave}
+                      onChange={setSelectedCashRegisterId}
+                      options={cashRegisters.map((option) => ({ value: option.id, label: option.name }))}
+                    />
+                  </Field>
+                  {/* Income is always booked as sales, so only expenses ask for a category. */}
+                  {newType === "Ausgabe" ? (
+                    <Field label="Kategorie">
+                      <Select aria-label="Kategorie" value={newCategory} onChange={setNewCategory} options={CATEGORIES.map((value) => ({ value, label: value }))} />
+                    </Field>
+                  ) : null}
+                </div>
+                {!editing ? (
+                  <Field label="Buchungsdatum"><DateField aria-label="Buchungsdatum" value={bookedAt} onChange={setBookedAt} /></Field>
+                ) : null}
+                {editing ? (
+                  <Field label="Grund der Korrektur">
+                    <textarea className="ui-input" rows={3} placeholder="z. B. Betrag auf dem Beleg war falsch" value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} />
                   </Field>
                 ) : null}
-              </div>
-              {editing ? (
-                <Field label="Grund der Korrektur">
-                  <textarea className="ui-input" rows={3} placeholder="z. B. Betrag auf dem Beleg war falsch" value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} />
-                </Field>
+              </fieldset>}
+              {!editing && can("uploadReceipts") ? (
+                <div className="ui-field">
+                  <span className="ui-label">Beleg (optional)</span>
+                  <ReceiptPicker file={receiptFile} disabled={saving || uncertainSave || checkReceipt} onChange={(file) => { setReceiptFile(file); setFormError(""); }} />
+                </div>
               ) : null}
               {formError ? <Alert tone="danger">{formError}</Alert> : null}
             </ModalBody>
             <ModalFooter>
-              <ModalCancel disabled={saving} />
+              <ModalCancel disabled={saving}>{savedBookingId ? "Schließen" : "Abbrechen"}</ModalCancel>
               <Button type="submit" variant="primary" disabled={saving} aria-busy={saving}>
-                {saving ? "Wird gespeichert …" : editing ? "Korrektur speichern" : "Hinzufügen"}
+                {saving ? (savedBookingId && receiptFile ? "Beleg wird hochgeladen …" : "Wird gespeichert …") : checkReceipt ? "Belegstatus prüfen" : savedBookingId ? (receiptFile ? "Beleg erneut hochladen" : "Fertig") : uncertainSave ? "Erneut versuchen" : editing ? "Korrektur speichern" : "Buchung speichern"}
               </Button>
             </ModalFooter>
           </form>

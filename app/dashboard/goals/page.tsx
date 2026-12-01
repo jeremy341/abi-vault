@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { Alert, Button, Card, EmptyState, GoalLine, Hero, List, Meter, Page, SkeletonRows } from "@/components/kit";
 import { useAccess } from "@/components/auth/AccessProvider";
+import { EventBudget } from "@/features/event-budgets/EventBudget";
 import { GoalDialog } from "@/components/goals/GoalDialog";
 import { LoadingStatus, LoadingText } from "@/components/ui/loading-state";
 import { getDashboardSnapshot } from "@/features/finance/actions/queries";
@@ -174,6 +175,8 @@ export default function GoalsPage() {
           </Card>
         </>
       )}
+
+      {mayManage ? <EventBudget key={cacheScope} /> : null}
 
       {open === "new" || editing ? (
         <GoalDialog

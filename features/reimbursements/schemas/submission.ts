@@ -11,7 +11,7 @@ export function isReimbursementReceiptMimeType(value: string): value is Reimburs
   return Object.hasOwn(REIMBURSEMENT_RECEIPT_TYPES, value);
 }
 
-function amountToCents(value: string): number | null {
+export function amountToCents(value: string): number | null {
   const match = /^([0-9]{1,6})(?:[,.]([0-9]{1,2}))?$/.exec(value);
   if (!match) return null;
   const cents = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
@@ -62,24 +62,30 @@ export function validateReimbursementSubmission(form: FormData):
   if (!note || [...note].length > 1000) fieldErrors.note = "Beschreibe den Einkauf in höchstens 1.000 Zeichen.";
   if (iban && !isValidIban(iban)) fieldErrors.iban = "Prüfe die IBAN und versuche es erneut.";
 
-  let receiptMimeType: ReimbursementReceiptMimeType | null = null;
-  let receiptName = "";
-  if (!(receipt instanceof File) || !receipt.size) {
-    fieldErrors.receipt = "Wähle einen Beleg aus.";
-  } else if (receipt.size > REIMBURSEMENT_RECEIPT_LIMIT) {
-    fieldErrors.receipt = "Der Beleg darf höchstens 4 MB groß sein.";
-  } else if (!isReimbursementReceiptMimeType(receipt.type)) {
-    fieldErrors.receipt = "Lade einen PDF-, JPEG- oder PNG-Beleg hoch.";
-  } else {
-    receiptMimeType = receipt.type;
-    receiptName = [...receipt.name.replace(/[\p{Cc}\p{Cf}\\/]/gu, "").trim()].slice(0, 120).join("");
-    if (!receiptName) receiptName = "Beleg." + REIMBURSEMENT_RECEIPT_TYPES[receiptMimeType];
-  }
+  const checked = validateReceipt(receipt);
+  if (!checked.ok) fieldErrors.receipt = checked.error;
 
-  if (Object.keys(fieldErrors).length || amountCents === null || !(receipt instanceof File) || receiptMimeType === null) {
+  if (Object.keys(fieldErrors).length || amountCents === null || !checked.ok) {
     return { ok: false, error: "Prüfe deine Angaben.", fieldErrors };
   }
-  return { ok: true, data: { amountCents, note, iban: iban || null, receipt, receiptName, receiptMimeType } };
+  return { ok: true, data: { amountCents, note, iban: iban || null, ...checked.data } };
+}
+
+export function validateReceipt(receipt: FormDataEntryValue | null):
+  | { ok: true; data: { receipt: File; receiptMimeType: ReimbursementReceiptMimeType; receiptName: string } }
+  | { ok: false; error: string } {
+  if (!(receipt instanceof File) || !receipt.size) {
+    return { ok: false, error: "Wähle einen Beleg aus." };
+  } else if (receipt.size > REIMBURSEMENT_RECEIPT_LIMIT) {
+    return { ok: false, error: "Der Beleg darf höchstens 4 MB groß sein." };
+  } else if (!isReimbursementReceiptMimeType(receipt.type)) {
+    return { ok: false, error: "Lade einen PDF-, JPEG- oder PNG-Beleg hoch." };
+  } else {
+    const receiptMimeType = receipt.type;
+    let receiptName = [...receipt.name.replace(/[\p{Cc}\p{Cf}\\/]/gu, "").trim()].slice(0, 120).join("");
+    if (!receiptName) receiptName = "Beleg." + REIMBURSEMENT_RECEIPT_TYPES[receiptMimeType];
+    return { ok: true, data: { receipt, receiptName, receiptMimeType } };
+  }
 }
 
 const SIGNATURES = {

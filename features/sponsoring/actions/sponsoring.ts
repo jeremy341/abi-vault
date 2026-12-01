@@ -3,6 +3,7 @@
 import { requireWorkspacePermission } from "@/lib/auth/permissions-server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { companySchema, activitySchema, memberSchema, type ActivityInput, type ActivityKind, type CompanyInput, type SponsorStatus } from "@/features/sponsoring/schemas/sponsoring";
+import { readSponsorBookings, type SponsorBooking } from "@/features/sponsoring/schemas/actual-bookings";
 import type { WorkspaceRole } from "@/features/workspaces/registry";
 
 export type SponsorCompany = {
@@ -23,8 +24,7 @@ export type SponsorCompany = {
   notes: string;
   packageId: string | null;
   packageName: string | null;
-  /** Set once a paid pledge has been booked in Finanzen. */
-  ledgerTransactionId: string | null;
+  booking: SponsorBooking | null;
   updatedAt: string;
   lastContactOn: string | null;
   activityCount: number;
@@ -63,16 +63,33 @@ async function names(supabase: Awaited<ReturnType<typeof createSupabaseServerCli
   return new Map((data ?? []).map((item) => [item.clerk_user_id, item.display_name || item.email || "Unbekannt"]));
 }
 
-/** Everything the Sponsoring pages show, in one read. */
+// Read beyond PostgREST's default row limit; otherwise the overview silently undercounts.
+async function activeCompanies(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, org: string) {
+  const pageSize = 500;
+  const page = (offset: number) => supabase.from("sponsor_companies").select("id, name, branch, contact_name, contact_email, contact_phone, website, status, owner_clerk_user_id, asked_amount_minor, pledged_amount_minor, next_step, next_step_on, notes, package_id, ledger_transaction_id, updated_at").eq("organization_id", org).is("archived_at", null).order("name").order("id").range(offset, offset + pageSize - 1);
+  const first = await page(0);
+  if (first.error || !first.data) return first;
+  const items = [...first.data];
+  for (let offset = pageSize; items.length === offset; offset += pageSize) {
+    const next = await page(offset);
+    if (next.error || !next.data) return next;
+    items.push(...next.data);
+  }
+  return { data: items, error: null };
+}
+
+/** Everything the Sponsoring pages show, in batched reads. */
 export async function getSponsoringData() {
   const context = await requireWorkspacePermission("sponsoring:view");
   const supabase = await createSupabaseServerClient();
   const org = context.organizationId;
-  const [companies, activities, packages] = await Promise.all([
-    supabase.from("sponsor_companies").select("id, name, branch, contact_name, contact_email, contact_phone, website, status, owner_clerk_user_id, asked_amount_minor, pledged_amount_minor, next_step, next_step_on, notes, package_id, ledger_transaction_id, updated_at").eq("organization_id", org).is("archived_at", null).order("name"),
+  const [companies, activities, packages, bookings] = await Promise.all([
+    activeCompanies(supabase, org),
     supabase.from("sponsor_activities").select("id, company_id, kind, occurred_on, summary, created_by").eq("organization_id", org).order("occurred_on", { ascending: false }).order("created_at", { ascending: false }).limit(400),
     supabase.from("sponsor_packages").select("id, name").eq("organization_id", org),
+    supabase.rpc("sponsor_actual_bookings", { p_organization_id: org }),
   ]);
+  const ledger = readSponsorBookings(bookings.data, Boolean(bookings.error));
   const packageName = new Map((packages.data ?? []).map((item) => [item.id as string, item.name as string]));
   if (companies.error || activities.error) return { ok: false as const };
 
@@ -108,7 +125,7 @@ export async function getSponsoringData() {
     notes: item.notes ?? "",
     packageId: item.package_id ?? null,
     packageName: item.package_id ? packageName.get(item.package_id) ?? null : null,
-    ledgerTransactionId: item.ledger_transaction_id ?? null,
+    booking: ledger.forCompany(item.id, item.ledger_transaction_id),
     updatedAt: item.updated_at,
     lastContactOn: byCompany.get(item.id)?.last ?? null,
     activityCount: byCompany.get(item.id)?.count ?? 0,
@@ -127,7 +144,7 @@ export async function getSponsoringData() {
       authorName: people.get(item.created_by) ?? "Unbekannt",
       canDelete: lead || item.created_by === context.clerkUserId,
     }));
-  return { ok: true as const, companies: items, activities: history };
+  return { ok: true as const, companies: items, activities: history, ledgerAccess: ledger.access };
 }
 
 /** Contact columns are a mirror of the primary contact: only a new company is written with them. */

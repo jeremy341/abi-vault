@@ -397,7 +397,7 @@ function reportMarkdown(data) {
     "",
     "Before browser work, the runner performs a read-only GET health check to / and retries once. If the server returns no HTTP response, it records the matrix as skipped and writes the report without attempting every route. The audit opens visible dialog, menu, popover, select, date picker, and sheet triggers without submitting forms. It blocks every non-GET browser request and skips destructive, confirmation, close, and form-submit controls. Native JavaScript dialogs are intercepted and dismissed. Checks cover horizontal overflow, tall overlays and internal scrolling, footer reachability and 44px targets, phone input text size, accessible name, role/aria-modal, focus movement and modal trapping, Escape and focus return, nested Escape behavior, body scroll lock, computed WCAG AA contrast, computed colors compared with the resolved app/styles/tokens.css custom property palette, native dialogs, and browser console errors.",
     "",
-    "Contrast uses computed CSS colors and the nearest ancestor background. It does not sample anti-aliased screenshot pixels or model the rendered effect of backdrop blur. The signed-in Clerk UserButton and profile/security modals are covered by the manual checklist in clerk-manual-check.md.",
+    "Contrast uses computed CSS colors and the nearest ancestor background. It does not sample anti-aliased screenshot pixels or model the rendered effect of backdrop blur. The signed-in account menu and Clerk profile/security page are covered by the manual checklist in clerk-manual-check.md.",
     "",
     "## Re-run", "",
     "From the repository root:", "",

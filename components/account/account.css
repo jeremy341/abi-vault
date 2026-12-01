@@ -14,7 +14,7 @@
 .av-account-identity { display: grid; gap: .125rem; padding: .5rem .625rem; overflow-wrap: anywhere; }
 .av-account-identity strong { color: var(--text); font-weight: var(--w-semibold); }
 .av-account-identity span, .av-account-local, .av-account-placeholder { color: var(--text-muted); font-size: var(--fs-callout); }
-.av-account-popup { width: min(17rem, calc(100vw - 1rem)); max-width: var(--available-width); max-height: min(25rem, var(--available-height)); overflow-y: auto; overscroll-behavior: contain; }
+.av-account-popup { background: var(--bg-raised); backdrop-filter: none; width: min(17rem, calc(100vw - 1rem)); max-width: var(--available-width); max-height: min(25rem, var(--available-height)); overflow-y: auto; overscroll-behavior: contain; }
 .av-account-action { display: flex; width: 100%; font-size: var(--fs-callout); overflow-wrap: anywhere; }
 .av-account-action > span { min-width: 0; }
 .av-account-action > svg, .av-account-back > svg, .av-account-placeholder > svg { width: 1.125rem; height: 1.125rem; flex-shrink: 0; }
@@ -27,5 +27,13 @@
 .av-account-page h1 { margin: 1rem 0 1.5rem; font-size: clamp(1.75rem,4vw,2.5rem); line-height: 1.1; font-weight: var(--w-semibold); letter-spacing: -.035em; }
 .av-account-back { margin-inline-start: -.625rem; color: var(--text-muted); font-size: var(--fs-callout); }
 .av-account-page :is(.av-clerk-root,.av-clerk-card-box,.av-clerk-card) { width: 100%; max-width: 100%; min-width: 0; }
-.av-account-page .av-clerk-profile-scroll { max-height: none; overflow: visible; }
+.av-account-page :is(.av-clerk-profile-scroll,.av-clerk-profile-page,.av-clerk-profile-page-content,.av-clerk-page) { max-height: none; overflow: visible; }
 @media (max-width: 47.99rem) { .av-account-page :is(input,select,textarea) { font-size: max(16px,1rem); } }
+
+/* One touch row for the account trigger and the theme toggle.
+   Expanded actions span the sheet instead of squeezing beside the toggle. */
+.shell-sheet .shell-foot:has(.av-account-inline) { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; }
+.shell-sheet .av-account-inline { display: contents; }
+.shell-sheet .av-account-trigger { grid-area: 1 / 1; }
+.shell-sheet .shell-foot:has(.av-account-inline) > :last-child { grid-area: 1 / 2; }
+.shell-sheet .av-account-actions { grid-area: 2 / 1 / 3 / -1; }

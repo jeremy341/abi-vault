@@ -78,6 +78,22 @@
     color: var(--text) !important;
   }
   .av-clerk-secondary-button:hover:not(:disabled) { background: var(--fill-active) !important; }
+  /* A visible resting state for entry controls, even on touch screens. */
+  .entry-panel .av-clerk-primary-button {
+    background-color: var(--accent) !important;
+    color: var(--on-accent) !important;
+  }
+  .entry-panel .av-clerk-primary-button:hover:not(:disabled) {
+    background-color: var(--accent-hover) !important;
+  }
+  .entry-panel .av-clerk-secondary-button {
+    background: var(--bg-surface) !important;
+    color: var(--text) !important;
+  }
+  .entry-panel .av-clerk-secondary-button:hover:not(:disabled) {
+    background: var(--bg-sunken) !important;
+  }
+  .entry-panel .av-clerk-button-text { color: inherit !important; }
 
   .av-clerk-link {
     display: inline-flex;

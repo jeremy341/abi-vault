@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronsUpDown, MoreHorizontal } from "lucide-react";
 import AccountMenu from "@/components/account/AccountMenu";
+import { useProfileHandoff } from "@/components/account/use-profile-handoff";
 import { AbiMark } from "@/components/AbiMark";
 import ThemeToggle from "@/components/ThemeToggle";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -45,10 +46,10 @@ function NavLinks({ items, pathname, currentHref, label, compact }: { items: Nav
   );
 }
 
-function AccountFoot({ placement }: { placement: "sidebar" | "sheet" }) {
+function AccountFoot({ placement, closeSheetForProfile }: { placement: "sidebar" | "sheet"; closeSheetForProfile?: (openProfile: () => void) => void }) {
   return (
     <div className="shell-foot">
-      <AccountMenu placement={placement} />
+      <AccountMenu placement={placement} closeSheetForProfile={closeSheetForProfile} />
       <ThemeToggle />
     </div>
   );
@@ -145,7 +146,11 @@ function PhoneNavigation({ pathname, currentHref, items, active, workspaces }: {
     leavingForPage.current = true;
     setOpen(false);
   }
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const { trigger: triggerRef, queueProfile, afterOpenChange } = useProfileHandoff();
+  function closeSheetForProfile(openProfile: () => void) {
+    queueProfile(openProfile);
+    setOpen(false);
+  }
   const titleRef = useRef<HTMLHeadingElement>(null);
   const dockHrefs = workspaceNavigation[active].dock;
   const dockItems = dockHrefs.flatMap((href) => items.find((item) => item.href === href) ?? []);
@@ -165,7 +170,7 @@ function PhoneNavigation({ pathname, currentHref, items, active, workspaces }: {
           </Link>
         );
       })}
-      <Sheet modal open={open} onOpenChange={(next) => {
+      <Sheet modal open={open} onOpenChangeComplete={afterOpenChange} onOpenChange={(next) => {
         if (next) leavingForPage.current = false;
         setOpen(next);
       }}>
@@ -207,7 +212,7 @@ function PhoneNavigation({ pathname, currentHref, items, active, workspaces }: {
                 ))}
               </nav>
             )}
-            <AccountFoot placement="sheet" />
+            <AccountFoot placement="sheet" closeSheetForProfile={closeSheetForProfile} />
           </div>
         </SheetContent>
       </Sheet>

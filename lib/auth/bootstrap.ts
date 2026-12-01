@@ -23,9 +23,11 @@ async function bootstrapOrganizationData(session: Awaited<ReturnType<typeof auth
   if (!session.userId || !session.orgId) return;
 
   const admin = createSupabaseAdminClient();
-  const user = await currentUser();
   const clerk = await clerkClient();
-  const organization = await clerk.organizations.getOrganization({ organizationId: session.orgId });
+  const [user, organization] = await Promise.all([
+    currentUser(),
+    clerk.organizations.getOrganization({ organizationId: session.orgId }),
+  ]);
   const displayName = [user?.firstName, user?.lastName].filter(Boolean).join(" ").trim() || user?.primaryEmailAddress?.emailAddress || "Clerk-Nutzer";
 
   const { error: committeeError } = await admin.from("committees").upsert({

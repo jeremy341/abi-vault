@@ -1,9 +1,11 @@
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import ResponsiveDashboardShell from "@/components/presentation/ResponsiveDashboardShell";
 import { FinanceCacheLifecycle } from "@/components/finance-cache-lifecycle";
 import { AccessProvider } from "@/components/auth/AccessProvider";
 import { Page } from "@/components/kit";
+import { InlineLoading } from "@/components/ui/loading-state";
 import { ensureCurrentOrganizationData } from "@/lib/auth/bootstrap";
 import { getAccess } from "@/lib/auth/access";
 import { isLocalMode } from "@/lib/auth/local";
@@ -11,12 +13,16 @@ import { getMyRestriction } from "@/lib/auth/restriction";
 import { requireClerkContext } from "@/lib/auth/session";
 import { RestrictedScreen } from "@/components/admin/RestrictedScreen";
 
-export default async function DashboardLayout({
+async function DashboardContent({
   children,
+  localMode,
+  orgId,
 }: Readonly<{
   children: React.ReactNode;
+  localMode: boolean;
+  orgId: string | null | undefined;
 }>) {
-  if (isLocalMode()) {
+  if (localMode) {
     const { organizationId } = await requireClerkContext();
     const { restriction } = await getMyRestriction(organizationId);
     if (restriction) return <RestrictedScreen restriction={restriction} canSignOut={false} />;
@@ -32,11 +38,7 @@ export default async function DashboardLayout({
     );
   }
 
-  const { isAuthenticated, orgId } = await auth();
 
-  if (!isAuthenticated) {
-    redirect("/sign-in");
-  }
   if (orgId) await ensureCurrentOrganizationData();
   if (orgId) {
     const { restriction } = await getMyRestriction(orgId);
@@ -54,5 +56,21 @@ export default async function DashboardLayout({
         )}
       </ResponsiveDashboardShell>
     </AccessProvider>
+  );
+}
+
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const localMode = isLocalMode();
+  const session = localMode ? null : await auth();
+  if (session && !session.isAuthenticated) redirect("/sign-in");
+
+  return (
+    <Suspense fallback={
+      <main className="entry-main">
+        <InlineLoading label="Arbeitsbereich wird geladen …" />
+      </main>
+    }>
+      <DashboardContent localMode={localMode} orgId={session?.orgId}>{children}</DashboardContent>
+    </Suspense>
   );
 }

@@ -33,6 +33,8 @@ export const PERMISSIONS = {
   /* Everyone sees their own contribution; only the committee sees and edits everyone's. */
   viewContributions: EVERYONE,
   manageContributions: COMMITTEE,
+  viewReimbursements: EVERYONE,
+  reviewReimbursements: ["admin"],
   /* Finance controls: four-eyes rule, receipt threshold, cash count confirmation. */
   manageFinanceControls: ["admin"],
   /* Read-only inspection area. Admins always; a student appointed as auditor gains it through access.ts. */

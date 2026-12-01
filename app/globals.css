@@ -24,6 +24,7 @@
 @import "./styles/finance-cash.css";
 @import "./styles/finance-report.css";
 @import "./styles/contributions.css";
+@import "./styles/reimbursements.css";
 @import "./styles/clerk.css";
 
 @custom-variant dark (&:is(.dark *));

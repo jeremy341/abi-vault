@@ -7,6 +7,7 @@ import { AccessProvider } from "@/components/auth/AccessProvider";
 import { Page } from "@/components/kit";
 import { InlineLoading } from "@/components/ui/loading-state";
 import { ensureCurrentOrganizationData } from "@/lib/auth/bootstrap";
+import { reimbursementsAvailable } from "@/features/reimbursements/data/access";
 import { getAccess } from "@/lib/auth/access";
 import { isLocalMode } from "@/lib/auth/local";
 import { getMyRestriction } from "@/lib/auth/restriction";
@@ -30,7 +31,7 @@ async function DashboardContent({
     const access = await getAccess();
     return (
       <AccessProvider role={access.role} permissions={access.permissions} workspaces={access.workspaces}>
-        <ResponsiveDashboardShell>
+        <ResponsiveDashboardShell showReimbursements={reimbursementsAvailable()}>
           <FinanceCacheLifecycle />
           {children}
         </ResponsiveDashboardShell>
@@ -49,7 +50,7 @@ async function DashboardContent({
 
   return (
     <AccessProvider role={access.role} permissions={access.permissions} workspaces={access.workspaces}>
-      <ResponsiveDashboardShell>
+      <ResponsiveDashboardShell showReimbursements={reimbursementsAvailable()}>
         <FinanceCacheLifecycle />
         {orgId ? children : (
           <Page title="Kein Arbeitsbereich ausgewählt" width="narrow" description="Tritt dem Abi-Arbeitsbereich über einen Einladungslink bei oder wähle einen aktiven Arbeitsbereich aus." />

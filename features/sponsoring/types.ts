@@ -1,4 +1,5 @@
 import type { ActivityKind, SponsorStatus } from "@/features/sponsoring/schemas/sponsoring";
+import type { SponsorBooking, SponsorLedgerAccess } from "@/features/sponsoring/schemas/actual-bookings";
 import type { WorkspaceRole } from "@/features/workspaces/registry";
 
 export type SponsorCompany = {
@@ -19,8 +20,8 @@ export type SponsorCompany = {
   notes: string;
   packageId: string | null;
   packageName: string | null;
-  /** Set once a paid pledge has been booked in Finanzen. */
-  ledgerTransactionId: string | null;
+  /** The pledge, what was reported and the booking in Finanzen it is linked to. */
+  booking: SponsorBooking | null;
   updatedAt: string;
   lastContactOn: string | null;
   activityCount: number;
@@ -63,6 +64,7 @@ export type SponsoringData = {
   companies: SponsorCompany[];
   activities: SponsorActivity[];
   packages: SponsorPackage[];
+  ledgerAccess: SponsorLedgerAccess;
 };
 
 export type SponsoringTeamData = {

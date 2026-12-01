@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
-import { Alert, Button, Field, ModalBody, ModalCancel, ModalFooter, ModalHeader, Select, Tabs } from "@/components/kit";
+import { Alert, Button, DateField, Field, ModalBody, ModalCancel, ModalFooter, ModalHeader, Select, Tabs } from "@/components/kit";
 import { ReceiptPicker } from "@/components/receipts/ReceiptPicker";
 import { Dialog } from "@/components/ui/dialog";
 import { correctTransactionFromUi } from "@/features/finance/actions/corrections";
 import { createManualTransactionFromUi } from "@/features/finance/actions/manual-ui";
 import { getTransactionPageForCurrentOrganization } from "@/features/finance/actions/queries";
+import { berlinBookingDate } from "@/features/finance/manual/booking-draft";
 import { uploadReceipt } from "@/features/receipts/actions/receipts";
 import { parseEuroToMinor } from "@/lib/finance/money";
 import { formatEuro } from "@/lib/ledger/format";
@@ -20,7 +21,10 @@ export type FormTarget =
 export type SaveNotice = { tone: "success" | "warning"; text: string; walletId?: string };
 
 const CREATE_ERRORS: Record<string, string> = {
+  INVALID_INPUT: "Bitte die Angaben zur Buchung prüfen.",
   INVALID_AMOUNT: "Der Betrag ist ungültig. Beispiel: 12,50.",
+  PERIOD_NOT_OPEN: "Der Monat für dieses Buchungsdatum ist gesperrt.",
+  PERIOD_NOT_FOUND: "Für diesen Monat ist keine Buchungsperiode eingerichtet.",
   ACCOUNT_SETUP_INCOMPLETE: "Das lässt sich gerade nicht buchen: Der laufende Zeitraum ist nicht offen, oder Kasse oder Kategorie fehlt.",
 };
 
@@ -51,6 +55,8 @@ export function TransactionFormDialog({ target, wallets, mayAttach, keyRef, onCl
   const categories: string[] = isExpenseCategory(target.draft.category) ? [...EXPENSE_CATEGORIES] : [target.draft.category, ...EXPENSE_CATEGORIES];
   const [walletId, setWalletId] = useState(target.draft.walletId);
   const [reason, setReason] = useState("");
+  /* The book date follows Berlin's calendar, like the rest of the ledger. */
+  const [bookedAt, setBookedAt] = useState(() => berlinBookingDate());
   const [receipt, setReceipt] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -68,7 +74,7 @@ export function TransactionFormDialog({ target, wallets, mayAttach, keyRef, onCl
     ? "Die Änderung wird als Korrektur im Kassenbuch festgehalten."
     : target.copiedFrom
       ? `Kopie von „${target.copiedFrom}“ mit heutigem Datum. Gespeichert wird erst mit „Hinzufügen“.`
-      : undefined;
+      : "Eine Einnahme oder Ausgabe im Kassenbuch festhalten. Es wird kein Geld überwiesen.";
 
   /* Earlier bookings, so the committee can repeat one with a tap. Missing suggestions are no problem. */
   useEffect(() => {
@@ -140,6 +146,10 @@ export function TransactionFormDialog({ target, wallets, mayAttach, keyRef, onCl
       setError(editing ? "Bitte Bezeichnung, Betrag und Korrekturgrund ausfüllen." : "Bitte Kasse, Bezeichnung und Betrag vollständig ausfüllen.");
       return;
     }
+    if (!editing && !bookedAt) {
+      setError("Bitte ein gültiges Buchungsdatum eingeben.");
+      return;
+    }
     const signature = editing ? null : entrySignature(type, title, amount);
     if (signature && doubled?.signature !== signature) {
       inFlight.current = true;
@@ -172,7 +182,7 @@ export function TransactionFormDialog({ target, wallets, mayAttach, keyRef, onCl
         onSaved({ tone: "success", text: "Die Korrektur ist gespeichert." });
         return;
       }
-      const result = await createManualTransactionFromUi({ ...input, walletId });
+      const result = await createManualTransactionFromUi({ ...input, walletId, bookedAt });
       if (!result.ok) return setError(CREATE_ERRORS[result.error] ?? "Die Buchung konnte nicht gespeichert werden.");
       keyRef.current = null;
       /* The booking exists now. A failed upload must not lead to booking it again. */
@@ -228,6 +238,9 @@ export function TransactionFormDialog({ target, wallets, mayAttach, keyRef, onCl
               </Field>
             ) : null}
           </div>
+          {!editing ? (
+            <Field label="Buchungsdatum"><DateField aria-label="Buchungsdatum" value={bookedAt} onChange={setBookedAt} /></Field>
+          ) : null}
           {editing ? (
             <Field label="Grund der Korrektur">
               <textarea className="ui-input" rows={3} placeholder="z. B. Betrag auf dem Beleg war falsch" value={reason} onChange={(event) => setReason(event.target.value)} />

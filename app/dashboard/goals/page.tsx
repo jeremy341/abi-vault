@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { Alert, Button, Card, EmptyState, Hero, Meter, Page, SkeletonRows, type HeroFact } from "@/components/kit";
 import { useAccess } from "@/components/auth/AccessProvider";
+import { EventBudget } from "@/features/event-budgets/EventBudget";
 import { GoalDialog } from "@/components/goals/GoalDialog";
 import { CalendarExportDialog } from "@/components/contributions/CalendarExportDialog";
 import { GoalList, type GoalItem } from "@/components/goals/GoalList";
@@ -178,6 +179,8 @@ export default function GoalsPage() {
           onClose={() => setCalendarOpen(false)}
         />
       ) : null}
+
+      {mayManage ? <EventBudget key={cacheScope} /> : null}
 
       {open === "new" || editing ? (
         <GoalDialog

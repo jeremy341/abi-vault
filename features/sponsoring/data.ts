@@ -2,6 +2,7 @@ import "server-only";
 
 import { requireWorkspacePermission } from "@/lib/auth/permissions-server";
 import { getRequestSupabase } from "@/lib/auth/request-cache";
+import { readSponsorBookings } from "@/features/sponsoring/schemas/actual-bookings";
 import type { WorkspaceRole } from "@/features/workspaces/registry";
 import type { SponsorActivity, SponsorCompany, SponsorPackage, SponsorTeamMember } from "./types";
 
@@ -13,16 +14,33 @@ async function names(supabase: Awaited<ReturnType<typeof getRequestSupabase>>, i
   return new Map((data ?? []).map((item) => [item.clerk_user_id, item.display_name || item.email || "Unbekannt"]));
 }
 
+/* Read beyond PostgREST's default row limit; otherwise the overview silently undercounts. */
+async function activeCompanies(supabase: Awaited<ReturnType<typeof getRequestSupabase>>, org: string) {
+  const pageSize = 500;
+  const page = (offset: number) => supabase.from("sponsor_companies").select("id, name, branch, contact_name, contact_email, contact_phone, website, status, owner_clerk_user_id, asked_amount_minor, pledged_amount_minor, next_step, next_step_on, notes, package_id, ledger_transaction_id, updated_at").eq("organization_id", org).is("archived_at", null).order("name").order("id").range(offset, offset + pageSize - 1);
+  const first = await page(0);
+  if (first.error || !first.data) return first;
+  const items = [...first.data];
+  for (let offset = pageSize; items.length === offset; offset += pageSize) {
+    const next = await page(offset);
+    if (next.error || !next.data) return next;
+    items.push(...next.data);
+  }
+  return { data: items, error: null };
+}
+
 /** Live read shared by server-seeded pages and the post-mutation refresh action. */
 export async function loadSponsoringData() {
   const context = await requireWorkspacePermission("sponsoring:view");
   const supabase = await getRequestSupabase();
   const org = context.organizationId;
-  const [companies, activities, packages] = await Promise.all([
-    supabase.from("sponsor_companies").select("id, name, branch, contact_name, contact_email, contact_phone, website, status, owner_clerk_user_id, asked_amount_minor, pledged_amount_minor, next_step, next_step_on, notes, package_id, ledger_transaction_id, updated_at").eq("organization_id", org).is("archived_at", null).order("name"),
+  const [companies, activities, packages, bookings] = await Promise.all([
+    activeCompanies(supabase, org),
     supabase.from("sponsor_activities").select("id, company_id, kind, occurred_on, summary, created_by").eq("organization_id", org).order("occurred_on", { ascending: false }).order("created_at", { ascending: false }).limit(400),
     supabase.from("sponsor_packages").select("id, name, amount_minor, benefits, sort_order, archived_at").eq("organization_id", org).order("sort_order").order("created_at"),
+    supabase.rpc("sponsor_actual_bookings", { p_organization_id: org }),
   ]);
+  const ledger = readSponsorBookings(bookings.data, Boolean(bookings.error));
   if (companies.error || activities.error || packages.error) return { ok: false as const };
 
   const people = await names(supabase, [
@@ -67,7 +85,7 @@ export async function loadSponsoringData() {
     notes: item.notes ?? "",
     packageId: item.package_id ?? null,
     packageName: item.package_id ? packageName.get(item.package_id) ?? null : null,
-    ledgerTransactionId: item.ledger_transaction_id ?? null,
+    booking: ledger.forCompany(item.id, item.ledger_transaction_id),
     updatedAt: item.updated_at,
     lastContactOn: byCompany.get(item.id)?.last ?? null,
     activityCount: byCompany.get(item.id)?.count ?? 0,
@@ -86,7 +104,7 @@ export async function loadSponsoringData() {
       authorName: people.get(item.created_by) ?? "Unbekannt",
       canDelete: lead || item.created_by === context.clerkUserId,
     }));
-  return { ok: true as const, viewerId: context.clerkUserId, companies: items, activities: history, packages: sponsorPackages };
+  return { ok: true as const, viewerId: context.clerkUserId, companies: items, activities: history, packages: sponsorPackages, ledgerAccess: ledger.access };
 }
 
 /** Who is in the workspace, and for leads who could be added. */

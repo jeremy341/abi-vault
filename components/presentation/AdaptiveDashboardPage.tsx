@@ -200,7 +200,7 @@ export default function AdaptiveDashboardPage({ initialResult, initialTodo, init
                   return (
                     <Row
                       key={item.id}
-                      href="/dashboard/transactions"
+                      href={`/dashboard/transactions?transaction=${encodeURIComponent(item.id)}`}
                       leading={<DateMark date={parseDay(item.date) ?? new Date(Number.NaN)} />}
                       title={item.title}
                       subtitle={item.category}

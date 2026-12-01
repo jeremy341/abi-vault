@@ -3,7 +3,7 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { REIMBURSEMENT_ID, requireReimbursementAccess } from "../data/access";
 import { toReimbursementRequest, type ReimbursementRow } from "../data/rows";
-import type { ReimbursementRequest, ReimbursementReview } from "../schemas/types";
+import type { ReimbursementEvent, BookingChoice, ReimbursementRequest, ReimbursementReview } from "../schemas/types";
 
 export async function listReimbursements(): Promise<{ requests: ReimbursementRequest[]; canReview: boolean }> {
   const { organizationId, role } = await requireReimbursementAccess();
@@ -35,4 +35,27 @@ export async function getReimbursementForReview(requestId: string): Promise<Reim
   }).maybeSingle<ReimbursementRow & { iban: string | null }>();
   if (error || !data) return null;
   return { ...toReimbursementRequest(data), iban: data.iban };
+}
+
+export async function getReimbursementHistory(id: string) {
+  if (typeof id !== "string" || !REIMBURSEMENT_ID.test(id)) throw new Error("Antrag nicht gefunden.");
+  const { organizationId } = await requireReimbursementAccess();
+  const db = await createSupabaseServerClient();
+  const { data, error } = await db.rpc("reimbursement_history", { p_organization_id: organizationId, p_request_id: id });
+  if (error) throw new Error("Verlauf nicht verfügbar.");
+  return (data ?? []) as ReimbursementEvent[];
+}
+
+export async function listReimbursementBookingChoices(id: string) {
+  if (typeof id !== "string" || !REIMBURSEMENT_ID.test(id)) throw new Error("Antrag nicht gefunden.");
+  const { organizationId } = await requireReimbursementAccess(true);
+  const db = await createSupabaseServerClient();
+  const choices: BookingChoice[] = [];
+  for (let offset = 0; ; offset += 250) {
+    const { data, error } = await db.rpc("reimbursement_booking_choices", { p_organization_id: organizationId, p_request_id: id })
+      .order("booked_at", { ascending: false, nullsFirst: false }).order("id").range(offset, offset + 249);
+    if (error || !data) throw new Error("Buchungen nicht verfügbar.");
+    choices.push(...data as BookingChoice[]);
+    if (data.length < 250) return choices;
+  }
 }

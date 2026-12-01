@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { requirePermission } from "@/lib/auth/permissions-server";
 import {
+  getDashboardSnapshot,
   getFinanceOverviewSnapshot,
   getBankDuplicateBookingsForCurrentOrganization,
   getReportSnapshot,
@@ -8,7 +10,7 @@ import {
   listTransactionsForCurrentOrganization,
 } from "./queries";
 
-type Canned = { data: unknown; error: unknown };
+type Canned = { data: unknown; error: unknown; count?: number };
 type Call = { table: string; method: string; args: unknown[] };
 
 const fake = vi.hoisted(() => ({
@@ -29,7 +31,7 @@ vi.mock("@/lib/supabase/server", () => {
       then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
         Promise.resolve(result()).then(resolve, reject),
     };
-    for (const method of ["select", "eq", "is", "or", "in", "order"]) {
+    for (const method of ["select", "eq", "neq", "not", "is", "or", "in", "order"]) {
       builder[method] = (...args: unknown[]) => {
         fake.calls.push({ table, method, args });
         return builder;
@@ -319,5 +321,27 @@ describe("listReceiptsForCurrentOrganization", () => {
         },
       ],
     });
+  });
+});
+
+describe("dashboard receipt queues", () => {
+  it("never reads operational tables for a student snapshot", async () => {
+    vi.mocked(requirePermission).mockResolvedValueOnce({ role: "student", organizationId: "org_1", clerkUserId: "student" } as Awaited<ReturnType<typeof requirePermission>>);
+    fake.canned.committee_memberships = { data: { role: "student" }, error: null };
+    expect(await getDashboardSnapshot()).toMatchObject({ ok: true, wallets: [], receiptCounts: null });
+    expect(fake.calls.map((call) => call.table)).not.toContain("receipts");
+    expect(fake.calls.map((call) => call.table)).not.toContain("wallets");
+    expect(fake.calls.map((call) => call.table)).not.toContain("transactions");
+  });
+
+  it("counts active individual files for the organization, with unassigned files outside the pending tab", async () => {
+    fake.canned.wallets = { data: [], error: null };
+    fake.canned.receipts = { data: null, error: null, count: 2 };
+    expect(await getDashboardSnapshot()).toMatchObject({ ok: true, receiptCounts: { pending: 2, rejected: 2 } });
+    const filters = callsOn("receipts", "eq").map((call) => call.args);
+    expect(filters).toEqual([["organization_id", "org_1"], ["review_status", "pending"], ["organization_id", "org_1"], ["review_status", "rejected"]]);
+    expect(callsOn("receipts", "not").map((call) => call.args)).toEqual([["transaction_id", "is", null]]);
+    expect(callsOn("receipts", "is").map((call) => call.args)).toEqual([["archived_at", null], ["archived_at", null]]);
+    expect(callsOn("receipts", "select").map((call) => call.args)).toEqual(Array(2).fill(["id", { count: "exact", head: true }]));
   });
 });

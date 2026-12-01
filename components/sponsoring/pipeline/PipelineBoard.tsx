@@ -217,7 +217,7 @@ export function PipelineBoard({ companies, canEdit, onOpenDetail, onReload }: Pi
       setPendingMove({ ...move, kind: "amount" });
       return;
     }
-    if (company.status === "paid" && company.ledgerTransactionId) {
+    if (company.status === "paid" && company.booking) {
       setPendingMove({ ...move, kind: "ledger" });
       return;
     }

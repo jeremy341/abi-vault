@@ -3,11 +3,11 @@ import { PERMISSIONS, hasPermission, permissionsOf } from "./permissions";
 
 describe("permissions", () => {
   it("lets students see the public view and nothing that books or manages", () => {
-    expect(permissionsOf("student").sort()).toEqual(["viewContributions", "viewGoals", "viewTransparency"]);
+    expect(permissionsOf("student").sort()).toEqual(["viewContributions", "viewGoals", "viewReimbursements", "viewTransparency"]);
   });
 
   it("keeps period locks, archiving and member management for admins", () => {
-    for (const permission of ["lockPeriods", "unlockPeriods", "archiveFinanceRecords", "manageMemberships"] as const) {
+    for (const permission of ["lockPeriods", "unlockPeriods", "archiveFinanceRecords", "manageMemberships", "reviewReimbursements"] as const) {
       expect(hasPermission("admin", permission)).toBe(true);
       expect(hasPermission("supervisor", permission)).toBe(false);
       expect(hasPermission("student", permission)).toBe(false);

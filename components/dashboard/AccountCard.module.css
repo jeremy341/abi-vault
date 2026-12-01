@@ -1,4 +1,9 @@
+:global(.dark) .addArtwork {
+  filter: invert(1);
+}
+
 .card {
+  isolation: isolate;
   --tilt-x: 0deg;
   --tilt-y: 0deg;
   transform: perspective(900px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y))
@@ -74,6 +79,10 @@
   opacity: 1;
 }
 
+.cardTintSand {
+  background: linear-gradient(115deg, #d6cdbd, var(--card-color) 45%, #e1d8c9 58%, #b4a58c);
+}
+
 .cardLight {
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.14);
   background: linear-gradient(
@@ -122,6 +131,7 @@
 }
 .cardFrame {
   container-type: inline-size;
+  min-width: 0;
 }
 
 .cardNumber {
@@ -129,6 +139,9 @@
 }
 
 .cardName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: clamp(0.75rem, 3.2cqw, 1rem);
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -136,7 +149,7 @@
 
 .cardTag {
   flex: none;
-  border-radius: var(--radius-pill);
+  border-radius: var(--r-pill, 999px);
   padding: 0.15rem 0.5rem;
   font-size: clamp(0.55rem, 1.8cqw, 0.68rem);
   font-weight: 600;
@@ -181,229 +194,4 @@
   .cardMetaLabel {
     font-size: 0.75rem;
   }
-}
-
-/* Orchard cash register treatment */
-.cardFrame {
-  min-width: 0;
-}
-
-.card {
-  border: 1px solid rgb(255 250 250 / 0.22);
-  border-radius: 22px;
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--card-color, var(--accent)) 90%, white 10%),
-    color-mix(in srgb, var(--card-color, var(--accent)) 76%, var(--neutral-ink) 24%)
-  );
-  box-shadow: 0 12px 24px rgb(48 38 39 / 0.18), 0 3px 7px rgb(48 38 39 / 0.1);
-  isolation: isolate;
-  transition: transform 220ms var(--spring-snap), box-shadow 220ms var(--spring-snap);
-}
-
-.card::before {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  background:
-    radial-gradient(ellipse at 95% 5%, rgb(255 250 250 / 0.28), transparent 38%),
-    linear-gradient(90deg, transparent 78%, rgb(48 38 39 / 0.08) 78%, transparent 79%);
-  content: "";
-  pointer-events: none;
-}
-
-.card::after {
-  position: absolute;
-  z-index: 0;
-  inset: auto 0 0;
-  height: 28%;
-  border-top: 1px solid rgb(255 250 250 / 0.2);
-  background: linear-gradient(180deg, transparent, rgb(48 38 39 / 0.08));
-  content: "";
-  pointer-events: none;
-  transform: none;
-  animation: none;
-}
-
-.card:hover {
-  transform: perspective(900px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translateY(-2px) scale(1.01);
-  box-shadow: 0 18px 30px rgb(48 38 39 / 0.22), 0 6px 12px rgb(48 38 39 / 0.12);
-}
-
-.cardLight {
-  border-color: var(--ui-border);
-  background: linear-gradient(135deg, var(--neutral-surface), var(--neutral-app));
-  color: var(--neutral-ink);
-  box-shadow: 0 10px 20px rgb(48 38 39 / 0.12), 0 2px 6px rgb(48 38 39 / 0.08);
-}
-
-.cardLight::before {
-  background:
-    radial-gradient(ellipse at 94% 8%, color-mix(in srgb, var(--accent-soft) 86%, transparent), transparent 42%),
-    linear-gradient(90deg, transparent 78%, rgb(48 38 39 / 0.035) 78%, transparent 79%);
-}
-
-.cardLight::after {
-  border-color: var(--ui-border-subtle);
-  background: linear-gradient(180deg, transparent, rgb(48 38 39 / 0.025));
-}
-
-.cardContent {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  height: 100%;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: clamp(0.8rem, 5cqw, 1.25rem);
-  color: var(--neutral-surface);
-}
-
-.cardLightContent {
-  color: var(--neutral-ink);
-}
-
-.cardHeader {
-  display: grid;
-  min-width: 0;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.65rem;
-}
-
-.cashMark,
-.addCardMark {
-  display: inline-flex;
-  width: clamp(2rem, 8cqw, 2.6rem);
-  height: clamp(2rem, 8cqw, 2.6rem);
-  align-items: center;
-  justify-content: center;
-  border: 1px solid currentColor;
-  border-radius: 12px;
-  background: rgb(255 250 250 / 0.12);
-}
-
-.cashMark svg,
-.addCardMark svg {
-  width: 1.2rem;
-  height: 1.2rem;
-}
-
-.cardLight .cashMark {
-  border-color: var(--ui-border);
-  background: var(--accent-soft);
-  color: var(--accent-deep);
-}
-
-.cardName {
-  min-width: 0;
-  overflow: hidden;
-  font-size: clamp(0.75rem, 3.2cqw, 1rem);
-  font-weight: 650;
-  letter-spacing: -0.015em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cardTag {
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  padding: 0.28rem 0.65rem;
-  font-size: clamp(0.6rem, 1.8cqw, 0.7rem);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  line-height: 1.2;
-  opacity: 1;
-}
-
-.cardNumber {
-  overflow: hidden;
-  font-family: var(--ui-mono-font);
-  font-size: clamp(0.9rem, 6.4cqw, 1.35rem);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.08em;
-  text-overflow: clip;
-}
-
-.cardMeta {
-  display: flex;
-  gap: clamp(1.25rem, 8cqw, 3.5rem);
-  font-size: clamp(0.75rem, 3.1cqw, 0.95rem);
-}
-
-.cardMeta > div {
-  min-width: 0;
-}
-
-.cardMetaLabel {
-  display: block;
-  color: currentColor;
-  font-size: clamp(0.6rem, 1.9cqw, 0.7rem);
-  opacity: 1;
-}
-
-.cardMetaValue {
-  display: block;
-  max-width: 12ch;
-  overflow: hidden;
-  color: currentColor;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.addCard {
-  display: grid;
-  width: 100%;
-  height: 100%;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 0.85rem;
-  border: 1px dashed var(--ui-border-focus);
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--accent-soft) 55%, var(--ui-surface));
-  padding: 1rem;
-  color: var(--accent-deep);
-  box-shadow: var(--ui-card-shadow);
-}
-
-.addCardMark {
-  border-color: color-mix(in srgb, var(--accent-deep) 20%, transparent);
-  background: var(--ui-surface);
-}
-
-.addCardPlus {
-  width: 1.2rem;
-  height: 1.2rem;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card,
-  .card::after,
-  .switchIn {
-    animation: none;
-    transition: none;
-  }
-
-  .card:hover {
-    transform: none;
-  }
-}
-
-/* A card is a physical object: it keeps these colours in both themes. */
-.cardFrame {
-  --accent: #111114;
-  --accent-deep: #1f1f1f;
-  --accent-soft: #f1f1ef;
-  --neutral-ink: #111111;
-  --neutral-surface: #ffffff;
-  --neutral-app: #ececea;
-  --ui-border: #d8d8d6;
-  --ui-border-subtle: #e8e8e6;
-  --ui-border-focus: #111111;
-  --ui-surface: #ffffff;
-  --ui-card-shadow: none;
-  --ui-mono-font: var(--font-code);
-  --spring-snap: var(--ease-snap);
-  --radius-pill: var(--r-pill);
 }

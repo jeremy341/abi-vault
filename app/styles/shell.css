@@ -53,6 +53,28 @@
 
   .shell-nav { display: flex; flex-direction: column; flex-shrink: 0; gap: 0.1875rem; }
   .shell-side > .shell-nav + .shell-nav { padding-top: 1.25rem; border-top: 1px solid var(--border); }
+  .shell-disclosure { flex-shrink: 0; }
+  .shell-nav + .shell-disclosure { border-top: 1px solid var(--border); padding-top: 0.625rem; }
+  .shell-disclosure + .shell-disclosure { margin-top: -1rem; }
+  .shell-disclosure summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: var(--h-nav);
+    padding: 0 0.75rem;
+    border-radius: var(--r-control);
+    color: var(--text-muted);
+    font-size: var(--fs-callout);
+    font-weight: var(--w-semibold);
+    cursor: pointer;
+    list-style: none;
+  }
+  .shell-disclosure summary::-webkit-details-marker { display: none; }
+  .shell-disclosure summary:hover { background: var(--hover); color: var(--text); }
+  .shell-disclosure summary:focus-visible { outline-offset: -2px; }
+  .shell-disclosure summary svg { width: 1rem; height: 1rem; }
+  .shell-disclosure[open] > summary svg { transform: rotate(90deg); }
+  .shell-disclosure > .shell-nav { margin: 0.125rem 0 0.5rem 0.5rem; }
   .shell-link {
     display: flex;
     align-items: center;

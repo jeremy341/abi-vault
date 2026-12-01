@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronsUpDown, MoreHorizontal } from "lucide-react";
+import { Check, ChevronRight, ChevronsUpDown, MoreHorizontal } from "lucide-react";
 import AccountMenu from "@/components/account/AccountMenu";
 import { useProfileHandoff } from "@/components/account/use-profile-handoff";
 import { AbiMark } from "@/components/AbiMark";
@@ -11,7 +11,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useAccess } from "@/components/auth/AccessProvider";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { workspaceNavigation, workspaceOfPath, type NavItem } from "@/components/presentation/navigation";
+import { navigationGroups, workspaceNavigation, workspaceOfPath, type NavItem } from "@/components/presentation/navigation";
 import { WORKSPACE_NAMES, type WorkspaceAccess, type WorkspaceKey } from "@/features/workspaces/registry";
 import { usePresentationMode } from "@/hooks/use-presentation-mode";
 
@@ -91,12 +91,51 @@ function Brand({ active, workspaces }: Switch) {
   );
 }
 
+/** Native disclosure keeps pointer, keyboard and screen-reader behavior in sync.
+ * Save manual choices only: following a deep link must not change the default. */
+function SidebarDisclosure({ group, label, active, pathname, children }: {
+  group: NavItem["group"]; label: string; active: boolean; pathname: string; children: ReactNode;
+}) {
+  const details = useRef<HTMLDetailsElement>(null);
+  const preference = useRef(false);
+  const key = `abi-vault:sidebar:finance:${group}`;
+  useEffect(() => {
+    try {
+      preference.current = localStorage.getItem(key) === "open";
+    } catch { /* Storage is optional in private or restricted browsers. */ }
+    if (details.current) details.current.open = active || preference.current;
+  }, [active, pathname, key]);
+
+  function rememberToggle() {
+    if (!details.current) return;
+    // The summary's default click action (including keyboard activation) toggles next.
+    preference.current = !details.current.open;
+    try {
+      localStorage.setItem(key, preference.current ? "open" : "closed");
+    } catch { /* The native control still works without persistent storage. */ }
+  }
+
+  return (
+    <details className="shell-disclosure" ref={details} open={active}>
+      <summary onClick={rememberToggle}>{label}<ChevronRight aria-hidden="true" /></summary>
+      {children}
+    </details>
+  );
+}
+
 function SideNavigation({ pathname, currentHref, items, compact, ...switcher }: { pathname: string; currentHref?: string; items: NavItem[]; compact: boolean } & Switch) {
   return (
     <aside className="shell-side">
       <Brand {...switcher} />
-      <NavLinks label={workspaceNavigation[switcher.active].mainLabel} compact={compact} pathname={pathname} currentHref={currentHref} items={items.filter((item) => item.group === "main")} />
-      <NavLinks label="Verwaltung" compact={compact} pathname={pathname} currentHref={currentHref} items={items.filter((item) => item.group === "administration")} />
+      {navigationGroups(switcher.active, items).map(({ key, label, links }) => {
+        const nav = <NavLinks key={key} label={label} compact={compact} pathname={pathname} currentHref={currentHref} items={links} />;
+        if (key === "main" || compact || switcher.active !== "finance") return nav;
+        return (
+          <SidebarDisclosure key={key} group={key} label={label} pathname={pathname} active={links.some(item => item.href === currentHref)}>
+            {nav}
+          </SidebarDisclosure>
+        );
+      })}
       <AccountFoot placement="sidebar" />
     </aside>
   );
@@ -184,24 +223,19 @@ function PhoneNavigation({ pathname, currentHref, items, active, workspaces }: {
             <SheetClose className="shell-sheet-done">Fertig</SheetClose>
           </SheetHeader>
           <div className="shell-sheet-scroll">
-            {(["main", "administration"] as const).map((group) => {
-              const links = sheetItems.filter((item) => item.group === group);
-              if (!links.length) return null;
-              const label = group === "main" ? workspaceNavigation[active].mainLabel : "Verwaltung";
-              return (
-                <nav key={group} className="shell-nav" aria-label={label}>
-                  <h3 className="shell-sheet-section">{label}</h3>
-                  {links.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <Link key={item.href} href={item.href} onNavigate={closeForNavigation} aria-current={currentHref === item.href ? (pathname === item.href ? "page" : "location") : undefined} className="shell-link">
-                        <Icon aria-hidden="true" /><span>{item.label}</span>
-                      </Link>
-                    );
-                  })}
-                </nav>
-              );
-            })}
+            {navigationGroups(active, sheetItems).map(({ key, label, links }) => (
+              <nav key={key} className="shell-nav" aria-label={label}>
+                <h3 className="shell-sheet-section">{label}</h3>
+                {links.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <Link key={item.href} href={item.href} onNavigate={closeForNavigation} aria-current={currentHref === item.href ? (pathname === item.href ? "page" : "location") : undefined} className="shell-link">
+                      <Icon aria-hidden="true" /><span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
+            ))}
             {otherWorkspaces.length > 0 && (
               <nav className="shell-nav" aria-label="Bereich wechseln">
                 <h3 className="shell-sheet-section">Bereich wechseln</h3>

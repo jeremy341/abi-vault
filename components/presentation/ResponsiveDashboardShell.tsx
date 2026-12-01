@@ -1,10 +1,10 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronsUpDown, MoreHorizontal } from "lucide-react";
+import AccountMenu from "@/components/account/AccountMenu";
 import { AbiMark } from "@/components/AbiMark";
 import ThemeToggle from "@/components/ThemeToggle";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -18,19 +18,9 @@ import { usePresentationMode } from "@/hooks/use-presentation-mode";
  * One responsive shell, no topbar:
  *   desktop → 240px sidebar
  *   tablet  → 80px icon rail
- *   phone   → five-item floating dock ("Mehr" opens a sheet)
+ *   phone   → permission-aware tab bar ("Mehr" opens a sheet)
  * The page scrolls; the navigation stays. Routes and permission checks are shared.
  */
-
-const subscribeToHydration = () => () => {};
-const getClientHydrationState = () => true;
-const getServerHydrationState = () => false;
-
-const ClerkUserButton = dynamic(
-  () => import("@clerk/nextjs").then((module) => module.UserButton),
-  { ssr: false },
-);
-
 
 function NavLinks({ items, pathname, currentHref, label, compact }: { items: NavItem[]; pathname: string; currentHref?: string; label: string; compact: boolean }) {
   return (
@@ -55,13 +45,10 @@ function NavLinks({ items, pathname, currentHref, label, compact }: { items: Nav
   );
 }
 
-function AccountFoot() {
+function AccountFoot({ placement }: { placement: "sidebar" | "sheet" }) {
   return (
     <div className="shell-foot">
-      <div className="shell-account">
-        <ClerkUserButton />
-        <span className="shell-account-label">Konto</span>
-      </div>
+      <AccountMenu placement={placement} />
       <ThemeToggle />
     </div>
   );
@@ -109,69 +96,119 @@ function SideNavigation({ pathname, currentHref, items, compact, ...switcher }: 
       <Brand {...switcher} />
       <NavLinks label={workspaceNavigation[switcher.active].mainLabel} compact={compact} pathname={pathname} currentHref={currentHref} items={items.filter((item) => item.group === "main")} />
       <NavLinks label="Verwaltung" compact={compact} pathname={pathname} currentHref={currentHref} items={items.filter((item) => item.group === "administration")} />
-      <AccountFoot />
+      <AccountFoot placement="sidebar" />
     </aside>
   );
 }
 
+/** Safari overlays the soft keyboard on the layout viewport. Don't cover the
+ * form with a fixed tab bar while that keyboard is open. Browser chrome,
+ * hardware-keyboard focus and pinch zoom alone must not hide navigation. */
+function usePhoneDockRef() {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const dock = ref.current;
+    if (!viewport || !dock) return;
+    let frame = 0;
+    const update = () => {
+      const field = document.activeElement;
+      const editing = field instanceof HTMLElement && (
+        field.isContentEditable || field.matches('textarea, input:not([type]), input:is([type=text],[type=search],[type=email],[type=url],[type=tel],[type=number],[type=password])')
+      );
+      const keyboard = editing && Math.abs(viewport.scale - 1) < 0.01 && window.innerHeight - viewport.height > 120;
+      dock.toggleAttribute("data-keyboard", keyboard);
+    };
+    function queue() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(update);
+    }
+    viewport.addEventListener("resize", queue);
+    document.addEventListener("focusin", queue);
+    document.addEventListener("focusout", queue);
+    queue();
+    return () => {
+      cancelAnimationFrame(frame);
+      viewport.removeEventListener("resize", queue);
+      document.removeEventListener("focusin", queue);
+      document.removeEventListener("focusout", queue);
+    };
+  }, []);
+  return ref;
+}
+
 function PhoneNavigation({ pathname, currentHref, items, active, workspaces }: { pathname: string; currentHref?: string; items: NavItem[] } & Switch) {
+  const dockRef = usePhoneDockRef();
+  const [open, setOpen] = useState(false);
+  const leavingForPage = useRef(false);
+  function closeForNavigation() {
+    leavingForPage.current = true;
+    setOpen(false);
+  }
   const triggerRef = useRef<HTMLButtonElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const dockHrefs = workspaceNavigation[active].dock;
-  const dockItems = dockHrefs
-    .map((href) => items.find((item) => item.href === href))
-    .filter((item): item is NavItem => Boolean(item));
+  const dockItems = dockHrefs.flatMap((href) => items.find((item) => item.href === href) ?? []);
   const sheetItems = items.filter((item) => !dockHrefs.includes(item.href));
+  const otherWorkspaces = workspaces.filter((workspace) => workspace.key !== active);
   const sheetActive = sheetItems.some((item) => item.href === currentHref);
 
   return (
-    <nav className="shell-dock" aria-label="Hauptnavigation">
+    <nav ref={dockRef} className="shell-dock" aria-label="Hauptnavigation">
       {dockItems.map((item) => {
         const Icon = item.icon;
-        const active = currentHref === item.href;
+        const isCurrent = currentHref === item.href;
         return (
-          <Link key={item.href} href={item.href} aria-current={active ? (pathname === item.href ? "page" : "location") : undefined} className="shell-dock-item" data-active={active || undefined}>
-            <Icon aria-hidden="true" />
-            <span>{item.shortLabel ?? item.label}</span>
+          <Link key={item.href} href={item.href} aria-current={isCurrent ? (pathname === item.href ? "page" : "location") : undefined} className="shell-dock-item" data-active={isCurrent || undefined}>
+            <span className="shell-dock-icon"><Icon aria-hidden="true" /></span>
+            <span className="shell-dock-label">{item.shortLabel ?? item.label}</span>
           </Link>
         );
       })}
-
-      <Sheet modal>
-        <SheetTrigger ref={triggerRef} className="shell-dock-item" data-active={sheetActive || undefined}>
-          <MoreHorizontal aria-hidden="true" />
-          <span>Mehr</span>
+      <Sheet modal open={open} onOpenChange={(next) => {
+        if (next) leavingForPage.current = false;
+        setOpen(next);
+      }}>
+        <SheetTrigger ref={triggerRef} className="shell-dock-item" data-active={sheetActive || undefined} aria-label={sheetActive ? "Mehr, aktueller Bereich" : "Mehr"}>
+          <span className="shell-dock-icon"><MoreHorizontal aria-hidden="true" /></span>
+          <span className="shell-dock-label">Mehr</span>
         </SheetTrigger>
-        <SheetContent side="bottom" className="shell-sheet" initialFocus={titleRef} finalFocus={triggerRef} dragDismiss showCloseButton={false}>
-          <SheetHeader className="px-3 pt-0">
-            <SheetTitle ref={titleRef} tabIndex={-1}>Abi Vault · {workspaces.length > 1 ? WORKSPACE_NAMES[active] : "Abi 2026"}</SheetTitle>
+        <SheetContent side="bottom" className="shell-sheet" initialFocus={titleRef} finalFocus={() => leavingForPage.current ? document.getElementById("dashboard-content") : triggerRef.current} dragDismiss showCloseButton={false}>
+          <SheetHeader className="shell-sheet-header">
+            <SheetTitle ref={titleRef} tabIndex={-1}>Navigation</SheetTitle>
+            <SheetClose className="shell-sheet-done">Fertig</SheetClose>
           </SheetHeader>
-          {workspaces.length > 1 ? (
-            <div className="shell-nav" role="group" aria-label="Bereich wechseln">
-              {workspaces.filter((workspace) => workspace.key !== active).map((workspace) => (
-                <SheetClose key={workspace.key} nativeButton={false} render={<Link href={workspaceNavigation[workspace.key].home} className="shell-link" />}>
-                  <ChevronsUpDown aria-hidden="true" />
-                  <span>Zu {workspace.name} wechseln</span>
-                </SheetClose>
-              ))}
-            </div>
-          ) : null}
-          <nav className="shell-nav" aria-label="Mehr">
-            {sheetItems.map((item) => {
-              const Icon = item.icon;
+          <div className="shell-sheet-scroll">
+            {(["main", "administration"] as const).map((group) => {
+              const links = sheetItems.filter((item) => item.group === group);
+              if (!links.length) return null;
+              const label = group === "main" ? workspaceNavigation[active].mainLabel : "Verwaltung";
               return (
-                <SheetClose
-                  key={item.href}
-                  nativeButton={false}
-                  render={<Link href={item.href} aria-current={currentHref === item.href ? (pathname === item.href ? "page" : "location") : undefined} className="shell-link" />}
-                >
-                  <Icon aria-hidden="true" />
-                  <span>{item.label}</span>
-                </SheetClose>
+                <nav key={group} className="shell-nav" aria-label={label}>
+                  <h3 className="shell-sheet-section">{label}</h3>
+                  {links.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <Link key={item.href} href={item.href} onNavigate={closeForNavigation} aria-current={currentHref === item.href ? (pathname === item.href ? "page" : "location") : undefined} className="shell-link">
+                        <Icon aria-hidden="true" /><span>{item.label}</span>
+                      </Link>
+                    );
+                  })}
+                </nav>
               );
             })}
-          </nav>
-          <AccountFoot />
+            {otherWorkspaces.length > 0 && (
+              <nav className="shell-nav" aria-label="Bereich wechseln">
+                <h3 className="shell-sheet-section">Bereich wechseln</h3>
+                {otherWorkspaces.map((workspace) => (
+                  <Link key={workspace.key} href={workspaceNavigation[workspace.key].home} onNavigate={closeForNavigation} className="shell-link">
+                    <ChevronsUpDown aria-hidden="true" /><span>Zu {workspace.name} wechseln</span>
+                  </Link>
+                ))}
+              </nav>
+            )}
+            <AccountFoot placement="sheet" />
+          </div>
         </SheetContent>
       </Sheet>
     </nav>
@@ -182,10 +219,6 @@ export default function ResponsiveDashboardShell({ children, showReimbursements 
   const { can, workspaces } = useAccess();
   const mode = usePresentationMode();
   const pathname = usePathname();
-  const shellReady = useSyncExternalStore(subscribeToHydration, getClientHydrationState, getServerHydrationState);
-
-  /* The server can't know the viewport, so it renders an empty frame. */
-  if (!shellReady) return <div className="shell" aria-busy="true" />;
 
   const active = workspaceOfPath(pathname);
   const { home, items } = workspaceNavigation[active];
@@ -204,7 +237,9 @@ export default function ResponsiveDashboardShell({ children, showReimbursements 
       <main id="dashboard-content" className="shell-main" tabIndex={-1}>
         {children}
       </main>
-      {mode === "phone" ? <PhoneNavigation pathname={pathname} currentHref={currentHref} items={visibleItems} active={active} workspaces={workspaces} /> : null}
+      {/* The same tab bar is in the first HTML on phones; CSS picks the frame before hydration.
+          A route or breakpoint change also unmounts any outstanding modal/focus trap. */}
+      <PhoneNavigation key={`${mode}:${pathname}`} pathname={pathname} currentHref={currentHref} items={visibleItems} active={active} workspaces={workspaces} />
     </div>
   );
 }

@@ -1,10 +1,9 @@
-import SignUpPage from "./signup-page";
+import AuthEntryPage from "@/components/auth/AuthEntryPage";
 
-export default async function Page({
-  searchParams,
-}: {
-  searchParams: Promise<{ redirect_url?: string }>;
+export default async function Page({ params, searchParams }: {
+  params: Promise<{ "sign-up"?: string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { redirect_url: redirectUrl } = await searchParams;
-  return <SignUpPage redirectUrl={redirectUrl?.startsWith("/") ? redirectUrl : "/dashboard"} />;
+  const [route, query] = await Promise.all([params, searchParams]);
+  return <AuthEntryPage mode="sign-up" steps={route["sign-up"]} query={query} />;
 }

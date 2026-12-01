@@ -1,7 +1,14 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
-const middleware = clerkMiddleware();
+// Reject anonymous dashboard requests before streaming the branded loading state.
+// The server layout still checks auth and all existing workspace/role guards.
+const middleware = clerkMiddleware(async (getAuth, request) => {
+    const path = request.nextUrl.pathname;
+    if ((path === "/dashboard" || path.startsWith("/dashboard/")) && !(await getAuth()).isAuthenticated) {
+        return NextResponse.redirect(new URL("/sign-in", request.url));
+    }
+});
 
 export default function proxy(...args: Parameters<typeof middleware>) {
     if (process.env.ABI_VAULT_LOCAL_MODE === "true") return NextResponse.next();
@@ -10,7 +17,7 @@ export default function proxy(...args: Parameters<typeof middleware>) {
 
 export const config = {
     matcher: [
-        "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico)).*)",
+        "/((?!manifest\\.webmanifest$|_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico)).*)",
         "/__clerk/:path*",
         "/(api|trpc)(.*)",
     ],

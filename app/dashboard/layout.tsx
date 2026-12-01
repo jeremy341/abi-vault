@@ -5,7 +5,7 @@ import ResponsiveDashboardShell from "@/components/presentation/ResponsiveDashbo
 import { FinanceCacheLifecycle } from "@/components/finance-cache-lifecycle";
 import { AccessProvider } from "@/components/auth/AccessProvider";
 import { Page } from "@/components/kit";
-import { InlineLoading } from "@/components/ui/loading-state";
+import { AuthFrame, WorkspaceOpening } from "@/components/auth/AuthFrame";
 import { ensureCurrentOrganizationData } from "@/lib/auth/bootstrap";
 import { reimbursementsAvailable } from "@/features/reimbursements/data/access";
 import { getAccess } from "@/lib/auth/access";
@@ -14,15 +14,12 @@ import { getMyRestriction } from "@/lib/auth/restriction";
 import { requireClerkContext } from "@/lib/auth/session";
 import { RestrictedScreen } from "@/components/admin/RestrictedScreen";
 
-async function DashboardContent({
-  children,
-  localMode,
-  orgId,
-}: Readonly<{
-  children: React.ReactNode;
-  localMode: boolean;
-  orgId: string | null | undefined;
-}>) {
+async function DashboardContent({ children }: Readonly<{ children: React.ReactNode }>) {
+  const localMode = isLocalMode();
+  const session = localMode ? null : await auth();
+  if (session && !session.isAuthenticated) redirect("/sign-in");
+  const orgId = session?.orgId;
+
   if (localMode) {
     const { organizationId } = await requireClerkContext();
     const { restriction } = await getMyRestriction(organizationId);
@@ -30,7 +27,7 @@ async function DashboardContent({
     /* The local account's role is read from the database like any other, so each role can be tried. */
     const access = await getAccess();
     return (
-      <AccessProvider role={access.role} permissions={access.permissions} workspaces={access.workspaces}>
+      <AccessProvider localMode role={access.role} permissions={access.permissions} workspaces={access.workspaces}>
         <ResponsiveDashboardShell showReimbursements={reimbursementsAvailable()}>
           <FinanceCacheLifecycle />
           {children}
@@ -38,7 +35,6 @@ async function DashboardContent({
       </AccessProvider>
     );
   }
-
 
   if (orgId) await ensureCurrentOrganizationData();
   if (orgId) {
@@ -60,18 +56,10 @@ async function DashboardContent({
   );
 }
 
-export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const localMode = isLocalMode();
-  const session = localMode ? null : await auth();
-  if (session && !session.isAuthenticated) redirect("/sign-in");
-
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={
-      <main className="entry-main">
-        <InlineLoading label="Arbeitsbereich wird geladen …" />
-      </main>
-    }>
-      <DashboardContent localMode={localMode} orgId={session?.orgId}>{children}</DashboardContent>
+    <Suspense fallback={<AuthFrame><WorkspaceOpening /></AuthFrame>}>
+      <DashboardContent>{children}</DashboardContent>
     </Suspense>
   );
 }

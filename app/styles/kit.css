@@ -595,6 +595,7 @@
   /* ---------------------------------------------------------- Pagination */
   .ui-pager {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
@@ -604,7 +605,7 @@
     font-variant-numeric: tabular-nums;
   }
   .ui-pagination-buttons { display: flex; align-items: center; gap: 0.25rem; }
-  .ui-pagination-buttons button {
+  .ui-pagination-buttons button, .ui-pagination-current {
     display: grid;
     place-items: center;
     min-width: var(--h-control-sm);
@@ -621,7 +622,7 @@
   .ui-pagination-buttons button:hover:not(:disabled) { background: var(--fill); color: var(--text); }
   .ui-pagination-buttons button:disabled { opacity: 0.35; cursor: default; }
   .ui-pagination-buttons button svg { width: 1rem; height: 1rem; }
-  .ui-pagination-buttons .ui-pagination-current { background: var(--fill); color: var(--text); font-weight: var(--w-semibold); }
+  .ui-pagination-buttons .ui-pagination-current { cursor: default; white-space: nowrap; background: var(--fill); color: var(--text); font-weight: var(--w-semibold); }
 
   /* --------------------------------------------------------- Empty state */
   .ui-empty { display: flex; flex-direction: column; align-items: center; gap: 0.375rem; padding: 3.5rem 1.5rem; text-align: center; }
@@ -643,7 +644,7 @@
     background: var(--fill);
   }
   .ui-alert > svg { width: 1.125rem; height: 1.125rem; flex-shrink: 0; }
-  .ui-alert > .ui-alert-text { flex: 1; min-width: 12rem; }
+  .ui-alert > .ui-alert-text { flex: 1; min-width: min(100%, 12rem); overflow-wrap: anywhere; }
   .ui-alert[data-tone="success"] { background: var(--success-bg); color: var(--success); }
   .ui-alert[data-tone="warning"] { background: var(--warning-bg); color: var(--warning); }
   .ui-alert[data-tone="danger"] { background: var(--danger-bg); color: var(--danger); }
@@ -723,4 +724,14 @@
   .ui-metrics > .ui-metric:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .ui-metric-value { font-size: min(1.375rem, 12cqi); line-height: 1.75rem; }
   .ui-bars > li { grid-template-columns: minmax(0, 7rem) minmax(2rem, 1fr) auto; gap: 0.75rem; }
+}
+
+
+@media (pointer: coarse) {
+  .ui-pagination-buttons button { min-width: 2.75rem; min-height: 2.75rem; }
+}
+
+@media (max-width: 480px) {
+  .ui-facts:not([data-stacked]) > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem; }
+  .ui-facts dt { overflow-wrap: anywhere; }
 }

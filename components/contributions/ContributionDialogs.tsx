@@ -33,11 +33,14 @@ import {
 import { parseContributionAmountMinor, berlinTodayIso } from "@/features/contributions/status";
 import { contributionAmountText, contributionDate, contributionEuro, paymentMethodLabel } from "./shared";
 
+import { BookingDialog } from "./BookingDialog";
+
 export type ContributionDialogRequest =
   | { kind: "new-plan" }
   | { kind: "add-due"; plan: ContributionPlan; assignedUserIds: string[] }
   | { kind: "record-payment"; due: ContributionDue }
   | { kind: "payments"; due: ContributionDue; payments: ContributionPayment[] }
+  | { kind: "booking"; payment: ContributionPayment }
   | { kind: "void-payment"; payment: ContributionPayment }
   | { kind: "waive-due"; due: ContributionDue }
   | { kind: "reduce-due"; due: ContributionDue }
@@ -84,11 +87,12 @@ function newIdempotencyKey() {
     : "00000000-0000-4000-8000-000000000000";
 }
 
-export function ContributionDialogs({ request, onClose, onSaved, onRequestVoid }: {
+export function ContributionDialogs({ request, onClose, onSaved, onRequestVoid, onRequestBooking }: {
   request: ContributionDialogRequest | null;
   onClose: () => void;
   onSaved: (createdPlanId?: string) => void;
   onRequestVoid: (payment: ContributionPayment) => void;
+  onRequestBooking: (payment: ContributionPayment) => void;
 }) {
   if (!request) return null;
   switch (request.kind) {
@@ -99,12 +103,14 @@ export function ContributionDialogs({ request, onClose, onSaved, onRequestVoid }
     case "record-payment":
       return <RecordPaymentDialog due={request.due} onClose={onClose} onSaved={onSaved} />;
     case "payments":
-      return <PaymentHistoryDialog due={request.due} payments={request.payments} onClose={onClose} onRequestVoid={onRequestVoid} />;
+      return <PaymentHistoryDialog due={request.due} payments={request.payments} onClose={onClose} onRequestVoid={onRequestVoid} onRequestBooking={onRequestBooking} />;
+    case "booking":
+      return <BookingDialog payment={request.payment} onClose={onClose} onSaved={onSaved} />;
     case "void-payment":
       return <ReasonDialog
         label="Zahlung stornieren"
         title="Zahlung stornieren"
-        description="Die Zahlung bleibt in der Historie sichtbar. Gib an, warum sie storniert wird."
+        description="Die Zahlung bleibt in der Historie sichtbar. Eine bestehende Buchungszuordnung wird gelöst; die Buchung bleibt unverändert. Gib den Grund an."
         confirmLabel="Zahlung stornieren"
         onClose={onClose}
         onSaved={onSaved}
@@ -481,11 +487,12 @@ function ArchivePlanDialog({ plan, onClose, onSaved }: { plan: ContributionPlan;
   );
 }
 
-function PaymentHistoryDialog({ due, payments, onClose, onRequestVoid }: {
+function PaymentHistoryDialog({ due, payments, onClose, onRequestVoid, onRequestBooking }: {
   due: ContributionDue;
   payments: ContributionPayment[];
   onClose: () => void;
   onRequestVoid: (payment: ContributionPayment) => void;
+  onRequestBooking: (payment: ContributionPayment) => void;
 }) {
   return (
     <Dialog label={`Zahlungshistorie für ${due.personName}`} onClose={onClose}>
@@ -501,13 +508,17 @@ function PaymentHistoryDialog({ due, payments, onClose, onRequestVoid }: {
                 <div className="contribution-history-copy">
                   <b>{contributionEuro(payment.amountMinor)}</b>
                   <span>{contributionDate(payment.paidOn)} · {paymentMethodLabel(payment.method)}</span>
+                  {!payment.voidedAt ? <span>{payment.booking ? `Zugeordnet: ${payment.booking.title}` : "Noch keiner Buchung zugeordnet"}</span> : null}
                   {payment.note ? <span>{payment.note}</span> : null}
                   {payment.voidedAt ? <span>Storniert: {payment.voidReason}</span> : null}
                 </div>
                 {payment.voidedAt ? (
                   <Status>Storniert</Status>
                 ) : (
-                  <Button size="sm" variant="danger" onClick={() => onRequestVoid(payment)}>Stornieren</Button>
+                  <div className="contribution-row-actions">
+                    <Button size="sm" onClick={() => onRequestBooking(payment)}>{payment.booking ? "Zuordnung prüfen" : "Buchung zuordnen"}</Button>
+                    <Button size="sm" variant="danger" onClick={() => onRequestVoid(payment)}>Stornieren</Button>
+                  </div>
                 )}
               </li>
             ))}

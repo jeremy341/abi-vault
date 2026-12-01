@@ -1,0 +1,25 @@
+.tasks { --card-pad: 1.125rem; }
+.tasks :global(.ui-card-head) { padding-bottom: 0; }
+.tasks :global(.ui-card-body) { padding-top: .5rem; }
+.taskList { display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin: 0; padding: 0; list-style: none; }
+.taskList a { display: flex; align-items: center; justify-content: space-between; gap: .6rem; min-height: 44px; padding: .25rem .75rem; border-radius: var(--r-control); color: var(--text); background: var(--fill); font-size: var(--fs-callout); text-decoration: none; }
+.taskList a:hover { background: var(--fill-hover); }
+.taskCount { font-weight: var(--w-semibold); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 600px) {
+  .overview :global(.ui-hero) { gap: .75rem; padding: 1rem; }
+  .overview :global(.ui-hero-main) { gap: .45rem; }
+  .overview :global(.ui-hero-label) { font-size: var(--fs-callout); }
+  .overview :global(.ui-hero-value) { font-size: min(2.4rem, 11cqi); }
+  .overview :global(.ui-hero-fact) { justify-content: center; min-height: 44px; gap: .125rem; padding: .6rem .5rem 0 0; }
+  .overview :global(.ui-hero-fact-sub) { font-size: var(--fs-caption); }
+  .overview :global(.ui-hero-spark) { gap: .125rem; }
+  .overview :global(.ui-legend) { gap: .25rem .75rem; }
+  .overview :global(.ui-ratio) { height: .3125rem; }
+  .taskList { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.125rem), 1fr)); gap: .375rem; }
+}
+
+@media (min-width: 360px) and (max-width: 600px) {
+  .overview :global(.ui-page-actions) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  .overview :global(.ui-page-actions .ui-btn) { padding-inline: .5rem; min-height: 44px; }
+}

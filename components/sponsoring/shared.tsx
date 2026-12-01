@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Status } from "@/components/kit";
 import { getSponsoringData, type SponsorActivity, type SponsorCompany } from "@/features/sponsoring/actions/sponsoring";
+import type { SponsorLedgerAccess } from "@/features/sponsoring/schemas/actual-bookings";
 import { SPONSOR_STATUS_LABELS, type SponsorStatus } from "@/features/sponsoring/schemas/sponsoring";
 import { parseEuroToMinor } from "@/lib/finance/money";
 import { formatEuro } from "@/lib/ledger/format";
 import { formatGermanDate, todayIso } from "@/lib/ui/calendar";
 
-export type SponsoringData = { companies: SponsorCompany[]; activities: SponsorActivity[] };
+export type SponsoringData = { companies: SponsorCompany[]; activities: SponsorActivity[]; ledgerAccess: SponsorLedgerAccess };
 
 /** Loads everything the Sponsoring pages show. `reload` fetches again after a change. */
 export function useSponsoring() {
@@ -23,7 +24,7 @@ export function useSponsoring() {
       .then((result) => {
         if (!active) return;
         if (!result.ok) { setError("Die Sponsoring-Daten konnten nicht geladen werden."); return; }
-        setData({ companies: result.companies, activities: result.activities });
+        setData({ companies: result.companies, activities: result.activities, ledgerAccess: result.ledgerAccess });
         setError("");
       })
       .catch(() => { if (active) setError("Die Sponsoring-Daten konnten nicht geladen werden."); })

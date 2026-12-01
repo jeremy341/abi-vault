@@ -7,7 +7,8 @@ import { useAccess } from "@/components/auth/AccessProvider";
 import { moveTaskDueDateByWeek } from "@/components/sponsoring/tasks/task-dates";
 import { StatusBadge, daysUntil, needsAction, useSponsoring } from "@/components/sponsoring/shared";
 import { useSponsorDialogs } from "@/components/sponsoring/useDialogs";
-import { getSponsoringTeam, saveCompany, type SponsorCompany } from "@/features/sponsoring/actions/sponsoring";
+import { getSponsoringTeam, type SponsorCompany } from "@/features/sponsoring/actions/sponsoring";
+import { changeSponsorTask } from "@/features/sponsoring/actions/tasks";
 import { formatGermanDate, todayIso } from "@/lib/ui/calendar";
 
 const parseDay = (iso: string) => new Date(`${iso}T00:00:00`);
@@ -22,7 +23,7 @@ const assigneeOptions = [
 export default function SponsoringTasksPage() {
   const { can } = useAccess();
   const { data, error, loading, reload } = useSponsoring();
-  const { openDetail, openLog, dialogs } = useSponsorDialogs(data, () => { void reload(); });
+  const { openDetail, dialogs } = useSponsorDialogs(data, () => { void reload(); });
   const [assigneeFilter, setAssigneeFilter] = useState<AssigneeFilter>("all");
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [identityError, setIdentityError] = useState(false);
@@ -72,39 +73,31 @@ export default function SponsoringTasksPage() {
     ].filter((group) => group.items.length);
   }, [visibleTasks]);
 
-  async function saveTaskDate(item: SponsorCompany, nextStepOn: string) {
+  async function saveTask(item: SponsorCompany, dueOn: string | null) {
     if (movingId) return;
-    if (!nextStepOn) {
+    if (dueOn === "") {
       setMoveError("Wähle einen neuen Termin aus.");
       return;
     }
     setMovingId(item.id);
     setMoveError("");
     setMoveNotice("");
-    const result = await saveCompany({
-      id: item.id,
-      name: item.name,
-      branch: item.branch,
-      contactName: item.contactName,
-      contactEmail: item.contactEmail,
-      contactPhone: item.contactPhone,
-      website: item.website,
-      status: item.status,
-      ownerId: item.ownerId,
-      askedMinor: item.askedMinor,
-      pledgedMinor: item.pledgedMinor,
-      nextStep: item.nextStep,
-      nextStepOn,
-      notes: item.notes,
-      packageId: item.packageId,
+    const result = await changeSponsorTask({
+      companyId: item.id, step: item.nextStep, date: item.nextStepOn, dueOn,
     }).catch(() => null);
     setMovingId(null);
     if (!result?.ok) {
-      setMoveError(result?.error === "FORBIDDEN" ? "Dafür fehlt dir die Berechtigung." : "Der Termin konnte nicht verschoben werden.");
+      if (result?.error === "STALE_TASK") {
+        setMoveError("Die Aufgabe wurde inzwischen geändert. Prüfe den aktuellen Stand.");
+        setDateEditor(null);
+        void reload();
+      } else {
+        setMoveError(result?.error === "FORBIDDEN" ? "Dafür fehlt dir die Berechtigung." : "Die Aufgabe konnte nicht gespeichert werden.");
+      }
       return;
     }
     setDateEditor(null);
-    setMoveNotice(`Termin für ${item.name} auf ${formatGermanDate(nextStepOn)} verschoben.`);
+    setMoveNotice(dueOn ? `Termin für ${item.name} auf ${formatGermanDate(dueOn)} verschoben.` : `Aufgabe bei ${item.name} erledigt.`);
     void reload();
   }
 
@@ -160,9 +153,9 @@ export default function SponsoringTasksPage() {
                         trailing={<>{days !== null && days < 0 ? <span className="ui-muted">{-days} Tage drüber</span> : null}<StatusBadge status={item.status} /></>}
                         actions={can("sponsoring:edit") ? (
                           <>
-                            <Button size="sm" onClick={() => openLog(item.id)} disabled={Boolean(movingId)} aria-label={`Erledigt: ${item.nextStep || "Nächster Schritt"} bei ${item.name}`}>Erledigt</Button>
-                            <Button size="sm" variant="secondary" onClick={() => { void saveTaskDate(item, moveTaskDueDateByWeek(item.nextStepOn, todayIso())); }} disabled={Boolean(movingId)} aria-busy={movingId === item.id} aria-label={`Termin bei ${item.name} um eine Woche verschieben`}>
-                              {movingId === item.id ? "Wird verschoben …" : "Verschieben"}
+                            <Button size="sm" onClick={() => { void saveTask(item, null); }} disabled={Boolean(movingId)} aria-label={`Erledigt: ${item.nextStep || "Nächster Schritt"} bei ${item.name}`}>Erledigt</Button>
+                            <Button size="sm" variant="secondary" onClick={() => { void saveTask(item, moveTaskDueDateByWeek(item.nextStepOn, todayIso())); }} disabled={Boolean(movingId)} aria-busy={movingId === item.id} aria-label={`Termin bei ${item.name} um eine Woche verschieben`}>
+                              Verschieben
                             </Button>
                             <Button
                               size="sm"
@@ -185,7 +178,7 @@ export default function SponsoringTasksPage() {
                           className="sponsor-task-date-form"
                           onSubmit={(event) => {
                             event.preventDefault();
-                            void saveTaskDate(item, dateEditor.value);
+                            void saveTask(item, dateEditor.value);
                           }}
                         >
                           <Field label="Neuer Termin" className="sponsor-task-date-field">

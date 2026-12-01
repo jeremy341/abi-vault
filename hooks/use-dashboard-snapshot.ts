@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useAuth } from "@clerk/nextjs";
 import { getDashboardSnapshot } from "@/features/finance/actions/queries";
 import {
   cachedFinanceQuery,
@@ -11,9 +10,7 @@ import {
 
 export type DashboardSnapshot = Awaited<ReturnType<typeof getDashboardSnapshot>> & { ok: true };
 
-export function useDashboardSnapshot() {
-  const { userId, orgId } = useAuth();
-  const scope = `${orgId ?? "no-org"}:${userId ?? "anonymous"}`;
+export function useDashboardSnapshot(scope: string) {
   const cached = getFinanceCacheState<DashboardSnapshot>("dashboard-snapshot", scope);
   const [snapshot, setSnapshot] = useState<DashboardSnapshot | null>(cached.data ?? null);
   const [loading, setLoading] = useState(!cached.data);

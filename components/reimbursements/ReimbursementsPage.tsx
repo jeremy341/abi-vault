@@ -7,7 +7,7 @@ import { Alert, Button, Card, DateMark, EmptyState, Hero, List, Page, Row, Statu
 import type { ReimbursementRequest } from "@/features/reimbursements/schemas/types";
 import { RequestDialog } from "./RequestDialog";
 import { SubmitDialog } from "./SubmitDialog";
-import { euro } from "./format";
+import { euro, statusLabel } from "./format";
 
 type Filter = "all" | ReimbursementRequest["status"];
 
@@ -16,7 +16,7 @@ export function ReimbursementsPage({ requests, canReview }: { requests: Reimburs
   const [filter, setFilter] = useState<Filter>("all");
   const [dialog, setDialog] = useState<{ kind: "submit" } | { kind: "detail"; id: string } | null>(null);
   const [notice, setNotice] = useState("");
-  const pending = requests.filter((request) => request.status === "pending");
+  const pending = requests.filter((request) => request.status === "pending" || request.status === "needs_correction");
   const completed = requests.filter((request) => request.status === "completed");
   const sum = (items: ReimbursementRequest[]) => euro(items.reduce((total, request) => total + request.amountCents, 0));
   const visible = filter === "all" ? requests : filter === "pending" ? pending : completed;
@@ -43,14 +43,14 @@ export function ReimbursementsPage({ requests, canReview }: { requests: Reimburs
           {visible.map((request) => <Row key={request.id} leading={<DateMark date={new Date(request.submittedAt)} />}
             title={request.note} subtitle={canReview ? (request.submittedByName || (request.isOwn ? "Du" : "Mitglied")) : "Von dir eingereicht"}
             trailing={<span className="reimb-amount-status"><b>{euro(request.amountCents)}</b>
-              <Status tone={request.status === "pending" ? "warning" : "neutral"}>{request.status === "pending" ? "Offen" : "Erstattet"}</Status></span>}
+              <Status tone={["pending", "needs_correction"].includes(request.status) ? "warning" : "neutral"}>{statusLabel[request.status]}</Status></span>}
             onClick={() => { setNotice(""); setDialog({ kind: "detail", id: request.id }); }} />)}
         </List> : <EmptyState icon={<ReceiptText />}
           title={requests.length === 0 ? "Noch keine Auslagen eingereicht" : filter === "pending" ? "Keine offenen Anträge" : "Noch keine erstatteten Anträge"}
           description={requests.length === 0 ? "Du hast etwas für die Stufe bezahlt? Reiche den Beleg mit Betrag und Verwendungszweck ein." : undefined} />}
       </Card>
       {dialog?.kind === "submit" && <SubmitDialog onClose={() => setDialog(null)} onSuccess={() => finished("Dein Antrag wurde eingereicht.")} />}
-      {selected && <RequestDialog key={selected.id} request={selected} canReview={canReview} onClose={() => setDialog(null)} onSuccess={() => finished("Der Antrag ist als erstattet markiert.")} />}
+      {selected && <RequestDialog key={`${selected.id}:${selected.revision}`} request={selected} canReview={canReview} onClose={() => setDialog(null)} onSuccess={finished} />}
     </Page>
   );
 }

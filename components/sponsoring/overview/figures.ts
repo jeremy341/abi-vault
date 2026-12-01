@@ -142,3 +142,24 @@ export function goalProgress(pledgedMinor: number, goalAmountMinor: number | nul
     reached: pledged >= goalAmountMinor,
   };
 }
+
+/** Pledges and self-reported payments are CRM figures. Only distinct active ledger
+ * entries contribute to the booked figure, even if a link was reused. */
+export function paymentFigures(companies: ReadonlyArray<SponsorCompany>) {
+  let pledged = 0;
+  let reported = 0;
+  const entries = new Map<string, bigint>();
+  const unmatched: SponsorCompany[] = [];
+  for (const company of companies) {
+    if (PLEDGED_STATUSES.has(company.status)) pledged += company.pledgedMinor ?? 0;
+    if (company.status === "paid") reported += company.pledgedMinor ?? 0;
+    if (company.booking?.state === "booked") {
+      const amount = BigInt(company.booking.amountMinor);
+      entries.set(company.booking.transactionId, amount);
+      if (company.status !== "paid" || amount !== BigInt(company.pledgedMinor ?? 0)) unmatched.push(company);
+    } else if (company.status === "paid") {
+      unmatched.push(company);
+    }
+  }
+  return { pledged, reported, booked: [...entries.values()].reduce((a, b) => a + b, BigInt(0)), unmatched };
+}

@@ -275,8 +275,9 @@ export default function ContributionsPage() {
 
       <ContributionDialogs
         request={dialog}
-        onClose={() => setDialog(null)}
+        onClose={() => { if (dialog?.kind === "booking") reload(); setDialog(null); }}
         onSaved={saved}
+        onRequestBooking={(payment) => setDialog({ kind: "booking", payment })}
         onRequestVoid={(payment) => setDialog({ kind: "void-payment", payment })}
       />
     </Page>

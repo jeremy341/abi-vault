@@ -26,7 +26,7 @@ const paidCompany: SponsorCompany = {
   notes: "",
   packageId: null,
   packageName: null,
-  ledgerTransactionId: null,
+  booking: null,
   updatedAt: "2026-11-27T00:00:00.000Z",
   lastContactOn: null,
   activityCount: 0,
@@ -43,4 +43,29 @@ describe("FinanceSection booking permissions", () => {
     expect(markup).not.toContain("In Finanzen buchen");
     expect(markup).toContain("Sponsoring-Mitglied mit Finanzzugriff");
   });
+});
+
+const linked: SponsorCompany = { ...paidCompany, pledgedMinor: 50000, booking: { state: "booked", transactionId: "effective-income-id", amountMinor: "45000" } };
+
+it("deep-links the actual effective income only for a finance-authorized viewer", () => {
+  const render = (authorized: boolean) => renderToStaticMarkup(
+    <AccessProvider role={authorized ? "admin" : "student"} permissions={authorized ? ["viewOperationalTransactions"] : []} workspaces={[]}>
+      <FinanceSection company={linked} onChanged={() => undefined} />
+    </AccessProvider>,
+  );
+  expect(render(true)).toContain("/dashboard/transactions?transaction=effective-income-id");
+  expect(render(true)).toContain("450,00");
+  expect(render(false)).not.toContain("effective-income-id");
+  expect(render(false)).not.toContain("450,00");
+});
+
+it("does not offer to book a stale link or present it as income", () => {
+  const markup = renderToStaticMarkup(
+    <AccessProvider role="admin" permissions={["viewOperationalTransactions", "createTransactions", "sponsoring:edit"]} workspaces={[]}>
+      <FinanceSection company={{ ...paidCompany, booking: { state: "inactive" } }} onChanged={() => undefined} />
+    </AccessProvider>,
+  );
+  expect(markup).toContain("keine aktive Einnahme");
+  expect(markup).not.toContain("In Finanzen buchen");
+  expect(markup).not.toContain("/dashboard/transactions");
 });

@@ -16,3 +16,10 @@ describe("buildAuditCsv", () => {
     );
   });
 });
+
+describe("buildAuditCsv formula guard", () => {
+  it("also neutralizes formulas that start after spaces or a line break", () => {
+    const csv = buildAuditCsv(["A"], [["  =1+1"], ["\n+cmd"], ["-5,00 €"], ["normal"]]);
+    expect(csv).toBe("﻿\"A\"\r\n\"'  =1+1\"\r\n\"'\n+cmd\"\r\n\"'-5,00 €\"\r\n\"normal\"");
+  });
+});

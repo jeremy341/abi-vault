@@ -1,14 +1,20 @@
 "use client";
 
-import { LockOpen } from "lucide-react";
+import { ListChecks, LockOpen } from "lucide-react";
+import { HelpHint } from "@/components/help/HelpHint";
 import { useEffect, useState } from "react";
-import { Alert, Button, Card, EmptyState, List, Page, Section, SkeletonRows } from "@/components/kit";
+import { Alert, Button, Card, EmptyState, List, Page, Section, SkeletonRows, Tabs } from "@/components/kit";
 import { LoadingStatus } from "@/components/ui/loading-state";
 import { PeriodClosePanel } from "@/components/finance/periods/PeriodClosePanel";
+import { openPoints, periodState } from "@/components/finance/periods/period-state";
+import { getPeriodCloseCheck } from "@/features/finance/actions/period-close";
 import {
   listAccountingPeriodsForCurrentOrganization,
   type AccountingPeriodListItem,
 } from "@/features/finance/actions/queries";
+import type { PeriodCloseCheck } from "@/features/finance/schemas/period-close";
+
+type View = "due" | "all" | "locked";
 
 export default function PeriodsPage() {
   const [periods, setPeriods] = useState<AccountingPeriodListItem[]>([]);
@@ -16,6 +22,10 @@ export default function PeriodsPage() {
   const [retryKey, setRetryKey] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [chosenView, setView] = useState<View | null>(null);
+  const [checks, setChecks] = useState<ReadonlyMap<string, PeriodCloseCheck>>(new Map());
+  const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -23,13 +33,13 @@ export default function PeriodsPage() {
       .then((result) => {
         if (!active) return;
         if (!result.ok) {
-          setError("Die Buchungszeiträume konnten nicht geladen werden.");
+          setError("Die Monate konnten nicht geladen werden. Versuche es noch einmal.");
           return;
         }
         setPeriods(result.items);
       })
       .catch(() => {
-        if (active) setError("Die Buchungszeiträume konnten nicht geladen werden.");
+        if (active) setError("Die Monate konnten nicht geladen werden. Versuche es noch einmal.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -46,6 +56,9 @@ export default function PeriodsPage() {
   }
 
   function onPeriodChanged(periodId: string, status: AccountingPeriodListItem["status"], reason: string) {
+    /* Stay on the open view, even when the last due month has just been closed. */
+    setView(view);
+    setChecks((current) => new Map([...current].filter(([id]) => id !== periodId)));
     setPeriods((current) => current.map((period) => period.id === periodId
       ? {
           ...period,
@@ -57,19 +70,54 @@ export default function PeriodsPage() {
       : period));
   }
 
+  /* Closing starts with the oldest month, so the due list runs forwards in time. */
+  const due = periods.filter((period) => periodState(period) === "due").sort((a, b) => a.year - b.year || a.month - b.month);
+  const locked = periods.filter((period) => period.status === "locked");
+  const view: View = chosenView ?? (due.length ? "due" : "all");
+  const listed = view === "due" ? due : view === "locked" ? locked : periods;
+
+  async function checkAllDue() {
+    if (checking) return;
+    setChecking(true);
+    setCheckError("");
+    setView("due");
+    const found = new Map<string, PeriodCloseCheck>();
+    let failures = 0;
+    for (const period of due) {
+      try {
+        const result = await getPeriodCloseCheck(period.id);
+        if (result.success) found.set(period.id, result.data);
+        else failures += 1;
+      } catch {
+        failures += 1;
+      }
+      setChecks(new Map(found));
+    }
+    if (failures) setCheckError(`${failures} von ${due.length} Monaten konnten nicht geprüft werden. Versuche es noch einmal.`);
+    setChecking(false);
+  }
+
+  const checked = due.filter((period) => checks.has(period.id));
+  const ready = checked.filter((period) => !openPoints(checks.get(period.id)!)).length;
+
   const yearGroups = new Map<number, AccountingPeriodListItem[]>();
-  for (const period of periods) {
+  for (const period of listed) {
     yearGroups.set(period.year, [...(yearGroups.get(period.year) ?? []), period]);
   }
 
   return (
     <Page
-      title="Zeiträume"
-      description="In gesperrten Monaten können gebuchte Transaktionen nicht mehr geändert werden. Prüfe vor dem Abschluss alle offenen Belege und Bankvorschläge."
+      title="Monatsabschluss"
+      description={<>Prüft und schließt Monat für Monat ab, den ältesten zuerst. <HelpHint topic="monat-abschliessen" /></>}
       width="narrow"
       aria-busy={loading}
+      actions={due.length ? (
+        <Button variant="primary" onClick={() => { void checkAllDue(); }} disabled={checking} aria-busy={checking}>
+          <ListChecks aria-hidden="true" /> {checking ? `Prüft ${checked.length} von ${due.length}` : "Alle fälligen Monate prüfen"}
+        </Button>
+      ) : undefined}
     >
-      <LoadingStatus loading={loading} label="Buchungszeiträume werden geladen…" />
+      <LoadingStatus loading={loading} label="Monate werden geladen…" />
       {error ? (
         <Alert
           tone="danger"
@@ -79,22 +127,48 @@ export default function PeriodsPage() {
         </Alert>
       ) : null}
       {notice ? <Alert tone="success">{notice}</Alert> : null}
+      {checkError ? <Alert tone="danger">{checkError}</Alert> : null}
+      {!checking && checked.length ? (
+        <Alert>{ready} von {checked.length} geprüften Monaten bereit zum Abschluss.</Alert>
+      ) : null}
 
       {loading && !periods.length ? (
-        <Card flush><SkeletonRows rows={6} label="Buchungszeiträume werden geladen" /></Card>
+        <Card flush><SkeletonRows rows={6} label="Monate werden geladen" /></Card>
       ) : null}
       {!loading && !error && !periods.length ? (
-        <Card><EmptyState icon={<LockOpen />} title="Keine Buchungszeiträume gefunden" /></Card>
+        <Card><EmptyState icon={<LockOpen />} title="Noch keine Monate vorhanden" description="Mit der ersten Buchung erscheint hier der Monat." /></Card>
+      ) : null}
+
+      {periods.length ? (
+        <Tabs
+          label="Monate"
+          value={view}
+          onChange={setView}
+          items={[
+            { value: "due", label: "Zum Abschließen", count: due.length },
+            { value: "locked", label: "Abgeschlossen", count: locked.length },
+            { value: "all", label: "Alle" },
+          ]}
+        />
+      ) : null}
+
+      {periods.length && !listed.length ? (
+        <Card>
+          <EmptyState size="sm" title={view === "due" ? "Kein Monat wartet auf den Abschluss" : "Noch kein Monat ist abgeschlossen"}
+            description={view === "due" ? "Ein Monat erscheint hier, sobald er zu Ende ist." : undefined} />
+        </Card>
       ) : null}
 
       {Array.from(yearGroups.entries()).map(([year, items]) => (
-        <Section key={year} title={String(year)} count={`${items.length} Monate`}>
+        <Section key={year} title={String(year)}>
           <Card flush clip>
             <List className="finance-period-list">
               {items.map((period) => (
                 <PeriodClosePanel
                   key={period.id}
                   period={period}
+                  summary={checks.get(period.id)}
+                  defaultExpanded={view === "due" && period.id === due[0]?.id}
                   onPeriodChanged={onPeriodChanged}
                   onNotice={setNotice}
                 />

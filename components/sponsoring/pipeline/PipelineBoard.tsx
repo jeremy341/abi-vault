@@ -1,21 +1,36 @@
 "use client";
 
-import { ArrowRightLeft, GripVertical } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { ArrowRight, ArrowRightLeft, GripVertical } from "lucide-react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { Alert, Button, Field, ModalBody, ModalFooter, ModalHeader, ModalCancel, Tabs } from "@/components/kit";
 import { Dialog } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { moveCompany } from "@/features/sponsoring/actions/pipeline";
 import type { SponsorCompany } from "@/features/sponsoring/actions/sponsoring";
 import { SPONSOR_STATUSES, SPONSOR_STATUS_LABELS, type SponsorStatus } from "@/features/sponsoring/schemas/sponsoring";
+import { nextSponsorStatus } from "@/features/sponsoring/schemas/pipeline";
 import { daysUntil, dateOrDash, euroOrDash, isOpen, minorFromText } from "@/components/sponsoring/shared";
 import { formatEuro } from "@/lib/ledger/format";
 
 type PendingMove = {
   company: SponsorCompany;
   status: SponsorStatus;
+  from: SponsorStatus;
+  fromPledgedMinor: number | null;
   kind: "amount" | "ledger";
 };
+
+/* The stage last looked at on a touch screen, kept while moving between the Firmen views. */
+let chosenStage: SponsorStatus | null = null;
+const stageListeners = new Set<() => void>();
+function chooseStage(status: SponsorStatus) {
+  chosenStage = status;
+  for (const listener of stageListeners) listener();
+}
+function subscribeStage(listener: () => void) {
+  stageListeners.add(listener);
+  return () => { stageListeners.delete(listener); };
+}
 
 type PipelineBoardProps = {
   companies: SponsorCompany[];
@@ -29,7 +44,7 @@ const isPledgeStatus = (status: SponsorStatus) => status === "pledged" || status
 function moveError(error: string) {
   if (error === "FORBIDDEN") return "Du darfst den Sponsoring-Status nicht ändern.";
   if (error === "PLEDGE_REQUIRED") return "Für eine Zusage oder Zahlung fehlt der zugesagte Betrag.";
-  if (error === "COMPANY_NOT_FOUND") return "Diese Firma ist nicht mehr verfügbar. Lade die Pipeline neu.";
+  if (error === "COMPANY_NOT_FOUND") return "Diese Firma ist nicht mehr verfügbar. Lade die Seite neu.";
   return "Der Status konnte nicht gespeichert werden. Bitte versuche es erneut.";
 }
 
@@ -121,10 +136,10 @@ export function PipelineBoard({ companies, canEdit, onOpenDetail, onReload }: Pi
   const [pendingMove, setPendingMove] = useState<PendingMove | null>(null);
   const [movingId, setMovingId] = useState<string | null>(null);
   const [saveError, setSaveError] = useState("");
-  const [activeStatus, setActiveStatus] = useState<SponsorStatus>(SPONSOR_STATUSES[0]);
+  const chosen = useSyncExternalStore(subscribeStage, () => chosenStage, () => null);
+  const [lastMove, setLastMove] = useState<{ id: string; name: string; from: SponsorStatus; to: SponsorStatus; pledgedMinor: number | null } | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropStatus, setDropStatus] = useState<SponsorStatus | null>(null);
-  const boardRef = useRef<HTMLDivElement>(null);
 
   const visibleCompanies = useMemo(
     () => companies.map((company) => ({ ...company, status: statusOverrides[company.id] ?? company.status })),
@@ -135,6 +150,7 @@ export function PipelineBoard({ companies, canEdit, onOpenDetail, onReload }: Pi
     status,
     visibleCompanies.filter((company) => company.status === status).length,
   ])), [visibleCompanies]);
+  const activeStatus = chosen ?? SPONSOR_STATUSES.find((status) => counts.get(status)) ?? SPONSOR_STATUSES[0];
 
   const clearOverride = useCallback((id: string) => {
     setStatusOverrides((current) => {
@@ -163,6 +179,20 @@ export function PipelineBoard({ companies, canEdit, onOpenDetail, onReload }: Pi
 
     clearOverride(company.id);
     setSaveError("");
+    setLastMove({ id: company.id, name: company.name, from: move.from, to: status, pledgedMinor: move.fromPledgedMinor });
+    onReload();
+  }
+
+  async function undo() {
+    if (!lastMove || movingId || pendingMove) return;
+    const { id, from, pledgedMinor } = lastMove;
+    setMovingId(id);
+    const result = await moveCompany({ id, status: from, ...(isPledgeStatus(from) && pledgedMinor !== null ? { pledgedMinor } : {}) }).catch(() => null);
+    setMovingId(null);
+    if (!result?.ok) { setSaveError(moveError(result?.error ?? "SPONSORING_FAILED")); return; }
+    setLastMove(null);
+    setSaveError("");
+    chooseStage(from);
     onReload();
   }
 
@@ -174,8 +204,12 @@ export function PipelineBoard({ companies, canEdit, onOpenDetail, onReload }: Pi
     const move: PendingMove = {
       company,
       status,
+      from: company.status,
+      fromPledgedMinor: company.pledgedMinor,
       kind: isPledgeStatus(status) && company.pledgedMinor === null ? "amount" : "ledger",
     };
+    chooseStage(activeStatus);
+    setLastMove(null);
     setSaveError("");
     setStatusOverrides((current) => ({ ...current, [company.id]: status }));
 
@@ -196,30 +230,6 @@ export function PipelineBoard({ companies, canEdit, onOpenDetail, onReload }: Pi
     setPendingMove(null);
   }
 
-  function selectStatus(status: SponsorStatus) {
-    setActiveStatus(status);
-    const board = boardRef.current;
-    const column = board?.querySelector<HTMLElement>(`[data-status="${status}"]`);
-    if (!board || !column) return;
-    const left = column.getBoundingClientRect().left - board.getBoundingClientRect().left + board.scrollLeft;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    board.scrollTo({ left, behavior: reducedMotion ? "auto" : "smooth" });
-  }
-
-  const syncActiveStatus = useCallback(() => {
-    const board = boardRef.current;
-    if (!board) return;
-    const boardLeft = board.getBoundingClientRect().left;
-    const columns = [...board.querySelectorAll<HTMLElement>("[data-status]")];
-    const closest = columns.reduce<HTMLElement | null>((current, column) => {
-      if (!current) return column;
-      const distance = (item: HTMLElement) => Math.abs(item.getBoundingClientRect().left - boardLeft);
-      return distance(column) < distance(current) ? column : current;
-    }, null);
-    const status = closest?.dataset.status as SponsorStatus | undefined;
-    if (status) setActiveStatus((current) => current === status ? current : status);
-  }, []);
-
   function handleDrop(status: SponsorStatus, event: React.DragEvent<HTMLElement>) {
     event.preventDefault();
     setDropStatus(null);
@@ -235,14 +245,24 @@ export function PipelineBoard({ companies, canEdit, onOpenDetail, onReload }: Pi
   }));
 
   return (
-    <section className="pipeline-shell" aria-label="Sponsoring-Pipeline">
+    <section className="pipeline-shell" aria-label="Firmen nach Stand">
       {saveError ? <Alert tone="danger">{saveError}</Alert> : null}
+      {lastMove ? (
+        <Alert tone="success" action={(
+          <span className="pipeline-moved-actions">
+            <Button size="sm" className="pipeline-moved-show" onClick={() => { chooseStage(lastMove.to); setLastMove(null); }}>Anzeigen</Button>
+            <Button size="sm" disabled={Boolean(movingId)} onClick={() => { void undo(); }}>Rückgängig</Button>
+          </span>
+        )}>
+          {lastMove.name} ist jetzt „{SPONSOR_STATUS_LABELS[lastMove.to].label}“.
+        </Alert>
+      ) : null}
 
       <div className="pipeline-status-switcher">
-        <Tabs label="Pipeline-Spalte auswählen" items={tabItems} value={activeStatus} onChange={selectStatus} />
+        <Tabs label="Stand auswählen" items={tabItems} value={activeStatus} onChange={chooseStage} />
       </div>
 
-      <div ref={boardRef} className="pipeline-board" onScroll={syncActiveStatus}>
+      <div className="pipeline-board">
         <div className="pipeline-columns">
           {SPONSOR_STATUSES.map((status) => {
             const columnCompanies = visibleCompanies.filter((company) => company.status === status);
@@ -253,6 +273,7 @@ export function PipelineBoard({ companies, canEdit, onOpenDetail, onReload }: Pi
                 key={status}
                 className="pipeline-column"
                 data-status={status}
+                data-active={status === activeStatus || undefined}
                 data-drop-active={dropStatus === status || undefined}
                 aria-labelledby={`pipeline-column-${status}`}
                 onDragEnter={canEdit ? (event) => { event.preventDefault(); setDropStatus(status); } : undefined}
@@ -273,6 +294,7 @@ export function PipelineBoard({ companies, canEdit, onOpenDetail, onReload }: Pi
                   {columnCompanies.length ? columnCompanies.map((company) => {
                     const late = Boolean(company.nextStepOn && isOpen(company) && daysUntil(company.nextStepOn) < 0);
                     const amount = company.pledgedMinor !== null ? company.pledgedMinor : company.askedMinor;
+                    const next = nextSponsorStatus(company.status);
                     return (
                       <article
                         key={company.id}
@@ -300,7 +322,26 @@ export function PipelineBoard({ companies, canEdit, onOpenDetail, onReload }: Pi
                               <span className="pipeline-company-branch">{company.branch || "Branche nicht angegeben"}</span>
                             </button>
                           </div>
-                          {canEdit ? (
+                        </div>
+
+                        <button type="button" className="pipeline-company-details" onClick={() => onOpenDetail(company.id)}>
+                          <span className="pipeline-company-amount">
+                            <span>{company.pledgedMinor !== null ? "Zugesagt" : "Angefragt"}</span>
+                            <b>{euroOrDash(amount)}</b>
+                          </span>
+                          <span className="pipeline-company-owner"><span>Zuständig</span><b>{company.ownerName ?? "Niemand"}</b></span>
+                          <span className="pipeline-next-step" data-overdue={late || undefined}>
+                            <span>{late ? "Überfällig" : "Nächster Schritt"}</span>
+                            <b>{company.nextStep || (company.nextStepOn ? "Termin" : "Kein nächster Schritt")}{company.nextStepOn ? ` · ${dateOrDash(company.nextStepOn)}` : ""}</b>
+                          </span>
+                        </button>
+                        {canEdit ? (
+                          <div className="pipeline-company-actions" data-pipeline-control="">
+                            {next ? (
+                              <Button size="sm" className="pipeline-advance" disabled={Boolean(pendingMove || movingId)} onClick={() => requestMove(company.id, next)} aria-label={`${company.name} auf „${SPONSOR_STATUS_LABELS[next].label}“ setzen`}>
+                                <ArrowRight aria-hidden="true" /> {SPONSOR_STATUS_LABELS[next].label}
+                              </Button>
+                            ) : null}
                             <DropdownMenu>
                               <DropdownMenuTrigger
                                 className="pipeline-move-trigger"
@@ -325,20 +366,8 @@ export function PipelineBoard({ companies, canEdit, onOpenDetail, onReload }: Pi
                                 ))}
                               </DropdownMenuContent>
                             </DropdownMenu>
-                          ) : null}
-                        </div>
-
-                        <button type="button" className="pipeline-company-details" onClick={() => onOpenDetail(company.id)}>
-                          <span className="pipeline-company-amount">
-                            <span>{company.pledgedMinor !== null ? "Zugesagt" : "Angefragt"}</span>
-                            <b>{euroOrDash(amount)}</b>
-                          </span>
-                          <span className="pipeline-company-owner"><span>Zuständig</span><b>{company.ownerName ?? "Niemand"}</b></span>
-                          <span className="pipeline-next-step" data-overdue={late || undefined}>
-                            <span>{late ? "Überfällig" : "Nächster Schritt"}</span>
-                            <b>{company.nextStep || (company.nextStepOn ? "Termin" : "Kein nächster Schritt")}{company.nextStepOn ? ` · ${dateOrDash(company.nextStepOn)}` : ""}</b>
-                          </span>
-                        </button>
+                          </div>
+                        ) : null}
                       </article>
                     );
                   }) : (

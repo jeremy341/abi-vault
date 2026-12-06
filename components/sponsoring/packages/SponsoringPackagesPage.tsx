@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Alert, Button, Card, EmptyState, Page, Section, SkeletonRows } from "@/components/kit";
 import { useAccess } from "@/components/auth/AccessProvider";
 import {
@@ -11,9 +11,11 @@ import {
   type SponsorPackage,
 } from "@/features/sponsoring/actions/packages";
 import type { SponsorCompany } from "@/features/sponsoring/actions/sponsoring";
+import type { SponsoringData } from "@/features/sponsoring/types";
 import { PackageCard } from "./PackageCard";
 import { PackageDialog } from "./PackageDialog";
 import { useSponsoring } from "../shared";
+import { useSponsorDialogs } from "../useDialogs";
 
 const ERRORS: Record<string, string> = {
   FORBIDDEN: "Dafür fehlt dir die Berechtigung.",
@@ -40,17 +42,19 @@ function packageStats(companies: SponsorCompany[] | null) {
   return stats;
 }
 
-export function SponsoringPackagesPage() {
+export function SponsoringPackagesPage({ initialData }: { initialData: SponsoringData | null }) {
   const { can } = useAccess();
-  const { data, error: companyError, loading: companiesLoading, reload: reloadCompanies } = useSponsoring();
-  const [packages, setPackages] = useState<SponsorPackage[] | null>(null);
-  const [packagesLoading, setPackagesLoading] = useState(true);
-  const [packagesError, setPackagesError] = useState("");
+  const { data, error: companyError, loading: companiesLoading, reload: reloadCompanies } = useSponsoring(initialData);
+  const [packages, setPackages] = useState<SponsorPackage[] | null>(initialData?.packages ?? null);
+  const [packagesLoading, setPackagesLoading] = useState(false);
+  const [packagesError, setPackagesError] = useState(initialData ? "" : "Die Pakete konnten nicht geladen werden.");
   const [pendingId, setPendingId] = useState("");
   const [creatingDefaults, setCreatingDefaults] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogPackage, setDialogPackage] = useState<SponsorPackage | null>(null);
   const canManage = can("sponsoring:manage");
+  const canOffer = can("sponsoring:edit");
+  const { openOffer, dialogs } = useSponsorDialogs(data, reloadCompanies);
 
   const loadPackages = useCallback(async () => {
     setPackagesLoading(true);
@@ -63,30 +67,6 @@ export function SponsoringPackagesPage() {
       setPackages(result.packages);
     }
     setPackagesLoading(false);
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    listSponsorPackages()
-      .then((result) => {
-        if (!active) return;
-        if (!result.ok) {
-          setPackages(null);
-          setPackagesError(packageError(result.error));
-        } else {
-          setPackages(result.packages);
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setPackages(null);
-          setPackagesError("Die Pakete konnten nicht geladen werden.");
-        }
-      })
-      .finally(() => {
-        if (active) setPackagesLoading(false);
-      });
-    return () => { active = false; };
   }, []);
 
   const stats = useMemo(() => packageStats(data?.companies ?? null), [data]);
@@ -151,11 +131,11 @@ export function SponsoringPackagesPage() {
 
   return (
     <Page
-      title="Pakete"
+      title="Angebote"
       eyebrow="Sponsoring"
-      description="Beiträge, Leistungen und die Firmen, die sie ausgewählt haben."
+      description="Das sind die Pakete, die ihr Firmen anbietet. Zu jedem Paket gehört ein Preis und eine Liste von Gegenleistungen."
       aria-busy={packagesLoading || companiesLoading}
-      actions={canManage ? <Button variant="primary" onClick={openCreate}>Paket anlegen</Button> : undefined}
+      actions={canManage && packages?.length ? <Button variant="primary" onClick={openCreate}>Paket anlegen</Button> : undefined}
       className="sponsor-packages"
     >
       {packagesError || companyError ? (
@@ -176,7 +156,7 @@ export function SponsoringPackagesPage() {
         <Card>
           <EmptyState
             title="Noch keine Pakete"
-            description="Lege Sponsoring-Beiträge und die passenden Leistungen fest."
+            description={canManage ? "Lege fest, was eine Firma für welchen Beitrag bekommt. Die Standard-Pakete lassen sich danach ändern." : "Die Sponsoring-Leitung hat noch keine Pakete angelegt."}
             action={canManage ? (
               <>
                 <Button variant="primary" onClick={addDefaults} disabled={creatingDefaults} aria-busy={creatingDefaults}>
@@ -206,6 +186,7 @@ export function SponsoringPackagesPage() {
                       position={index}
                       totalActive={activePackages.length}
                       pending={pendingId === packageItem.id}
+                      onOffer={canOffer && data ? () => openOffer(undefined, packageItem.id) : undefined}
                       onEdit={() => openEdit(packageItem)}
                       onMove={(direction) => { void move(packageItem, direction); }}
                       onArchive={() => { void archive(packageItem); }}
@@ -250,6 +231,7 @@ export function SponsoringPackagesPage() {
         </>
       ) : null}
 
+      {dialogs}
       {dialogOpen ? (
         <PackageDialog
           packageItem={dialogPackage}

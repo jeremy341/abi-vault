@@ -1,11 +1,13 @@
 /*
  * App frame. The document scrolls; the sidebar stays put beside it. There is no
  * topbar: each page's own header is the only thing above its content.
+ * The sidebar has two widths, chosen per device: <html data-sidebar="expanded|rail">,
+ * set before first paint (components/shell/preferences.ts).
  */
 
 @layer components {
   .shell { display: grid; grid-template-columns: 15rem minmax(0, 1fr); min-height: 100dvh; }
-  .shell[data-presentation="tablet"] { grid-template-columns: 5rem minmax(0, 1fr); }
+  :root[data-sidebar="rail"] .shell { grid-template-columns: 5.25rem minmax(0, 1fr); }
   .shell[data-presentation="phone"] { display: block; }
 
   .shell-side {
@@ -13,13 +15,91 @@
     top: 0;
     display: flex;
     flex-direction: column;
-    gap: 1.25rem;
+    gap: 0.75rem;
+    min-width: 0;
+    min-height: 0;
     height: 100dvh;
-    padding: 1.25rem 0.875rem 1rem;
-    overflow-y: auto;
-    scrollbar-width: none;
+    padding: max(0.875rem, env(safe-area-inset-top, 0px)) 0.75rem max(0.75rem, env(safe-area-inset-bottom, 0px))
+      max(0.75rem, env(safe-area-inset-left, 0px));
+    overflow: hidden;
     border-right: 1px solid var(--border);
   }
+  .shell-side-head { display: flex; align-items: center; flex-shrink: 0; gap: 0.25rem; min-width: 0; }
+  .shell-side-head > .shell-brand { flex: 1 1 auto; min-width: 0; }
+  .shell-tool {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: var(--h-control-sm);
+    height: var(--h-control-sm);
+    padding: 0;
+    border: 0;
+    border-radius: calc(var(--r-control) * var(--corner-scale));
+    corner-shape: var(--corner);
+    background: none;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .shell-tool:hover { background: var(--hover); color: var(--text); }
+  .shell-tool svg { width: 1.125rem; height: 1.125rem; stroke-width: 1.75; }
+  /* Both icons are in the HTML, so the right one shows before React runs. */
+  .shell-collapse .lucide-panel-left-open, :root[data-sidebar="rail"] .shell-collapse .lucide-panel-left-close { display: none; }
+  :root[data-sidebar="rail"] .shell-collapse .lucide-panel-left-open { display: block; }
+
+  /* The full-width search control. */
+  .shell-row {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: var(--h-nav);
+    padding: 0 0.75rem;
+    border: 0;
+    border-radius: calc(var(--r-control) * var(--corner-scale));
+    corner-shape: var(--corner);
+    background: none;
+    color: var(--text-muted);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--t-fast) ease, color var(--t-fast) ease;
+  }
+  .shell-row svg { width: 1.125rem; height: 1.125rem; flex-shrink: 0; stroke-width: 1.75; }
+  .shell-row:hover { background: var(--hover); color: var(--text); }
+  .shell-row:focus-visible { outline-offset: -2px; }
+  .shell-row-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .shell-row kbd { margin-left: auto; flex-shrink: 0; font: inherit; font-size: var(--fs-caption); color: var(--text-faint); white-space: nowrap; }
+  .shell-search { background: var(--fill); }
+  .shell-search:hover { background: var(--fill-hover); }
+  .shell-privacy { width: 2.75rem; height: 2.75rem; }
+  .shell-privacy:focus-visible { outline-offset: -2px; }
+  .shell-privacy[aria-pressed="true"], .shell-privacy[aria-pressed="true"]:hover { background: var(--accent); color: var(--on-accent); }
+  .shell-side-nav-region { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; width: 100%; min-width: 0; min-height: 0; }
+  .shell-side-scroll {
+    display: flex;
+    min-height: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 1.25rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 0.5rem;
+    scrollbar-width: none;
+  }
+  .shell-side-scroll::-webkit-scrollbar { display: none; }
+  .shell-scroll-cue {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    display: grid;
+    height: 1.5rem;
+    place-items: center;
+    color: var(--text-muted);
+    background: linear-gradient(to bottom, transparent, var(--bg-app));
+    pointer-events: none;
+  }
+  .shell-scroll-cue svg { width: 1rem; height: 1rem; }
 
   .shell-brand {
     display: flex;
@@ -52,29 +132,6 @@
   .shell-brand-text span { font-size: var(--fs-caption); color: var(--text-faint); }
 
   .shell-nav { display: flex; flex-direction: column; flex-shrink: 0; gap: 0.1875rem; }
-  .shell-side > .shell-nav + .shell-nav { padding-top: 1.25rem; border-top: 1px solid var(--border); }
-  .shell-disclosure { flex-shrink: 0; }
-  .shell-nav + .shell-disclosure { border-top: 1px solid var(--border); padding-top: 0.625rem; }
-  .shell-disclosure + .shell-disclosure { margin-top: -1rem; }
-  .shell-disclosure summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    min-height: var(--h-nav);
-    padding: 0 0.75rem;
-    border-radius: var(--r-control);
-    color: var(--text-muted);
-    font-size: var(--fs-callout);
-    font-weight: var(--w-semibold);
-    cursor: pointer;
-    list-style: none;
-  }
-  .shell-disclosure summary::-webkit-details-marker { display: none; }
-  .shell-disclosure summary:hover { background: var(--hover); color: var(--text); }
-  .shell-disclosure summary:focus-visible { outline-offset: -2px; }
-  .shell-disclosure summary svg { width: 1rem; height: 1rem; }
-  .shell-disclosure[open] > summary svg { transform: rotate(90deg); }
-  .shell-disclosure > .shell-nav { margin: 0.125rem 0 0.5rem 0.5rem; }
   .shell-link {
     display: flex;
     align-items: center;
@@ -93,16 +150,50 @@
   .shell-link[aria-current] { background: var(--bg-surface); color: var(--text); font-weight: var(--w-semibold); }
   :root.dark .shell-link[aria-current] { background: var(--bg-raised); }
 
-  .shell-foot { display: flex; align-items: center; flex-shrink: 0; gap: 0.5rem; margin-top: auto; padding: 0.5rem 0.25rem 0; }
-  .shell-account { display: flex; align-items: center; flex: 1; gap: 0.625rem; min-width: 0; font-size: var(--fs-callout); color: var(--text-muted); }
+  .shell-side-end { display: flex; flex-direction: column; flex-shrink: 0; gap: 0.25rem; margin-top: auto; padding-top: 0.5rem; border-top: 1px solid var(--border); }
+  .shell-foot { display: flex; align-items: center; flex-shrink: 0; gap: 0.25rem; min-width: 0; }
 
-  .shell[data-presentation="tablet"] .shell-side { align-items: center; padding-inline: 0.625rem; }
-  .shell[data-presentation="tablet"] .shell-brand { justify-content: center; min-width: var(--h-control-lg); padding: 0; }
-  .shell[data-presentation="tablet"] .shell-brand-text,
-  .shell[data-presentation="tablet"] .shell-link span,
-  .shell[data-presentation="tablet"] .shell-account-label { display: none; }
-  .shell[data-presentation="tablet"] .shell-link { justify-content: center; width: 2.75rem; min-height: 2.75rem; padding: 0; }
-  .shell[data-presentation="tablet"] .shell-foot { flex-direction: column; }
+  /* ------------------------------------------------------------ Slim rail */
+  :root[data-sidebar="rail"] .shell-side { align-items: center; gap: 0.5rem; padding-inline: max(0.375rem, env(safe-area-inset-left, 0px)) 0.375rem; }
+  :root[data-sidebar="rail"] .shell-side-head { flex-direction: column; }
+  :root[data-sidebar="rail"] .shell-side-head > .shell-brand { position: relative; flex: 0 0 auto; justify-content: center; width: 2.75rem; padding: 0; }
+  :root[data-sidebar="rail"] .shell-brand-text { display: none; }
+  :root[data-sidebar="rail"] .shell-switch-icon {
+    position: absolute;
+    inset-inline-end: -0.125rem;
+    bottom: 0.125rem;
+    box-sizing: border-box;
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    padding: 0.125rem;
+    border-radius: var(--r-pill);
+    color: var(--text);
+    background: var(--bg-raised);
+  }
+  :root[data-sidebar="rail"] .shell-side :is(.shell-tool, .shell-row) { justify-content: center; width: 2.75rem; height: 2.75rem; min-height: 2.75rem; padding: 0; }
+  :root[data-sidebar="rail"] .shell-side .shell-tool { display: grid; }
+  :root[data-sidebar="rail"] .shell-side .shell-row :is(.shell-row-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :root[data-sidebar="rail"] .shell-side .shell-row kbd { display: none; }
+  :root[data-sidebar="rail"] .shell-side .shell-row { position: relative; }
+  :root[data-sidebar="rail"] .shell-side-nav-region { align-items: stretch; }
+  :root[data-sidebar="rail"] .shell-side-scroll { overflow-x: hidden; }
+  :root[data-sidebar="rail"] .shell-side .shell-link {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.25rem;
+    min-height: 3.25rem;
+    padding: 0.375rem 0.125rem;
+    text-align: center;
+  }
+  :root[data-sidebar="rail"] .shell-side .shell-link > span { max-width: 100%; font-size: 0.6875rem; line-height: 1.15; white-space: nowrap; }
+  :root[data-sidebar="rail"] .shell-side-end { align-items: center; width: 100%; }
+  :root[data-sidebar="rail"] .shell-side .shell-foot { flex-direction: column; }
+
+  /* Beside an opened sidebar a portrait tablet has little width left for padding. */
+  @media (min-width: 768px) and (max-width: 1099px) {
+    :root:not([data-sidebar="rail"]) .shell-main .ui-page { padding-inline: 1.5rem; }
+  }
 
   .shell-main { min-width: 0; outline: none; }
   .shell-dock { display: none; }
@@ -159,6 +250,7 @@
     }
     .shell-dock-item:focus-visible { outline-offset: -3px; border-radius: var(--r-control); }
     .shell-dock-icon {
+      position: relative;
       display: grid;
       place-items: center;
       width: min(2.875rem, 100%);
@@ -167,6 +259,7 @@
       transition: background-color var(--t-fast) ease;
     }
     .shell-dock-icon svg { width: 1.25rem; height: 1.25rem; stroke-width: 1.75; }
+    .shell-dock-icon svg.shell-dock-badge { position: absolute; top: -0.125rem; right: 0; width: 0.875rem; height: 0.875rem; padding: 1px; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); }
     .shell-dock-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .shell-dock-item[data-active], .shell-dock-item[aria-expanded="true"] { color: var(--text); font-weight: var(--w-semibold); }
     .shell-dock-item[data-active] .shell-dock-icon, .shell-dock-item[aria-expanded="true"] .shell-dock-icon { background: var(--fill); }
@@ -205,10 +298,90 @@
   cursor: pointer;
 }
 .shell-sheet-scroll { min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; padding: 0 0 0.75rem; }
-.shell-sheet-section { margin: 0.875rem 0.75rem 0.25rem; font-size: var(--fs-caption); color: var(--text-muted); }
+.shell-sheet-search {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3rem;
+  margin-top: 0.75rem;
+  padding: 0 0.875rem;
+  border: 0;
+  border-radius: calc(var(--r-control) * var(--corner-scale));
+  corner-shape: var(--corner);
+  background: var(--fill);
+  color: var(--text-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.shell-sheet-search svg { width: 1.125rem; height: 1.125rem; flex-shrink: 0; }
+.shell-sheet-section { margin: 0.875rem 0.75rem 0.375rem; font-size: var(--fs-caption); color: var(--text-muted); }
+.shell-sheet-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.375rem; }
 .shell-sheet .shell-link { min-height: 2.875rem; font-size: var(--fs-callout); color: var(--text); }
-.shell-sheet .shell-foot { margin-top: 0.75rem; padding: 0.75rem 0.5rem 0; border-top: 1px solid var(--border); }
-.shell-sheet .ui-btn[data-icon="true"] { min-width: 2.75rem; min-height: 2.75rem; color: var(--text); }
+.shell-sheet-links .shell-link { gap: 0.625rem; min-width: 0; background: var(--fill); }
+.shell-sheet-links .shell-link > span { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+/* "Rundgang starten" is a button that looks like its link neighbours. */
+.shell-sheet .shell-link[aria-current] { background: var(--accent); color: var(--on-accent); }
+.shell-sheet-end { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.875rem; padding-top: 0.625rem; border-top: 1px solid var(--border); }
+
+/* -------------------------------------------------------------- Quick search */
+.ui-dialog-overlay.shell-palette-overlay[data-variant="modal"] { align-items: start; padding-top: max(1rem, min(10vh, 6rem)); }
+.ui-dialog-panel.shell-palette { width: min(36rem, 100%); height: min(34rem, calc(100dvh - max(1rem, min(10vh, 6rem)) - 1rem)); }
+.ui-dialog-panel.shell-palette[data-variant="sheet"] { width: 100%; height: calc(100dvh - max(2.5rem, env(safe-area-inset-top))); }
+.shell-palette-head { display: flex; align-items: center; flex-shrink: 0; gap: 0.5rem; padding: 0.875rem; border-bottom: 1px solid var(--border); }
+.ui-dialog-panel[data-variant="sheet"] > .shell-palette-head { padding-top: 0; }
+.shell-palette-head > .ui-input-wrap { flex: 1; }
+.shell-palette-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.25rem 0.5rem 0.5rem; }
+.shell-palette-group { margin: 0.625rem 0.75rem 0.25rem; font-size: var(--fs-caption); color: var(--text-muted); }
+.shell-palette-option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.75rem;
+  border: 0;
+  border-radius: calc(var(--r-control) * var(--corner-scale));
+  corner-shape: var(--corner);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.shell-palette-option[aria-selected="true"] { background: var(--fill); }
+.shell-palette-option > svg { width: 1.125rem; height: 1.125rem; flex-shrink: 0; color: var(--text-muted); stroke-width: 1.75; }
+.shell-palette-label { min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+.shell-palette-detail { margin-left: auto; flex-shrink: 0; font-size: var(--fs-caption); color: var(--text-muted); }
+.shell-palette-option > svg.shell-palette-enter { visibility: hidden; width: 0.875rem; height: 0.875rem; }
+.shell-palette-option[aria-selected="true"] > svg.shell-palette-enter { visibility: visible; }
+@media (pointer: coarse) {
+  .shell-row kbd { display: none; }
+  .shell-palette-option > svg.shell-palette-enter { display: none; }
+}
+
+/* ------------------------------------------------------------ Hidden amounts */
+/* components/shell/money-mask.ts marks every element that shows money. Until its first
+   pass has run, the whole page stays blurred, so a reload never flashes a figure.
+   Printing is a deliberate act and prints the real amounts. */
+@media screen {
+  :root[data-private]:not([data-private-ready]) .shell-main { filter: blur(0.875rem); }
+  :root[data-private] :is([data-money], [data-money] *) {
+    color: transparent !important;
+    -webkit-text-fill-color: transparent !important;
+    text-decoration-color: transparent !important;
+    text-shadow: 0 0 0.55em var(--text) !important;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  /* SVG text has no dependable shadow, so chart labels disappear instead. */
+  :root[data-private] svg :is(text[data-money], [data-money] text, tspan[data-money]) { opacity: 0 !important; }
+  /* Form values live outside the text: amount fields stay unreadable until someone types in them. */
+  :root[data-private] :is(input[inputmode="decimal"], input[data-money], textarea[data-money]):not(:focus) { filter: blur(0.375rem); }
+  /* Receipt photos and PDF previews show amounts too. */
+  :root[data-private] :is(#dashboard-content, .ui-dialog-overlay) :is(img, iframe, embed, object):not(.av-account-avatar img, [src*="cards"], [src*="img.clerk.com"]) { filter: blur(1.125rem); }
+}
 
 .shell-skip {
   position: fixed;

@@ -1,8 +1,8 @@
 import "server-only";
 
 import { redirect } from "next/navigation";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { requireClerkContext } from "@/lib/auth/session";
+import { ensureCurrentAccountingPeriods, ensureCurrentOrganizationData } from "@/lib/auth/bootstrap";
+import { getRequestContext, getRequestSupabase, getRequestWorkspaces } from "@/lib/auth/request-cache";
 import { requireAuditAccess, requirePermission, requireWorkspacePermission } from "@/lib/auth/permissions-server";
 import { permissionsForAccess, type AppRole, type FinancePermission, type Permission } from "@/features/auth/permissions";
 import {
@@ -30,17 +30,35 @@ const NO_ACCESS: Access = { role: null, isAuditor: false, permissions: [], works
 /** The signed-in person's role and what it allows, read from the database. No role means no access. */
 export async function getAccess(): Promise<Access> {
   try {
-    const context = await requireClerkContext();
-    const supabase = await createSupabaseServerClient();
-    const [membership, mine, auditor] = await Promise.all([
-      supabase
-        .from("committee_memberships")
-        .select("role")
+    const context = await getRequestContext();
+    const supabase = await getRequestSupabase();
+    const readMembership = () => supabase
+      .from("committee_memberships")
+      .select("role")
+      .eq("organization_id", context.organizationId)
+      .eq("clerk_user_id", context.clerkUserId)
+      .eq("status", "active")
+      .maybeSingle();
+
+    const [firstMembership, currentPeriods] = await Promise.all([
+      readMembership(),
+      supabase.from("accounting_periods").select("month")
         .eq("organization_id", context.organizationId)
-        .eq("clerk_user_id", context.clerkUserId)
-        .eq("status", "active")
-        .maybeSingle(),
-      supabase.rpc("my_workspaces", { p_organization_id: context.organizationId }),
+        .eq("year", new Date().getFullYear()),
+    ]);
+    let membership = firstMembership;
+    if (membership.error) return NO_ACCESS;
+    if (!membership.data) {
+      /* No active RLS-visible membership: service provisioning is an exceptional repair only. */
+      if (!await ensureCurrentOrganizationData()) return NO_ACCESS;
+      membership = await readMembership();
+      if (membership.error || !membership.data) return NO_ACCESS;
+    } else if (!currentPeriods.error && (currentPeriods.data ?? []).length < 12) {
+      await ensureCurrentAccountingPeriods(context.organizationId);
+    }
+
+    const [mine, auditor] = await Promise.all([
+      getRequestWorkspaces(context.organizationId),
       supabase
         .from("finance_auditors")
         .select("clerk_user_id")

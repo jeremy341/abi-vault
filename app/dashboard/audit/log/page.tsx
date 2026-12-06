@@ -1,44 +1,48 @@
-import { Page } from "@/components/kit";
 import { AuditError } from "@/components/audit/AuditError";
-import { AuditTabs } from "@/components/audit/AuditTabs";
-import { FilteredAuditTable, type AuditTableRow } from "@/components/audit/FilteredAuditTable";
+import { AuditList } from "@/components/audit/AuditList";
+import { AuditPage } from "@/components/audit/AuditPage";
 import { listAuditLog } from "@/features/audit/actions";
-import { formatAuditAction, formatAuditDate, formatAuditTableName } from "@/features/audit/format";
+import { collectByTime, AUDIT_PAGE } from "@/features/audit/collect";
+import { QUICK_MINE, QUICK_WEEK, berlinToday } from "@/features/audit/quick";
+import { logRow } from "@/features/audit/rows";
+import { getAuditViewerName } from "@/features/audit/viewer";
 
-const HEADERS = ["Zeit", "Tabelle", "Aktion", "Zusammenfassung", "Person", "Grund"];
+const HEADERS = ["Zeit", "Was passiert ist", "Bereich", "Aktion", "Kurzfassung", "Person", "Begründung"];
 
-export default async function AuditLogPage() {
-  const result = await listAuditLog({ limit: 200, before: null });
-  const rows: AuditTableRow[] = result.ok ? result.items.map((item) => ({
-    id: item.id,
-    date: item.createdAt,
-    kind: formatAuditAction(item.action),
-    person: item.actorName,
-    cells: [
-      formatAuditDate(item.createdAt, true),
-      formatAuditTableName(item.tableName),
-      formatAuditAction(item.action),
-      item.summary,
-      item.actorName,
-      item.reason ?? "–",
-    ],
-  })) : [];
+export default async function AuditLogPage({ searchParams }: { searchParams: Promise<{ befund?: string }> }) {
+  const [{ befund }, viewer, result] = await Promise.all([
+    searchParams,
+    getAuditViewerName(),
+    collectByTime(async (before) => listAuditLog({ before, limit: AUDIT_PAGE })),
+  ]);
 
   return (
-    <Page title="Prüfprotokoll" eyebrow="Prüfung" description="Wer hat wann welche Art von Änderung vorgenommen? Private Zeileninhalte werden ausgeblendet.">
-      <AuditTabs active="log" />
+    <AuditPage description="Hier steht, wer wann etwas angelegt, geändert oder gelöscht hat. Welche Buchung es war und warum, bleibt aus Datenschutzgründen verborgen.">
       {result.ok ? (
-        <FilteredAuditTable
-          title="Änderungen"
-          description="E-Mail-Adressen, Speicherpfade und rohe Datensatzinhalte werden nicht ausgegeben."
+        <AuditList
+          key={befund ?? ""}
+          label="Änderungsverlauf"
+          noun="Änderungen"
           headers={HEADERS}
-          rows={rows}
+          rowHeader="Was passiert ist"
+          rows={result.items.map(logRow)}
+          quick={[
+            { key: QUICK_WEEK, label: "Diese Woche" },
+            { key: "geloescht", label: "Gelöscht oder archiviert", hint: "Einträge, die jemand entfernt hat" },
+            { key: QUICK_MINE, label: "Nur ich", hint: "Änderungen, die du selbst gemacht hast" },
+          ]}
+          initialQuick={befund}
+          today={berlinToday()}
+          viewer={viewer}
           kindLabel="Aktion"
+          extraLabel="Bereich"
           emptyTitle="Noch keine Änderungen"
-          emptyDescription="Protokollierte Änderungen erscheinen hier."
-          csvName="pruefung-protokoll.csv"
+          emptyDescription="Sobald jemand etwas anlegt oder ändert, erscheint es hier."
+          csvName="pruefung-aenderungsverlauf.csv"
+          capped={result.capped}
+          incomplete={result.incomplete}
         />
-      ) : <AuditError>Das Prüfprotokoll konnte nicht geladen werden.</AuditError>}
-    </Page>
+      ) : <AuditError>Der Änderungsverlauf konnte nicht geladen werden. Versuche es gleich noch einmal.</AuditError>}
+    </AuditPage>
   );
 }

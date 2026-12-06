@@ -26,6 +26,21 @@
 @import "./styles/contributions.css";
 @import "./styles/reimbursements.css";
 @import "./styles/clerk.css";
+@import "./styles/ux-overview.css";
+@import "./styles/ux-ledger.css";
+@import "./styles/ux-planning.css";
+@import "./styles/ux-admin.css";
+@import "./styles/ux-sponsoring.css";
+@import "./styles/ux3-account.css";
+@import "./styles/ux3-search.css";
+@import "./styles/ux3-print.css";
+@import "./styles/ux3-dialogs.css";
+@import "./styles/ux3-pwa.css";
+@import "./styles/ux-settings.css";
+@import "./styles/ux-onboarding.css";
+@import "./styles/ux-help.css";
+@import "./styles/ux-start.css";
+@import "./styles/ux-reports.css";
 
 @custom-variant dark (&:is(.dark *));
 

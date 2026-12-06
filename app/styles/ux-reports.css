@@ -1,0 +1,214 @@
+/* Berichte: the presentation ("Präsentieren") in components/reports/ReportDeck.tsx.
+   A dark stage on every device, whatever the theme: it is shown to a room, so it is high contrast and quiet.
+   One idea per screen, the one big figure first, bars instead of boxes. A full-screen dialog; on a phone the
+   dialog is a sheet that this file stretches to the whole screen. Motion is only the build-up of a slide, and
+   only when the person has not asked for less. */
+
+.ui-dialog-overlay.reports-deck-overlay { padding: 0; background: #000; }
+.ui-dialog-panel.reports-deck {
+  --deck-text: #f5f5f5;
+  --deck-muted: #a8a8a8;
+  --deck-line: rgb(255 255 255 / 0.16);
+  --deck-track: rgb(255 255 255 / 0.13);
+  --deck-pos: #74d791;
+  --deck-neg: #eaaca6;
+  --deck-pad: clamp(1.25rem, 6vw, 4.5rem);
+  --deck-gutter: max(var(--deck-pad), calc((100% - 62rem) / 2));
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--deck-text);
+  background: radial-gradient(120% 90% at 85% -10%, #202020 0%, #0a0a0a 58%) #0a0a0a;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.ui-dialog-panel.reports-deck[data-variant="sheet"] { padding-bottom: env(safe-area-inset-bottom); }
+.reports-deck .ui-dialog-grab { display: none; }
+
+/* Top: where the figures come from, which slide, and the way out. */
+.deck-top {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem var(--deck-gutter) 0;
+}
+.deck-top p { margin: 0; min-width: 0; flex: 1 1 auto; font-size: var(--fs-callout); color: var(--deck-muted); overflow-wrap: anywhere; }
+.deck-count { font-size: var(--fs-callout); color: var(--deck-muted); font-variant-numeric: tabular-nums; }
+.deck-close {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  padding: 0 1rem 0 0.75rem;
+  border: 1px solid var(--deck-line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--deck-text);
+  font: inherit;
+  font-size: var(--fs-callout);
+  font-weight: var(--w-medium);
+  cursor: pointer;
+}
+.deck-close svg { width: 1.125rem; height: 1.125rem; }
+.deck-close:hover { background: rgb(255 255 255 / 0.08); }
+.deck-close:focus-visible, .deck-step:focus-visible, .deck-progress button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* The stage scrolls on its own when a slide is taller than the screen; the controls never leave it. */
+.deck-stage {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(0.5rem, 3vh, 2rem) var(--deck-gutter);
+  touch-action: pan-y;
+}
+.deck-slide {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.625rem, 2.2vh, 1.5rem);
+  width: 100%;
+  margin-block: auto;
+}
+
+.deck-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  font-size: clamp(1rem, 2.1vw, 1.375rem);
+  font-weight: var(--w-medium);
+  letter-spacing: 0.01em;
+  color: var(--deck-muted);
+}
+.deck-title::before { content: ""; width: 2rem; height: 2px; border-radius: var(--r-pill); background: var(--deck-text); flex-shrink: 0; }
+.deck-sub { margin: 0; font-size: clamp(1.125rem, 2.6vw, 1.625rem); color: var(--deck-muted); }
+
+/* The one big figure. */
+.deck-hero {
+  margin: 0;
+  font-size: clamp(3.25rem, min(15vw, 22vh), 10.5rem);
+  line-height: 0.95;
+  font-weight: var(--w-semibold);
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.deck-hero[data-size="m"] { font-size: clamp(2.5rem, min(10vw, 15vh), 6.5rem); }
+.deck-hero[data-size="text"] { font-size: clamp(1.75rem, min(5.5vw, 9vh), 3.5rem); line-height: 1.1; letter-spacing: -0.03em; text-wrap: balance; }
+.deck-caption { margin: 0; font-size: clamp(1.125rem, 2.8vw, 1.75rem); line-height: 1.3; color: var(--deck-muted); text-wrap: balance; }
+.deck-caption[data-tone="plus"] { color: var(--deck-pos); }
+.deck-caption[data-tone="minus"] { color: var(--deck-neg); }
+
+/* Slide 1: income against expenses as one bar, and the two figures under it. */
+.deck-split { display: flex; gap: 0.25rem; height: clamp(0.875rem, 2.4vh, 1.5rem); margin-top: clamp(0.25rem, 1.5vh, 1rem); }
+.deck-split span { min-width: 0; border-radius: var(--r-pill); }
+.deck-split span[data-part="in"], .deck-figures i[data-part="in"] { background: #f5f5f5; }
+.deck-split span[data-part="out"], .deck-figures i[data-part="out"] { background: #6a6a6a; }
+.deck-split span:not([style*="flex-grow"]) { flex: 0 0 auto; }
+.deck-split span[style*="flex-grow: 0"] { display: none; }
+.deck-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 0; }
+.deck-figures dt { display: flex; align-items: center; gap: 0.5rem; font-size: clamp(1rem, 2.2vw, 1.375rem); color: var(--deck-muted); }
+.deck-figures i { width: 0.875rem; height: 0.875rem; border-radius: var(--r-pill); flex-shrink: 0; }
+.deck-figures dd { margin: 0.125rem 0 0; font-size: clamp(1.5rem, 5.2vw, 3.25rem); line-height: 1.1; font-weight: var(--w-semibold); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* Slides 2 and 4: a row is the name, the amount, then a bar as long as its share. */
+.deck-rows, .deck-goals { display: flex; flex-direction: column; gap: clamp(0.875rem, 2.6vh, 1.75rem); margin: 0; padding: 0; list-style: none; }
+.deck-rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 1rem; row-gap: 0.5rem; }
+.deck-row-name { min-width: 0; font-size: clamp(1.125rem, 2.8vw, 1.875rem); font-weight: var(--w-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-row-amount { font-size: clamp(1.375rem, 3.8vw, 2.5rem); font-weight: var(--w-semibold); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; text-align: right; }
+.deck-row-share { align-self: center; min-width: 3.25rem; font-size: var(--fs-callout); color: var(--deck-muted); font-variant-numeric: tabular-nums; text-align: right; }
+.deck-bar { display: block; align-self: center; height: clamp(0.625rem, 1.8vh, 1rem); overflow: hidden; border-radius: var(--r-pill); background: var(--deck-track); }
+.deck-bar i { display: block; height: 100%; min-width: 0.5rem; border-radius: var(--r-pill); background: #f5f5f5; transform-origin: left; }
+.deck-bar[data-done] i { background: var(--deck-pos); }
+
+/* Slide 3: of every 100 euros. One bar in parts, then each part with its figure first. */
+.deck-stack { display: flex; gap: 0.25rem; height: clamp(1.25rem, 4vh, 2rem); }
+.deck-stack span { min-width: 0.375rem; border-radius: var(--r-pill); background: var(--tone-color); }
+.deck-stack span[data-empty] { display: none; }
+.deck-stack span, .deck-chip { --tone-color: #f5f5f5; }
+:is(.deck-stack span, .deck-chip)[style*="--tone: 1"] { --tone-color: #cfcfcf; }
+:is(.deck-stack span, .deck-chip)[style*="--tone: 2"] { --tone-color: #a6a6a6; }
+:is(.deck-stack span, .deck-chip)[style*="--tone: 3"] { --tone-color: #808080; }
+:is(.deck-stack span, .deck-chip)[style*="--tone: 4"] { --tone-color: #5f5f5f; }
+:is(.deck-stack span, .deck-chip)[style*="--tone: 5"] { --tone-color: #444444; }
+.deck-rows[data-lead="share"] { gap: clamp(0.5rem, 1.7vh, 1.25rem); }
+.deck-rows[data-lead="share"] li { display: grid; grid-template-columns: auto minmax(5.5rem, 11rem) minmax(0, 1fr); align-items: center; column-gap: clamp(0.5rem, 1.6vw, 1.25rem); }
+.deck-chip { width: 1rem; height: 1rem; border-radius: var(--r-pill); background: var(--tone-color); }
+.deck-row-big { font-size: clamp(1.75rem, min(6vw, 6.5vh), 4rem); line-height: 1; font-weight: var(--w-semibold); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.deck-row-text { display: flex; flex-direction: column; min-width: 0; }
+.deck-row-text b { font-size: clamp(1.125rem, 2.8vw, 1.875rem); font-weight: var(--w-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-row-text span { font-size: var(--fs-callout); color: var(--deck-muted); font-variant-numeric: tabular-nums; }
+
+/* Slide 4: a goal is its name, the percent it has reached, a thick bar and what is saved. */
+.deck-goals li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 1rem; row-gap: 0.625rem; }
+.deck-goal-name { min-width: 0; font-size: clamp(1.25rem, 3.2vw, 2.125rem); font-weight: var(--w-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-goal-percent { font-size: clamp(2rem, 7vw, 4.5rem); line-height: 1; font-weight: var(--w-semibold); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.deck-goal-percent[data-done] { color: var(--deck-pos); }
+.deck-goals .deck-bar { grid-column: 1 / -1; height: clamp(0.875rem, 2.4vh, 1.375rem); }
+.deck-goal-sub { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.75rem; font-size: clamp(1rem, 2.2vw, 1.375rem); color: var(--deck-muted); font-variant-numeric: tabular-nums; }
+.deck-goal-sub em { padding: 0.125rem 0.75rem; border-radius: var(--r-pill); background: rgb(116 215 145 / 0.16); color: var(--deck-pos); font-style: normal; font-weight: var(--w-semibold); }
+.deck-goals[data-count="one"] .deck-goal-percent { font-size: clamp(3.25rem, min(15vw, 22vh), 10.5rem); }
+.deck-goals[data-count="one"] .deck-goal-name { grid-row: 2; font-size: clamp(1.5rem, 4vw, 2.75rem); }
+.deck-goals[data-count="one"] .deck-goal-percent { grid-column: 1 / -1; grid-row: 1; }
+
+/* Bottom: how far in the deck, and the two arrows. The progress parts are real buttons with a 44 px target. */
+.deck-nav { display: flex; flex-shrink: 0; align-items: center; gap: clamp(0.75rem, 3vw, 2rem); padding: 0.5rem var(--deck-gutter) 0.875rem; }
+.deck-progress { display: flex; flex: 1 1 auto; gap: 0.375rem; margin: 0; padding: 0; list-style: none; }
+.deck-progress li { flex: 1 1 0; min-width: 0; }
+.deck-progress button { position: relative; display: block; width: 100%; height: 2.75rem; padding: 0; border: 0; background: none; cursor: pointer; }
+.deck-progress button::after { content: ""; position: absolute; inset: calc(50% - 2px) 0; border-radius: var(--r-pill); background: var(--deck-track); transition: background-color var(--t-fast, 120ms) ease; }
+.deck-progress button[data-done]::after { background: #f5f5f5; }
+.deck-buttons { display: flex; gap: 0.75rem; }
+.deck-step {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  padding: 0;
+  border: 1px solid var(--deck-line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--deck-text);
+  cursor: pointer;
+}
+.deck-step svg { width: 1.5rem; height: 1.5rem; }
+.deck-step:hover:not(:disabled) { background: rgb(255 255 255 / 0.1); }
+.deck-step[data-primary] { border-color: #f5f5f5; background: #f5f5f5; color: #0a0a0a; }
+.deck-step[data-primary]:hover:not(:disabled) { background: #fff; }
+.deck-step:disabled { opacity: 0.35; cursor: default; }
+
+@media (max-width: 480px) {
+  .deck-figures { gap: 0.75rem; }
+  .deck-figures dd { font-size: clamp(1.375rem, 6.4vw, 1.75rem); }
+  .deck-rows[data-lead="share"] li { grid-template-columns: auto minmax(4.25rem, 6.5rem) minmax(0, 1fr); }
+  .deck-step { width: 3rem; height: 3rem; }
+}
+
+/* A phone turned sideways has little height: tighter spacing, smaller figures. */
+@media (max-height: 520px) {
+  .deck-top { padding-top: 0.375rem; }
+  .deck-stage { padding-block: 0.25rem; }
+  .deck-slide { gap: 0.5rem; }
+  .deck-rows, .deck-goals { gap: 0.625rem; }
+  .deck-nav { padding-bottom: 0.375rem; }
+  .deck-step { width: 2.75rem; height: 2.75rem; }
+}
+
+/* The build-up: each part rises in after the one above it, and bars grow from the left. */
+@media (prefers-reduced-motion: no-preference) {
+  .deck-slide > * { animation: deck-rise 520ms var(--ease-snap) both; animation-delay: calc(var(--i, 0) * 70ms); }
+  .deck-rows > li { animation: deck-rise 520ms var(--ease-snap) both; animation-delay: calc(var(--i, 0) * 70ms); }
+  .deck-goals > li { animation: deck-rise 520ms var(--ease-snap) both; animation-delay: calc(var(--i, 0) * 70ms); }
+  .deck-bar i { animation: deck-grow 800ms var(--ease-snap) both; animation-delay: 240ms; }
+  .deck-split, .deck-stack { clip-path: inset(0 0 0 0 round 999px); }
+  .deck-split { animation: deck-rise 520ms var(--ease-snap) both, deck-wipe 900ms var(--ease-snap) both; animation-delay: calc(var(--i, 0) * 70ms); }
+  .deck-stack { animation: deck-rise 520ms var(--ease-snap) both, deck-wipe 900ms var(--ease-snap) both; animation-delay: calc(var(--i, 0) * 70ms); }
+}
+@keyframes deck-rise { from { opacity: 0; transform: translateY(0.875rem); } to { opacity: 1; transform: none; } }
+@keyframes deck-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes deck-wipe { from { clip-path: inset(0 100% 0 0 round 999px); } to { clip-path: inset(0 0 0 0 round 999px); } }
+

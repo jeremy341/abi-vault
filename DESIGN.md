@@ -33,7 +33,8 @@ this repository is MIT, so none of its source, name, logos or copy is used.
 | --- | --- |
 | `app/styles/tokens.css` | Colour, radii, type, control sizes, motion |
 | `app/styles/kit.css` | Page, hero, card, list, buttons, forms, tabs, status |
-| `app/styles/shell.css` | Sidebar, tablet rail, phone dock |
+| `app/styles/shell.css` | Sidebar and rail, phone dock, quick search, hidden amounts |
+| `components/shell/` | Quick search, display preferences, hidden amounts |
 | `app/styles/overlays.css` | Dialog, bottom sheet, menu, popover |
 | `app/styles/patterns.css` | Layouts only some screens need |
 | `app/styles/controls.css` | Dropdowns, date field, calendar, stepper, checkbox |
@@ -110,7 +111,7 @@ are 16px, so iOS does not zoom on focus.
 
 | Need | Use |
 | --- | --- |
-| Screen | `Page` (title, actions; eyebrow only when it adds something, such as the date) |
+| Screen | `Page` (title, actions; eyebrow only when it adds something, such as the date; section tabs come by themselves) |
 | The number that matters | `Hero` with two facts (four on Berichte), optional `Ratio` or `Meter` |
 | Group of content | `Card`; a titled stretch of page: `Section` |
 | Rows | `List` and `Row` (link, button, or button plus actions) |
@@ -140,8 +141,46 @@ are 16px, so iOS does not zoom on focus.
 
 ## Shell
 
-Desktop: 240px sidebar with the name, two plain link groups, account and theme at the foot.
-Tablet: 80px icon rail. Phone: floating five-item dock with a "Mehr" sheet and no topbar.
+No topbar. `components/presentation/navigation.ts` is the only navigation config: a workspace has a
+few sections (Finanzen nine, Sponsoring five), and a section with several routes shows them as section
+tabs. A new route is a tab of an existing section, not a new sidebar entry.
+
+- **Desktop and iPad:** a sidebar with two widths, expanded (240px, icon and label) and a slim rail
+  (84px, icon over the full word; search, hidden amounts and account as named icons). Landscape iPad and
+  desktop start expanded, portrait iPad starts slim. The button beside the name or Cmd/Ctrl+B switches,
+  and the choice is kept per device (`<html data-sidebar>`, set before first paint). Never abbreviate a
+  label to make it fit.
+- **Section tabs:** underlined text links under the page title, rendered by the kit `Page`; screens do
+  not add them or repeat them as buttons. Only permitted tabs show, one tab shows no bar, the bar
+  scrolls sideways on narrow screens and is not printed. Filled `Tabs` are for filtering or for a level
+  below, such as the audit area.
+- **Phone:** a floating dock with the first four sections and "Mehr". The sheet holds search, the other
+  sections with their tabs, the workspace switch and the account disclosure.
+- **Quick search:** Cmd/Ctrl+K, or "Suchen" in the sidebar or the sheet, jumps to any permitted page
+  and runs actions such as "Transaktion erfassen". An action is listed only if the viewer may do it.
+- **Account:** the footer shows an avatar, name, class role and workspace. The rail shows the avatar
+  with the full name and role in the tooltip. The account menu and the phone disclosure hold display
+  choices, hidden amounts, the tour, Hilfe and the signed-in account actions.
+- **Beträge verbergen:** the sidebar footer also has a shortcut for hiding amounts. The preference
+  blurs every amount, amount field and receipt preview on this device, for
+  showing the screen around. It works on the rendered text (`components/shell/money-mask.ts`), so
+  screens need nothing. Chart bars and lines stay visible, and printing and exports keep real figures.
+
+## Onboarding and Hilfe
+
+- **Welcome tour:** one kit `Dialog` (`components/onboarding/OnboardingTour.tsx`), a bottom sheet on the
+  phone and a 32rem panel on iPad and desktop. Four to six steps, each with one quiet black-and-white
+  picture (`TourPicture`, inline SVG and kit shapes, never a screenshot), a headline and two short
+  sentences. "Überspringen" is always on top, "Später", progress dots, "Zurück" and "Weiter" below; every
+  target is 44px under coarse pointers. Focus rests on the main button, Tab stays inside, Escape closes,
+  arrow keys change step, focus returns to what opened it. Motion is the dialog's own and collapses under
+  `prefers-reduced-motion`.
+- **First render:** the tour renders nothing on the server and on the first client render; an effect after
+  mount reads `localStorage` and decides. It never opens in print, over another dialog or on sign-in pages.
+- **Wording:** "du" for the reader, "ihr" for the class, short sentences, example text clearly marked as an
+  example. The steps come from permissions, so nobody is shown a page they cannot open.
+- **Hilfe:** `/dashboard/help` is not a section or a tab. Its entry, "Hilfe und Rundgang", lives in the sidebar
+  foot, the "Mehr" sheet and quick search; the tour can be restarted from all three.
 
 ## Motion
 

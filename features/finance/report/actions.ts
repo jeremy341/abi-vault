@@ -196,7 +196,8 @@ async function loadReport(input?: { year: number; month: number }): Promise<Kass
       } else {
         query = query.gte("booked_at", bounds.startDate).lt("booked_at", bounds.endDateExclusive);
       }
-      const { data, error } = await query.order("booked_at", { ascending: true }).range(offset, offset + 499);
+      /* The id breaks ties: many bookings share a date, and without it pages can repeat and skip rows. */
+      const { data, error } = await query.order("booked_at", { ascending: true }).order("id", { ascending: true }).range(offset, offset + 499);
       if (error) return { rows: [] as TransactionRow[], error: true };
       const page = (data ?? []) as unknown as TransactionRow[];
       rows.push(...page);

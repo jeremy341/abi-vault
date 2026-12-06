@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fillTemplate } from "./fill";
+import { buildMailto, fillTemplate, missingPlaceholders } from "./fill";
 
 describe("fillTemplate", () => {
   it("fills company, contact, package, amount, and sender placeholders", () => {
@@ -33,5 +33,26 @@ describe("fillTemplate", () => {
 
   it("returns replacement content literally for safe text rendering by the caller", () => {
     expect(fillTemplate("{{firma}}", { firma: "<img src=x onerror=alert(1)>" })).toBe("<img src=x onerror=alert(1)>");
+  });
+});
+
+describe("missingPlaceholders", () => {
+  it("names each used value that is unknown once, and never the salutation", () => {
+    expect(missingPlaceholders("{{anrede}} {{paket}} {{paket}} {{betrag}} {{firma}} {{unbekannt}}", { firma: "Verein" })).toEqual(["Paket", "Betrag"]);
+  });
+
+  it("is empty when the text only uses known values", () => {
+    expect(missingPlaceholders("{{firma}} {{betrag}}", { firma: "Verein", pledgedMinor: 0 })).toEqual([]);
+  });
+});
+
+describe("buildMailto", () => {
+  it("keeps the address readable and encodes subject and line breaks", () => {
+    expect(buildMailto(" a@b.example ", "Hallo & Danke", "Eins\nZwei"))
+      .toBe("mailto:a@b.example?subject=Hallo%20%26%20Danke&body=Eins%0D%0AZwei");
+  });
+
+  it("does not let an address smuggle in further fields", () => {
+    expect(buildMailto("a@b.example?bcc=c@d.example", "", "")).toBe("mailto:a@b.example%3Fbcc%3Dc@d.example?subject=&body=");
   });
 });

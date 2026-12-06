@@ -8,15 +8,20 @@
     z-index: var(--z-modal);
     display: grid;
     place-items: center;
-    padding: 1rem;
-    background: var(--scrim);
+    grid-template-rows: minmax(0, 1fr);
+    padding-block: max(env(safe-area-inset-top), calc(1rem + var(--overlay-viewport-top, 0px)))
+      max(env(safe-area-inset-bottom), calc(1rem + var(--overlay-viewport-bottom, 0px)));
+    padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+    background: color-mix(in srgb, var(--scrim) calc(var(--dialog-drag-opacity, 1) * 100%), transparent);
+    transition: background-color var(--t-snap) var(--ease-snap);
+    --dialog-visible-height: calc(100dvh - var(--overlay-viewport-top, 0px) - var(--overlay-viewport-bottom, 0px));
   }
   .ui-dialog-panel {
     display: flex;
     flex-direction: column;
     width: min(30rem, 100%);
     min-width: 0;
-    max-height: calc(100dvh - 2rem);
+    max-height: 100%;
     overflow: clip;
     background: var(--bg-raised);
     box-shadow: var(--shadow-overlay);
@@ -42,15 +47,22 @@
   .ui-modal-title { font-size: var(--fs-title-2); line-height: 1.625rem; font-weight: var(--w-semibold); letter-spacing: -0.014em; }
   .ui-modal-title, .ui-modal-desc, .ui-modal-body { overflow-wrap: anywhere; }
   .ui-modal-desc { margin-top: 0.125rem; font-size: var(--fs-callout); color: var(--text-muted); }
-  .ui-modal-head > .ui-btn { margin: -0.25rem -0.375rem 0 0; }
+  .ui-modal-head > .ui-btn {
+    flex: none;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    margin: -0.25rem -0.375rem 0 0;
+  }
   .ui-modal-body {
     flex: 1 1 auto;
     min-height: 0;
     min-width: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+    scroll-padding-block: 0.5rem;
     padding: 0.25rem var(--card-pad) var(--card-pad);
   }
+  .ui-modal-body.ui-form > * { flex-shrink: 0; }
   .ui-modal-foot {
     display: flex;
     align-items: center;
@@ -61,7 +73,14 @@
     padding: 0.75rem var(--card-pad);
     border-top: 1px solid var(--border);
   }
-  .ui-modal-foot > [data-push="start"] { margin-right: auto; }
+  .ui-modal-foot > [data-push="start"] { margin-inline-end: auto; }
+  .ui-modal-foot:not(:has(> .ui-btn[data-variant="primary"])) > .ui-btn[data-variant="danger"]:not([data-push="start"]) {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .ui-modal-foot:not(:has(> .ui-btn[data-variant="primary"])) > .ui-btn[data-variant="danger"]:not([data-push="start"]):hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
   :is(.ui-modal-foot, .ui-sheet-footer, .ui-sheet-content .shell-foot) :is(button, a[href], input[type="submit"]) {
     min-inline-size: 44px;
     min-block-size: 44px;
@@ -79,20 +98,28 @@
   .ui-dialog-panel > form { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
 
   .ui-dialog-overlay[data-phase="enter"] { animation: ui-fade-in var(--t-snap) var(--ease-snap) both; }
-  .ui-dialog-overlay[data-phase="exit"] { animation: ui-fade-out 200ms var(--ease-in) both; }
+  .ui-dialog-overlay[data-phase="exit"] { animation: ui-fade-out var(--t-snap) var(--ease-in) both; }
   .ui-dialog-panel[data-variant="modal"][data-phase="enter"] { animation: ui-pop-in var(--t-snap) var(--ease-snap) both; }
-  .ui-dialog-panel[data-variant="modal"][data-phase="exit"] { animation: ui-fade-out 180ms var(--ease-in) both; }
+  .ui-dialog-panel[data-variant="modal"][data-phase="exit"] { animation: ui-fade-out var(--t-snap) var(--ease-in) both; }
 
-  .ui-dialog-overlay[data-variant="sheet"] { display: flex; align-items: flex-end; padding: 0; }
+  .ui-dialog-overlay[data-variant="sheet"] {
+    display: flex;
+    align-items: flex-end;
+    padding: var(--overlay-viewport-top, 0px) 0 var(--overlay-viewport-bottom, 0px);
+  }
   .ui-dialog-panel[data-variant="sheet"] {
     width: 100%;
     max-width: 100%;
-    max-height: calc(100dvh - max(2.5rem, env(safe-area-inset-top)));
+    max-height: min(92dvh, calc(var(--dialog-visible-height) - max(0px, env(safe-area-inset-top) - var(--overlay-viewport-top, 0px))));
     border-radius: calc(var(--r-sheet) * var(--corner-scale)) calc(var(--r-sheet) * var(--corner-scale)) 0 0;
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+    padding-bottom: max(0px, env(safe-area-inset-bottom) - var(--overlay-viewport-bottom, 0px));
+    transition: translate var(--t-snap) var(--ease-sheet);
   }
-  .ui-dialog-panel[data-variant="sheet"][data-phase="enter"] { animation: ui-sheet-in 280ms var(--ease-sheet) both; }
-  .ui-dialog-panel[data-variant="sheet"][data-phase="exit"] { animation: ui-sheet-out 220ms var(--ease-in) both; }
+  .ui-dialog-panel[data-variant="sheet"][data-phase="enter"] { animation: ui-sheet-in var(--t-snap) var(--ease-sheet) both; }
+  .ui-dialog-panel[data-variant="sheet"][data-phase="exit"] { animation: ui-sheet-out var(--t-snap) var(--ease-in) both; }
+  .ui-dialog-overlay[data-dragging],
+  .ui-dialog-overlay[data-dragging] > .ui-dialog-panel { transition: none; }
   .ui-dialog-grab {
     display: flex;
     justify-content: center;
@@ -122,7 +149,8 @@
     gap: 0;
     min-width: 0;
     max-width: 100vw;
-    max-height: 100dvh;
+    --sheet-visible-height: calc(100dvh - var(--overlay-viewport-top, 0px) - var(--overlay-viewport-bottom, 0px));
+    max-height: var(--sheet-visible-height);
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -134,24 +162,25 @@
   }
   .ui-sheet-content[data-side="bottom"] {
     inset-inline: 0;
-    bottom: 0;
-    max-height: calc(100dvh - env(safe-area-inset-top));
-    padding-bottom: env(safe-area-inset-bottom);
+    bottom: var(--overlay-viewport-bottom, 0px);
+    max-height: min(92dvh, calc(var(--sheet-visible-height) - max(0px, env(safe-area-inset-top) - var(--overlay-viewport-top, 0px))));
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+    padding-bottom: max(0px, env(safe-area-inset-bottom) - var(--overlay-viewport-bottom, 0px));
     border-bottom: 0;
     border-radius: calc(var(--r-sheet) * var(--corner-scale)) calc(var(--r-sheet) * var(--corner-scale)) 0 0;
     corner-shape: var(--corner);
   }
   .ui-sheet-content[data-side="top"] {
     inset-inline: 0;
-    top: 0;
-    max-height: calc(100dvh - env(safe-area-inset-bottom));
+    top: var(--overlay-viewport-top, 0px);
+    max-height: calc(var(--sheet-visible-height) - env(safe-area-inset-bottom));
     padding-top: env(safe-area-inset-top);
     border-top: 0;
     border-radius: 0 0 calc(var(--r-sheet) * var(--corner-scale)) calc(var(--r-sheet) * var(--corner-scale));
     corner-shape: var(--corner);
   }
   .ui-sheet-content[data-side="right"] {
-    inset-block: 0;
+    inset-block: var(--overlay-viewport-top, 0px) var(--overlay-viewport-bottom, 0px);
     right: 0;
     width: min(24rem, 100vw);
     padding-top: env(safe-area-inset-top);
@@ -161,7 +190,7 @@
     corner-shape: var(--corner);
   }
   .ui-sheet-content[data-side="left"] {
-    inset-block: 0;
+    inset-block: var(--overlay-viewport-top, 0px) var(--overlay-viewport-bottom, 0px);
     left: 0;
     width: min(24rem, 100vw);
     padding-top: env(safe-area-inset-top);
@@ -210,7 +239,18 @@
     border-top: 1px solid var(--border);
     background: var(--bg-raised);
   }
-  .ui-sheet-close { position: absolute; top: calc(0.75rem + env(safe-area-inset-top)); right: 0.75rem; z-index: 1; }
+  .ui-sheet-close {
+    position: absolute;
+    inset-block-start: calc(0.75rem + env(safe-area-inset-top));
+    inset-inline-end: max(0.75rem, env(safe-area-inset-right));
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    z-index: 1;
+  }
+  .ui-sheet-content[data-side="bottom"] .ui-sheet-close { inset-block-start: 0.75rem; }
+  .ui-sheet-content[data-side="bottom"][data-has-close]:has(.ui-sheet-drag-handle) .ui-sheet-close {
+    inset-block-start: calc(0.75rem + var(--h-control-lg));
+  }
   .ui-sheet-drag-handle {
     display: grid;
     place-items: center;
@@ -353,8 +393,6 @@
 
 @media (max-width: 767px), (max-width: 950px) and (max-height: 600px) {
   .ui-dialog-panel { --card-pad: 1rem; }
-  .ui-modal-foot > .ui-btn { flex: 1 1 8rem; }
-  .ui-modal-foot > [data-push="start"] { margin-right: 0; }
   .ui-sheet-content[data-side="left"], .ui-sheet-content[data-side="right"] { width: 100vw; }
   :is(.ui-dialog-panel, .ui-sheet-content, .ui-positioned-popover) :is(input, textarea, select, [role="combobox"]):not([data-size="xl"]) {
     font-size: 1rem;

@@ -1,0 +1,18 @@
+/* UX pass: planning. Screen-specific layouts only; the kit stays in kit.css. */
+
+@layer components {
+  /* Under a goal's bar: figures, what it takes, and quieter notes, one per line. */
+  .planning-goal-detail { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; }
+  .planning-goal-pace { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.625rem; font-size: var(--fs-callout); }
+  .planning-goal-pace > b { color: var(--text); font-weight: var(--w-medium); }
+  .planning-goal-static { cursor: default; }
+  .planning-goal-static:hover { background: none; }
+
+  /* "Was wäre wenn?": one column, the answer large, touch-sized amount chips that wrap. */
+  .planning-whatif-body { display: grid; gap: 1rem; max-width: 40rem; }
+  .planning-whatif-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .planning-whatif-result { padding: 0.875rem 1rem; border: 1px solid var(--border); border-radius: var(--r-card); background: var(--bg-surface); display: grid; gap: 0.25rem; }
+  .planning-whatif-result > p { margin: 0; }
+  .planning-whatif-answer { font-size: var(--fs-title-3); font-weight: var(--w-semibold); color: var(--text); }
+  .calendar-export-list { max-height: 40vh; overflow-y: auto; }
+}

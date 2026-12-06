@@ -5,7 +5,7 @@ import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { getFocusableElements, useDialogOverlayId } from "@/components/ui/dialog";
+import { getFocusableElements, trackOverlayViewport, useDialogOverlayId } from "@/components/ui/dialog";
 import { XIcon } from "lucide-react";
 
 type SheetPointerEvent = Parameters<NonNullable<SheetPrimitive.Popup.Props["onPointerDown"]>>[0];
@@ -61,6 +61,15 @@ function SheetContent({
   const closeRef = React.useRef<HTMLButtonElement>(null);
   const dragRef = React.useRef<{ pointerId: number; startY: number; lastY: number; lastTime: number; velocity: number } | null>(null);
   const popupRef = React.useRef<HTMLDivElement>(null);
+  const attachPopup = React.useCallback((panel: HTMLDivElement | null) => {
+    popupRef.current = panel;
+    if (!panel) return;
+    const stopViewportTracking = trackOverlayViewport(panel, panel);
+    return () => {
+      stopViewportTracking?.();
+      popupRef.current = null;
+    };
+  }, []);
   const frameRef = React.useRef<number | null>(null);
   const dragOffsetRef = React.useRef(0);
   const didDragRef = React.useRef(false);
@@ -159,7 +168,7 @@ function SheetContent({
     <SheetPortal>
       <SheetOverlay />
       <SheetPrimitive.Popup
-        ref={popupRef}
+        ref={attachPopup}
         data-slot="sheet-content"
         data-dialog-owner={dialogOwner ?? undefined}
         data-side={side}

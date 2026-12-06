@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { listReceiptsForCurrentOrganization, listTransactionsForCurrentOrganization } from "./queries";
+import {
+  getFinanceOverviewSnapshot,
+  getBankDuplicateBookingsForCurrentOrganization,
+  getReportSnapshot,
+  getTransactionPageForCurrentOrganization,
+  listReceiptsForCurrentOrganization,
+  listTransactionsForCurrentOrganization,
+} from "./queries";
 
 type Canned = { data: unknown; error: unknown };
 type Call = { table: string; method: string; args: unknown[] };
@@ -7,6 +14,8 @@ type Call = { table: string; method: string; args: unknown[] };
 const fake = vi.hoisted(() => ({
   canned: {} as Record<string, Canned>,
   calls: [] as Call[],
+  rpcCanned: {} as Record<string, Canned>,
+  rpcCalls: [] as Array<{ name: string; args: Record<string, unknown> }>,
 }));
 
 vi.mock("@/lib/supabase/server", () => {
@@ -28,7 +37,9 @@ vi.mock("@/lib/supabase/server", () => {
     }
     return builder;
   };
-  const rpc = async (name: string) => {
+  const rpc = async (name: string, args: Record<string, unknown> = {}) => {
+    fake.rpcCalls.push({ name, args });
+    if (fake.rpcCanned[name]) return fake.rpcCanned[name];
     if (name === "get_finance_controls") {
       return { data: [{ four_eyes: true, receipt_required_above_minor: "2500", cash_count_confirm_above_minor: "5000", receipt_reminder_days: 7 }], error: null };
     }
@@ -67,6 +78,8 @@ const cashTransaction = {
 
 beforeEach(() => {
   fake.calls.splice(0, fake.calls.length);
+  fake.rpcCalls.splice(0, fake.rpcCalls.length);
+  fake.rpcCanned = {};
   fake.canned = {
     committee_memberships: { data: { role: "admin" }, error: null },
     wallets: { data: [{ id: "cash-1", name: "Kasse" }], error: null },
@@ -75,6 +88,117 @@ beforeEach(() => {
     receipts: { data: [], error: null },
     profiles: { data: [{ clerk_user_id: "user_1", display_name: "Anna", email: "anna@example.test" }], error: null },
   };
+});
+
+describe("finance snapshots", () => {
+  it("loads Overview through one compact database snapshot", async () => {
+    const snapshot = {
+      role: "admin",
+      wallets: [{ id: "cash-1", name: "Kasse", balanceMinor: "3000", openingBalanceMinor: "1000", incomeMinor: "2500", expenseMinor: "500", lastCountAt: null, lastCountedAmountMinor: null, lastCountDifferenceMinor: null, lastCountedByName: null, historyMovements: [] }],
+      transactions: [{ id: "t1", title: "Spende", category: "Spenden", date: "2026-10-01", amountMinor: "1000", type: "income", receipt: false, receiptId: null, receiptFile: null, receiptType: null, reviewStatus: "Zu prüfen", createdByName: null, createdAt: "", account: "Kasse", walletId: "cash-1", createdBy: "user_1", canEdit: true, canDelete: false }],
+      transactionCount: 1501,
+      incomeMinor: "2500",
+      expenseMinor: "500",
+      missingReceiptCount: 3,
+      unreviewedTransactionCount: 4,
+      goals: [],
+      categories: [],
+    };
+    fake.rpcCanned.get_finance_overview_snapshot = { data: snapshot, error: null };
+
+    const result = await getFinanceOverviewSnapshot();
+
+    expect(result).toEqual({ ok: true, ...snapshot });
+    expect(fake.rpcCalls.filter(({ name }) => name === "get_finance_overview_snapshot")).toHaveLength(1);
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it("loads reports and their KPIs from the same snapshot call", async () => {
+    const snapshot = {
+      publicOnly: false,
+      incomeMinor: "123456", expenseMinor: "23000", netMinor: "100456", liquidMinor: "94000",
+      walletCount: 2, reviewCount: 1, reviewedReceiptCount: 8, unassignedReceiptCount: 1, reconciliationPercent: 50,
+      transactionCount: 0, openingMinor: "0", cashflowMinor: [], categoriesMinor: [], goalsMinor: [],
+    };
+    fake.rpcCanned.get_finance_report_snapshot = { data: snapshot, error: null };
+
+    const result = await getReportSnapshot();
+
+    expect(result).toEqual({
+      ok: true,
+      cashflow: [], categories: [], goals: [], analysisBalance: [], analysisFlow: [], reviewItems: [],
+      kpis: {
+        publicOnly: false, incomeMinor: "123456", expenseMinor: "23000", netMinor: "100456", liquidMinor: "94000",
+        walletCount: 2, reviewCount: 1, reviewedReceiptCount: 8, unassignedReceiptCount: 1, reconciliationPercent: 50,
+      },
+    });
+    expect(fake.rpcCalls.filter(({ name }) => name === "get_finance_report_snapshot")).toHaveLength(1);
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it("requests only the selected transaction page and carries its filters to the database", async () => {
+    const pageResult = {
+      items: [],
+      totalCount: 63,
+      summary: { incomeMinor: "250000", expenseMinor: "12500", netMinor: "237500", transactionCount: 1501, missingReceiptCount: 2 },
+      wallets: [{ id: "cash-1", name: "Kasse" }],
+    };
+    fake.rpcCanned.get_finance_transaction_page = { data: pageResult, error: null };
+
+    const result = await getTransactionPageForCurrentOrganization({
+      page: 2,
+      pageSize: 25,
+      query: "spende",
+      category: "Material",
+      direction: "Ausgaben",
+      startDate: "2026-10-01",
+      endDate: "2026-10-31",
+      minAmount: "10,00",
+      maxAmount: "90,00",
+      receiptFilter: "Vorhanden",
+      missingReceiptOnly: true,
+      reviewFilter: "Geprüft",
+    });
+
+    expect(result).toEqual({ ok: true, ...pageResult });
+    expect(fake.rpcCalls).toContainEqual({
+      name: "get_finance_transaction_page",
+      args: expect.objectContaining({
+        p_page: 2,
+        p_page_size: 25,
+        p_query: "spende",
+        p_category: "Material",
+        p_direction: "expense",
+        p_start_date: "2026-10-01",
+        p_end_date: "2026-10-31",
+        p_min_amount_minor: "1000",
+        p_max_amount_minor: "9000",
+        p_receipt_filter: "Vorhanden",
+        p_missing_receipt_only: true,
+        p_review_filter: "Geprüft",
+      }),
+    });
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it("checks duplicate candidates only for the bank suggestions it receives", async () => {
+    const duplicates = [{ suggestionId: "bank-entry-1", booking: { id: "t1", title: "Material", amountMinor: "-1200", date: "2026-10-12", fromBank: false } }];
+    fake.rpcCanned.get_finance_duplicate_bookings = { data: duplicates, error: null };
+
+    const result = await getBankDuplicateBookingsForCurrentOrganization([
+      { id: "bank-entry-1", amountMinor: -1200, bookedAt: "2026-10-13" },
+    ]);
+
+    expect(result).toEqual({ ok: true, items: duplicates });
+    expect(fake.rpcCalls).toContainEqual({
+      name: "get_finance_duplicate_bookings",
+      args: {
+        p_organization_id: "org_1",
+        p_suggestions: [{ id: "bank-entry-1", amountMinor: "-1200", bookedAt: "2026-10-13" }],
+      },
+    });
+    expect(fake.calls).toHaveLength(0);
+  });
 });
 
 describe("listTransactionsForCurrentOrganization", () => {

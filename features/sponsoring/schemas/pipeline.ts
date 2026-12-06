@@ -17,3 +17,14 @@ export const pipelineMoveSchema = z.object({
 });
 
 export type PipelineMoveInput = z.input<typeof pipelineMoveSchema>;
+
+const NEXT_STATUS: Partial<Record<(typeof SPONSOR_STATUSES)[number], (typeof SPONSOR_STATUSES)[number]>> = {
+  idea: "contacted",
+  contacted: "replied",
+  replied: "negotiating",
+  negotiating: "pledged",
+  pledged: "paid",
+};
+
+/** The usual next stage, offered as one tap. Paid and declined companies have none. */
+export const nextSponsorStatus = (status: (typeof SPONSOR_STATUSES)[number]) => NEXT_STATUS[status] ?? null;

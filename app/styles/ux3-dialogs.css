@@ -1,0 +1,62 @@
+/* The shared phone layout wins over earlier page-specific footer rules. */
+.ui-dialog-panel[data-variant="sheet"] .ui-modal-foot {
+  flex-flow: row wrap;
+  justify-content: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.ui-dialog-panel[data-variant="sheet"] .ui-modal-foot > .ui-btn {
+  flex: 0 1 auto;
+  inline-size: auto;
+  min-block-size: 44px;
+  margin-inline-end: 0;
+}
+
+.ui-dialog-panel[data-variant="sheet"] .ui-modal-foot > .ui-btn[data-variant="primary"],
+.ui-dialog-panel[data-variant="sheet"] .ui-modal-foot:not(:has(> .ui-btn[data-variant="primary"])) > .ui-btn[data-variant="danger"]:not([data-push="start"]) {
+  flex: 1 0 100%;
+  order: 0;
+}
+
+/* When the keyboard leaves little vertical space, give it back to the form. */
+.ui-dialog-panel[data-constrained-viewport] .ui-dialog-grab,
+.ui-sheet-content[data-constrained-viewport] .ui-sheet-drag-handle {
+  min-block-size: 1.125rem;
+}
+
+.ui-dialog-panel[data-constrained-viewport] .ui-modal-head {
+  min-block-size: 44px;
+  align-items: center;
+  padding-block: 0 0.25rem;
+}
+
+.ui-dialog-panel[data-constrained-viewport] .ui-modal-head-copy {
+  max-block-size: 3rem;
+  overflow-y: auto;
+}
+
+.ui-dialog-panel[data-constrained-viewport] .ui-modal-head > .ui-btn {
+  margin-block-start: 0;
+}
+
+.ui-dialog-panel[data-constrained-viewport] .ui-modal-foot {
+  padding-block: 0.25rem;
+}
+
+.ui-dialog-panel[data-constrained-viewport] .ui-modal-body textarea.ui-input:focus {
+  min-block-size: 44px;
+  block-size: 3rem;
+}
+
+.ui-dialog-panel[data-constrained-viewport] .cash-sheet-total {
+  display: none;
+}
+
+.ui-dialog-panel[data-short-viewport][data-variant="sheet"] .ui-modal-foot > .ui-btn {
+  flex: 1 1 auto;
+}
+
+.ui-sheet-content[data-side="bottom"].shell-sheet {
+  max-height: min(85dvh, calc(var(--sheet-visible-height) - max(0px, env(safe-area-inset-top) - var(--overlay-viewport-top, 0px))));
+  padding-block-end: max(0px, env(safe-area-inset-bottom) - var(--overlay-viewport-bottom, 0px));
+}

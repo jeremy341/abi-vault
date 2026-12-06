@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, ReceiptText, Target } from "lucide-react";
+import { Plus, ReceiptText, Target, TrendingDown } from "lucide-react";
 import { LoadingCollection, LoadingStatus, LoadingText } from "@/components/ui/loading-state";
 import {
   Alert,
@@ -22,9 +22,18 @@ import {
   type HeroFact,
 } from "@/components/kit";
 import { useAccess } from "@/components/auth/AccessProvider";
-import { useDashboardSnapshot, type DashboardSnapshot } from "@/hooks/use-dashboard-snapshot";
+import { gettingStartedFlag } from "@/components/dashboard/device-flag";
+import { GettingStarted } from "@/components/dashboard/GettingStarted";
+import { StudentGuide } from "@/components/dashboard/StudentGuide";
+import { TodoCard } from "@/components/dashboard/TodoCard";
+import { useDeviceFlag } from "@/components/dashboard/use-device-flag";
+import { useSetupChecklist } from "@/components/dashboard/use-setup-progress";
+import type { SetupProgressResult } from "@/features/finance/actions/setup";
+import type { FinanceTodoResult } from "@/features/finance/actions/todo";
+import { useDashboardSnapshot, useFinanceTodo, type DashboardSnapshotResult } from "@/hooks/use-dashboard-snapshot";
 import { formatEuro } from "@/lib/ledger/format";
 import { balanceHistory } from "@/lib/ledger/history";
+import { buildTodoItems } from "@/lib/finance/todo";
 import { todayIso } from "@/lib/ui/calendar";
 import { BalanceSpark } from "@/components/reports/BalanceSpark";
 
@@ -36,34 +45,25 @@ function parseDay(date: string) {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-function fullDay(date: string) {
+function fullDay(date: string | null) {
+  if (!date) return "";
   return parseDay(date)?.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) ?? date;
 }
 
-/* Income and expenses of the register shown above them; transfers are neither. */
-function totals(snapshot: DashboardSnapshot | null, walletId: string | undefined) {
-  let income = 0;
-  let expenses = 0;
-  const all = snapshot?.transactions ?? [];
-  const scoped = walletId && all.some((item) => item.walletId) ? all.filter((item) => item.walletId === walletId) : all;
-  for (const item of scoped) {
-    if (item.type === "transfer") continue;
-    const amount = Number(item.amountMinor);
-    if (amount >= 0) income += amount;
-    else expenses += Math.abs(amount);
-  }
-  return { income, expenses };
-}
-
-export default function AdaptiveDashboardPage() {
-  const { snapshot, loading, error, retry } = useDashboardSnapshot();
+export default function AdaptiveDashboardPage({ initialResult, initialTodo, initialSetup }: { initialResult?: DashboardSnapshotResult; initialTodo?: FinanceTodoResult; initialSetup?: SetupProgressResult }) {
+  const { snapshot: clientSnapshot, loading, error, retry } = useDashboardSnapshot(initialResult);
+  /* Do not hydrate server error markup with a browser-only cached snapshot. */
+  const snapshot = initialResult && !initialResult.ok && error ? null : clientSnapshot;
   const { can } = useAccess();
   /* Students see the public view: the result, public bookings and goals, not registers or receipt checks. */
   const committee = can("viewOperationalTransactions");
   const [selectedWalletId, setSelectedWalletId] = useState<string | null>(null);
+  const todo = useFinanceTodo(initialTodo, committee);
+  const setupHidden = useDeviceFlag(gettingStartedFlag);
+  const setup = useSetupChecklist({ initial: initialSetup, enabled: committee, wanted: !setupHidden, can });
 
   const transactions = snapshot?.transactions ?? [];
-  const missingReceiptCount = committee ? transactions.filter((item) => "receiptMissing" in item && item.receiptMissing).length : 0;
+  const transactionCount = snapshot?.transactionCount ?? 0;
   const goals = (snapshot?.goals ?? []).map((goal) => {
     const target = Number(goal.target_amount_minor);
     const saved = Number(goal.saved_amount_minor);
@@ -76,51 +76,47 @@ export default function AdaptiveDashboardPage() {
     };
   });
   const categories = [...(snapshot?.categories ?? [])].sort((a, b) => Number(b.amountMinor) - Number(a.amountMinor));
-  const reviews = transactions.filter((item) => item.reviewStatus !== "Geprüft");
   const cashWallets = snapshot?.wallets.filter((wallet) => wallet.type === "cash") ?? [];
   const cashWallet = cashWallets.find((wallet) => wallet.id === selectedWalletId) ?? cashWallets[0] ?? null;
-  const { income, expenses } = totals(snapshot, cashWallet?.id);
-  const hasCount = Boolean(cashWallet?.lastCountAt);
-  const countMatches = hasCount && Math.abs(Number(cashWallet?.lastCountDifferenceMinor ?? 0)) < 0.01;
+  const incomeMinor = committee ? cashWallet?.incomeMinor : snapshot?.incomeMinor;
+  const expenseMinor = committee ? cashWallet?.expenseMinor : snapshot?.expenseMinor;
+  const income = Number(incomeMinor ?? "0");
+  const expenses = Number(expenseMinor ?? "0");
   const pending = loading && !snapshot;
 
-  /* Until a snapshot arrives nothing is known, so no fact may claim otherwise. */
-  const unknown = !snapshot;
-  const placeholder = loading ? "…" : "–";
-  const knownFacts: HeroFact[] = committee ? [
-    {
-      label: "Kassenprüfung",
-      value: !hasCount ? "Offen" : countMatches ? "Stimmt" : "Abweichung",
-      tone: !hasCount ? "warning" : countMatches ? "success" : "danger",
-      detail: cashWallet?.lastCountAt ? `Zuletzt am ${fullDay(cashWallet.lastCountAt)}` : "Noch nie gezählt",
-      href: "/dashboard/funds",
-    },
-    {
-      label: "Ohne geprüften Beleg",
-      value: String(reviews.length),
-      tone: reviews.length ? "warning" : undefined,
-      detail: reviews.length ? "Buchungen" : "Alles geprüft",
-      href: "/dashboard/transactions",
-    },
-  ] : [
-    { label: "Buchungen", value: String(transactions.length), detail: "Öffentlich sichtbar", href: "/dashboard/transactions" },
-    { label: "Ziele", value: String(goals.length), detail: goals.length ? "Im Blick" : "Noch keine", href: "/dashboard/goals" },
+  /* The committee's open work stands in its own list. Students get two public counts instead.
+     Until a snapshot arrives nothing is known, so no fact may claim otherwise. */
+  const publicFacts: HeroFact[] | undefined = committee ? undefined : [
+    { label: "Buchungen", value: snapshot ? String(transactionCount) : loading ? "…" : "–", detail: snapshot ? "Öffentlich sichtbar" : undefined, href: "/dashboard/transactions" },
+    { label: "Ziele", value: snapshot ? String(goals.length) : loading ? "…" : "–", detail: !snapshot ? undefined : goals.length ? "Im Blick" : "Noch keine", href: "/dashboard/goals" },
   ];
+  const todoItems = committee && snapshot
+    ? buildTodoItems({
+        wallets: cashWallets,
+        missingReceiptCount: snapshot.missingReceiptCount,
+        sources: todo.sources,
+        now: new Date(),
+        canCount: can("createTransactions"),
+      })
+    : [];
 
-  const facts: HeroFact[] = unknown
-    ? knownFacts.map(({ label, href }) => ({ label, href, value: placeholder }))
-    : knownFacts;
+  /* Nothing is booked before a register exists, so there is no balance, no ongoing work and no figure to show. */
+  const noRegister = committee && Boolean(snapshot) && cashWallets.length === 0;
+  const showTodo = committee && (Boolean(snapshot) || loading) && !noRegister;
+  /* While "Erste Schritte" is on screen it offers the first actions; the empty blocks below only explain. */
+  const guided = committee && !setupHidden && !setup.complete && setup.total > 0;
 
-  const today = new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+  const today = new Date().toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", weekday: "long", day: "numeric", month: "long" });
 
   return (
     <Page
+      className="finance-overview-page"
       title="Übersicht"
       eyebrow={today}
       aria-label="Finanzübersicht"
       aria-busy={loading}
-      actions={
-        <>
+      actions={can("createTransactions") || can("uploadReceipts") ? (
+        <div className="overview-actions">
           {can("createTransactions") ? (
             <ButtonLink href="/dashboard/transactions" variant="primary">
               <Plus aria-hidden="true" /> Transaktion erfassen
@@ -131,8 +127,8 @@ export default function AdaptiveDashboardPage() {
               <ReceiptText aria-hidden="true" /> Beleg hochladen
             </ButtonLink>
           ) : null}
-        </>
-      }
+        </div>
+      ) : undefined}
     >
       <LoadingStatus loading={loading} label="Finanzübersicht wird geladen…" />
       {error ? (
@@ -141,44 +137,54 @@ export default function AdaptiveDashboardPage() {
         </Alert>
       ) : null}
 
-      <Hero
-        label={
-          !committee ? <span>Ergebnis</span> : cashWallets.length > 1 ? (
-            <>
-              <span>Kassenbestand</span>
-              <Select
-                variant="hero"
-                aria-label="Kasse auswählen"
-                value={cashWallet?.id ?? ""}
-                onChange={setSelectedWalletId}
-                options={cashWallets.map((wallet) => ({ value: wallet.id, label: wallet.name }))}
-              />
-            </>
-          ) : (
-            <span>Kassenbestand{cashWallet ? ` · ${cashWallet.name}` : ""}</span>
-          )
-        }
-        value={
-          <LoadingText loading={pending}>
-            {!committee ? formatEuro(income - expenses) : cashWallet ? formatEuro(cashWallet.balanceMinor) : pending ? "0,00 €" : error ? "–" : "Keine Kasse"}
-          </LoadingText>
-        }
-        facts={facts}
-      >
-        {unknown || !committee || !cashWallet ? null : (
-          <BalanceSpark
-            points={balanceHistory({ walletId: cashWallet.id, balanceMinor: Number(cashWallet.balanceMinor), movements: transactions, today: todayIso(), days: SPARK_DAYS })}
-          />
-        )}
-        {unknown ? null : (
-          <Ratio
-            a={{ label: "Einnahmen", amount: income, text: formatEuro(income) }}
-            b={{ label: "Ausgaben", amount: expenses, text: formatEuro(expenses) }}
-          />
-        )}
-      </Hero>
+      <div className="overview-top" data-todo={showTodo || undefined}>
+        <Hero
+          label={
+            !committee ? <span>Ergebnis</span> : cashWallets.length > 1 ? (
+              <>
+                <span>Kassenbestand</span>
+                <Select
+                  variant="hero"
+                  aria-label="Kasse auswählen"
+                  value={cashWallet?.id ?? ""}
+                  onChange={setSelectedWalletId}
+                  options={cashWallets.map((wallet) => ({ value: wallet.id, label: wallet.name }))}
+                />
+              </>
+            ) : (
+              <span>Kassenbestand{cashWallet ? ` · ${cashWallet.name}` : ""}</span>
+            )
+          }
+          value={
+            <LoadingText loading={pending}>
+              {!committee ? formatEuro((BigInt(incomeMinor ?? "0") - BigInt(expenseMinor ?? "0")).toString()) : cashWallet ? formatEuro(cashWallet.balanceMinor) : pending ? "0,00 €" : error ? "–" : "Keine Kasse"}
+            </LoadingText>
+          }
+          facts={publicFacts}
+        >
+          {noRegister ? (
+            <p className="overview-hero-note">Legt zuerst eine Kasse an. Dann seht ihr hier, wie viel Geld darin ist.</p>
+          ) : null}
+          {!snapshot || !committee || !cashWallet ? null : (
+            <BalanceSpark
+              points={balanceHistory({ walletId: cashWallet.id, balanceMinor: Number(cashWallet.balanceMinor), movements: cashWallet.historyMovements, today: todayIso(), days: SPARK_DAYS })}
+            />
+          )}
+          {!snapshot || noRegister ? null : (
+            <Ratio
+              a={{ label: "Einnahmen", amount: income, text: formatEuro(incomeMinor ?? "0") }}
+              b={{ label: "Ausgaben", amount: expenses, text: formatEuro(expenseMinor ?? "0") }}
+            />
+          )}
+        </Hero>
+        {showTodo ? (
+          <TodoCard items={todoItems} loading={!snapshot || todo.loading} incomplete={Boolean(snapshot) && todo.incomplete} onRetry={todo.retry} />
+        ) : null}
+      </div>
 
-      {unknown && !loading ? null : (
+      {committee ? <GettingStarted checklist={setup} /> : <StudentGuide />}
+
+      {!snapshot && !loading ? null : (
       <div className="ui-split">
         <Card
           title="Letzte Transaktionen"
@@ -189,11 +195,11 @@ export default function AdaptiveDashboardPage() {
           <LoadingCollection loading={loading} knownItemCount={transactions.length} label="Transaktionen werden geladen…">
             {transactions.length ? (
               <List>
-                {transactions.slice(0, RECENT_LIMIT).map((item, index) => {
+                {transactions.slice(0, RECENT_LIMIT).map((item) => {
                   const amount = Number(item.amountMinor);
                   return (
                     <Row
-                      key={`${item.title}-${index}`}
+                      key={item.id}
                       href="/dashboard/transactions"
                       leading={<DateMark date={parseDay(item.date) ?? new Date(Number.NaN)} />}
                       title={item.title}
@@ -205,6 +211,8 @@ export default function AdaptiveDashboardPage() {
                           </span>
                           {committee && item.receipt && item.reviewStatus !== "Geprüft" ? (
                             <Status tone={item.reviewStatus === "Ungültig" ? "danger" : "warning"}>{item.reviewStatus}</Status>
+                          ) : committee && item.receiptMissing ? (
+                            <Status tone="warning">Beleg fehlt</Status>
                           ) : null}
                         </>
                       }
@@ -215,22 +223,23 @@ export default function AdaptiveDashboardPage() {
             ) : (
               <EmptyState
                 icon={<ReceiptText />}
-                title="Noch keine Transaktionen"
-                description="Die erste Einnahme oder Ausgabe erscheint hier."
-                action={can("createTransactions") ? <ButtonLink href="/dashboard/transactions" variant="primary">Transaktion erfassen</ButtonLink> : undefined}
+                title={noRegister ? "Noch keine Kasse" : "Noch nichts eingetragen"}
+                description={!committee
+                  ? "Sobald das Komitee Einnahmen oder Ausgaben einträgt, siehst du sie hier."
+                  : noRegister
+                    ? "Legt zuerst eine Kasse an. Danach könnt ihr Einnahmen und Ausgaben eintragen."
+                    : "Tragt die erste Einnahme ein, zum Beispiel einen Beitrag. Sie erscheint dann hier."}
+                action={guided ? undefined : noRegister && can("manageWallets") ? (
+                  <ButtonLink href="/dashboard/funds" variant="primary">Kasse hinzufügen</ButtonLink>
+                ) : !noRegister && can("createTransactions") ? (
+                  <ButtonLink href="/dashboard/transactions?neu=1" variant="primary">Einnahme erfassen</ButtonLink>
+                ) : undefined}
               />
             )}
           </LoadingCollection>
         </Card>
 
         <div className="ui-stack">
-          {committee && missingReceiptCount > 0 ? (
-            <Card title="Fehlende Belege" description="Für diese Ausgaben fehlt noch ein geprüfter Beleg.">
-              <ButtonLink href="/dashboard/transactions?filter=receipt-missing" variant="ghost">
-                {missingReceiptCount === 1 ? "1 Beleg fehlt" : `${missingReceiptCount} Belege fehlen`}
-              </ButtonLink>
-            </Card>
-          ) : null}
           <Card title="Ausgaben nach Kategorie">
             <LoadingCollection loading={loading} knownItemCount={categories.length} label="Ausgaben werden geladen…">
               {categories.length ? (
@@ -244,7 +253,17 @@ export default function AdaptiveDashboardPage() {
                   }))}
                 />
               ) : (
-                <p className="ui-muted">Noch keine Ausgaben erfasst.</p>
+                <EmptyState
+                  size="sm"
+                  icon={<TrendingDown />}
+                  title="Noch keine Ausgaben"
+                  description={committee
+                    ? "Sobald die erste Ausgabe eingetragen ist, seht ihr hier, wofür das Geld draufgeht."
+                    : "Sobald die erste Ausgabe eingetragen ist, siehst du hier, wofür das Geld draufgeht."}
+                  action={!guided && committee && !noRegister && can("createTransactions") ? (
+                    <ButtonLink href="/dashboard/transactions?neu=ausgabe">Ausgabe erfassen</ButtonLink>
+                  ) : undefined}
+                />
               )}
             </LoadingCollection>
           </Card>
@@ -270,8 +289,10 @@ export default function AdaptiveDashboardPage() {
                   size="sm"
                   icon={<Target />}
                   title="Noch kein Ziel"
-                  description="Legt fest, wofür ihr sammelt."
-                  action={can("manageGoals") ? <ButtonLink href="/dashboard/goals">Ziel anlegen</ButtonLink> : undefined}
+                  description={committee
+                    ? "Legt fest, wofür ihr sammelt, zum Beispiel die Abifahrt."
+                    : "Das Komitee hat noch kein Ziel angelegt."}
+                  action={!guided && can("manageGoals") ? <ButtonLink href="/dashboard/goals">Ziel hinzufügen</ButtonLink> : undefined}
                 />
               )}
             </LoadingCollection>

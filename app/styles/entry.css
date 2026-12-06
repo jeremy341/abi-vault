@@ -20,22 +20,39 @@
   .entry-title { font-size: 2rem; line-height: 1.15; font-weight: var(--w-medium); letter-spacing: -0.03em; }
   .entry-desc { margin-top: 0.5rem; color: var(--text-muted); text-wrap: pretty; }
 
-  /* A single flat kit card. Auto margins centre it when there is room, never
-     clip its beginning when Safari's keyboard or a long verification step shrinks the view. */
+  /* The form column can grow with verification steps and the mobile keyboard. */
   .auth-canvas {
+    --auth-gutter: clamp(1.25rem, 3.5vw, 3rem);
+    display: grid;
+    grid-template-columns: minmax(0, 0.94fr) minmax(25rem, 1.06fr);
+    align-items: center;
+    gap: clamp(1.75rem, 6vw, 7rem);
+    width: 100%;
+    max-width: 90rem;
+    margin-inline: auto;
     min-height: 100vh;
     min-height: 100svh;
-    display: flex;
-    flex-direction: column;
-    padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
-             max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    padding: max(var(--auth-gutter), env(safe-area-inset-top)) max(var(--auth-gutter), env(safe-area-inset-right))
+             max(var(--auth-gutter), env(safe-area-inset-bottom)) max(var(--auth-gutter), env(safe-area-inset-left));
   }
-  .auth-card {
-    width: min(100%, 28rem);
-    margin: auto;
-    --card-pad: clamp(1.25rem, 5vw, 2.5rem);
+  .auth-visual {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: clamp(20rem, 75svh, 49rem);
+    border-radius: var(--r-sheet);
+    corner-shape: var(--corner);
+    background: var(--hero-bg);
+    color: var(--hero-text);
   }
-  .auth-stack { display: grid; min-width: 0; gap: clamp(1.25rem, 3.5vh, 2rem); }
+  .auth-visual .abi-mark { width: clamp(8rem, 19vw, 16rem); }
+  .auth-stack {
+    display: grid;
+    width: min(100%, 25rem);
+    min-width: 0;
+    justify-self: center;
+    gap: clamp(1.25rem, 4vh, 2.25rem);
+  }
   .auth-identity {
     display: flex;
     align-items: center;
@@ -53,24 +70,21 @@
     gap: 0.5rem;
     text-align: start !important;
   }
-  .auth-card .auth-title {
+  .auth-stack :is(.auth-title, .av-clerk-form-heading) {
     color: var(--text);
-    font-size: clamp(1.75rem, 5vw, 2.25rem);
+    font-size: clamp(1.875rem, 4vw, 2.5rem);
     font-weight: var(--w-medium);
     line-height: 1.15;
     letter-spacing: -0.035em;
     text-align: start;
     overflow-wrap: anywhere;
   }
-  .auth-card .auth-description { color: var(--text-muted); font-size: var(--fs-body); text-align: start; text-wrap: pretty; }
+  .auth-stack .auth-description { color: var(--text-muted); font-size: var(--fs-body); text-align: start; text-wrap: pretty; }
   .auth-progress { display: grid; align-content: start; gap: 1rem; }
   .auth-progress .ui-inline-loading { justify-self: start; }
-  .auth-card .av-clerk-field-input,
-  .auth-card .av-clerk-otp-input { background: var(--bg-raised) !important; }
-  /* Six verification digits must fit at 320px, including the card gutters. */
-  .auth-card .av-clerk-otp-inputs { display: flex; width: 100%; gap: clamp(2px, 1vw, 0.5rem); }
-  .auth-card .av-clerk-otp-input-container { flex: 1 1 0; min-width: 0; }
-  .auth-card .av-clerk-otp-input { width: 100%; min-width: 0; }
+  .auth-stack .av-clerk-field-input,
+  .auth-stack .av-clerk-otp-input { background: var(--bg-raised) !important; }
+
   /* During a callback, leave actionable Clerk UI visible. If Clerk unmounts
      its form before navigation finishes, the handoff immediately takes its place. */
   .auth-widget:not([hidden]):has(.av-clerk-card, [role="status"], [role="alert"]) + .auth-handoff { display: none; }
@@ -103,7 +117,39 @@
 }
 
 @media (max-width: 767px) {
-  .entry-bar { padding-inline: 1rem; }
   .locked-actions > .ui-btn { flex: 1 1 12rem; }
   .locked-mark { top: -2.25rem; width: 7rem; height: 7rem; }
+}
+
+@layer components {
+  .entry-panel { min-width: 0; overflow-wrap: anywhere; }
+  .entry-permissions h2 { font-size: var(--fs-body); font-weight: var(--w-semibold); }
+  .entry-permissions ul { margin-block-start: .5rem; padding-inline-start: 1.25rem; list-style: disc; }
+  .entry-permissions li + li { margin-block-start: .25rem; }
+  .entry-join-actions { display: grid; gap: .75rem; }
+  .entry-panel > .ui-btn, .entry-join-actions .ui-btn, .locked-actions .ui-btn { min-height: 44px; }
+
+  .auth-canvas { align-content: center; }
+  .auth-stack :is(.auth-identity button, .av-clerk-icon-button) { min-width: 44px; min-height: 44px; }
+}
+
+@media (max-width: 719px), (max-width: 62rem) and (max-height: 34rem) {
+  .auth-canvas {
+    --auth-gutter: 1rem;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    padding-top: max(clamp(1rem, 5svh, 2.5rem), env(safe-area-inset-top));
+  }
+  .auth-visual { display: none; }
+}
+
+@media (max-width: 767px) {
+  .entry-bar {
+    padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+  }
+  .entry-main {
+    padding-inline: max(1.25rem, env(safe-area-inset-left)) max(1.25rem, env(safe-area-inset-right));
+    padding-bottom: max(2rem, env(safe-area-inset-bottom));
+  }
+  .entry-bar .entry-bar-actions button { min-width: 44px; min-height: 44px; }
 }

@@ -1,0 +1,141 @@
+@media print {
+  @page abi-finance {
+    size: A4;
+    margin: 14mm;
+  }
+
+  :root:has(.kassenbericht, .audit-print-sheet) {
+    background: #fff;
+    color-scheme: light;
+  }
+
+  body:has(.kassenbericht, .audit-print-sheet) {
+    page: abi-finance;
+    background: #fff !important;
+    color: #000;
+  }
+
+  :is(.kassenbericht, .audit-print-sheet),
+  :is(.kassenbericht, .audit-print-sheet) * {
+    background: transparent !important;
+    color: #000 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    print-color-adjust: economy;
+  }
+
+  :is(.kassenbericht, .audit-print-sheet) table {
+    width: 100%;
+    max-width: none;
+    border-collapse: collapse;
+  }
+
+  :is(.kassenbericht, .audit-print-sheet) thead { display: table-header-group; }
+
+  :is(.kassenbericht, .audit-print-sheet) tr,
+  .kassenbericht__open-list > li,
+  .kassenbericht__signatures,
+  .audit-print-signatures,
+  .kassenbericht__checksum {
+    break-inside: avoid;
+  }
+
+  .kassenbericht :is(th, td) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* Kassenbericht prints each section even when it is folded on screen. */
+  body:has(.kassenbericht) .shell {
+    display: block;
+    min-height: 0;
+  }
+  body:has(.kassenbericht) .shell-main { padding: 0; }
+
+  body:has(.kassenbericht) :is(.shell-side, .shell-dock, .shell-skip, .shell-sheet, .ui-dialog-overlay, [data-sonner-toaster]),
+  .kassenbericht :is(
+    .section-tabs, .ui-page-head, .ui-loading-status, .kassenbericht__period,
+    .kassenbericht__contents, .kassenbericht__next, .kassenbericht__checksum details,
+    .kassenbericht__checksum-short, .ui-empty-action, button, .ui-hero
+  ) {
+    display: none !important;
+  }
+
+  .kassenbericht {
+    display: block;
+    width: 100%;
+    max-width: none;
+    padding: 0;
+  }
+  .kassenbericht > * + * { margin-top: 4mm; }
+
+  .kassenbericht__print-heading,
+  .kassenbericht__period-status,
+  .kassenbericht__open-list,
+  .kassenbericht__receipt-status { padding: 0; }
+  .kassenbericht__print-heading,
+  .kassenbericht .ui-section-head { break-after: avoid; }
+
+  .kassenbericht .ui-section,
+  .kassenbericht__body { display: block; }
+  .kassenbericht .ui-section-head { margin-bottom: 2mm; }
+  .kassenbericht .ui-empty { min-height: 0; padding: 1mm 0; align-items: flex-start; text-align: left; }
+  .kassenbericht__print-only { display: inline; }
+  .kassenbericht__table-wrap { overflow: visible; }
+  .kassenbericht__table [data-align="end"] { white-space: normal; }
+
+  .kassenbericht__table :is(th, td) {
+    padding: 1.5mm 1mm;
+    border-bottom: 0.5pt solid #777;
+    font-size: 8.5pt;
+  }
+
+  .kassenbericht__open-list li {
+    grid-template-columns: 30mm minmax(0, 1fr);
+    padding-block: 1.5mm;
+    border-bottom: 0.5pt solid #777;
+  }
+
+  .kassenbericht__signatures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kassenbericht__signature-line { border-color: #444; }
+  .kassenbericht__checksum-print { display: block; }
+
+  /* The portal holds the full worksheet on the overview and on each guide step. */
+  body:has(> .audit-print-sheet) > :not(.audit-print-sheet) { display: none !important; }
+  body > .audit-print-sheet {
+    display: block;
+    font-size: 10pt;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .audit-print-sheet h1 { margin: 0 0 2pt; font-size: 18pt; }
+  .audit-print-answer { margin: 8pt 0 0; font-size: 11pt; }
+  .audit-print-sheet caption {
+    margin: 12pt 0 5pt;
+    font-size: 12pt;
+    font-weight: var(--w-semibold);
+    text-align: left;
+    break-after: avoid;
+  }
+  .audit-print-sheet :is(th, td) {
+    padding: 4pt 5pt;
+    border: 0.5pt solid #777;
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: break-word;
+  }
+  .audit-print-sheet thead th:nth-child(1) { width: 14mm; }
+  .audit-print-sheet thead th:nth-child(3) { width: 26mm; }
+  .audit-print-sheet :is(th, td):nth-child(3) { white-space: nowrap; overflow-wrap: normal; }
+  .audit-print-sheet tbody th { font-weight: var(--w-regular); }
+  .audit-print-sheet :is(td, th)[data-align="end"] {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .audit-print-box { display: inline-block; width: 11pt; height: 11pt; border: 0.75pt solid #000; }
+  .audit-print-note { width: 27%; height: 27pt; }
+  .audit-print-signatures { display: flex; gap: 18pt; padding-top: 36pt; }
+  .audit-print-signatures span { flex: 1; padding-top: 3pt; border-top: 0.75pt solid #000; font-size: 8.5pt; }
+}
+

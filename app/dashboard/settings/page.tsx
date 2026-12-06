@@ -1,33 +1,31 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Alert, Button, Card, Field, Page } from "@/components/kit";
+import { useEffect, useRef, useState } from "react";
+import { Alert, Page } from "@/components/kit";
 import { LoadingStatus } from "@/components/ui/loading-state";
 import { getCommitteeSettingsForCurrentOrganization } from "@/features/finance/actions/queries";
 import { updateCommitteeSettings } from "@/features/settings/actions/settings";
+import { EMPTY_CLASS_FORM, notificationsForClassSave, sameClassForm, type ClassForm } from "@/features/settings/class-form";
 import { useAccess } from "@/components/auth/AccessProvider";
 import { FinanceControlsCard } from "@/components/finance/controls/FinanceControlsCard";
+import { SaveBar, SettingGroup, SettingRow, SettingValue } from "@/components/finance/controls/SettingsUi";
 
-const NOTIFICATIONS = [
-  { key: "receipts", label: "Neue Belege", description: "Uploads und offene Prüfungen" },
-  { key: "payments", label: "Fehlende Zahlungen", description: "Offene Bargeld- oder Kontozahlungen" },
-  { key: "goals", label: "Ziel-Fortschritt", description: "Wichtige Fortschrittsmarken" },
-] as const;
+const CLASS_FORM_ID = "class-settings-form";
 
 export default function SettingsPage() {
   const { can } = useAccess();
+  /* Saving the class details is an admin action; everyone else reads them. */
+  const editable = can("manageMemberships");
   // Empty until loaded or typed, so a save can never store an invented school or year.
-  const [graduationYear, setGraduationYear] = useState("");
-  const [school, setSchool] = useState("");
-  const [notifications, setNotifications] = useState({
-    receipts: true,
-    payments: true,
-    goals: false,
-  });
+  const [form, setForm] = useState<ClassForm>(EMPTY_CLASS_FORM);
+  const [saved, setSaved] = useState<ClassForm>(EMPTY_CLASS_FORM);
+  const storedNotifications = useRef<unknown>(null);
   const [statusMessage, setStatusMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
+  /* Where the save bars are drawn, so two bars stack instead of covering each other. */
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -35,24 +33,21 @@ export default function SettingsPage() {
       .then((result) => {
         if (!active) return;
         if (!result.ok) {
-          setLoadError("Die Einstellungen konnten nicht geladen werden.");
+          setLoadError("Die Einstellungen konnten nicht geladen werden. Lade die Seite neu oder versuche es gleich noch einmal.");
           return;
         }
         // A workspace without a settings row yet keeps the defaults; that is not an error.
         if (!result.data) return;
-        setSchool(result.data.school_name);
-        setGraduationYear(String(result.data.graduation_year));
-        const stored = result.data.notifications;
-        if (stored && typeof stored === "object") {
-          setNotifications((current) => ({
-            receipts: typeof stored.receipts === "boolean" ? stored.receipts : current.receipts,
-            payments: typeof stored.payments === "boolean" ? stored.payments : current.payments,
-            goals: typeof stored.goals === "boolean" ? stored.goals : current.goals,
-          }));
-        }
+        storedNotifications.current = result.data.notifications;
+        const loaded: ClassForm = {
+          school: result.data.school_name,
+          graduationYear: String(result.data.graduation_year),
+        };
+        setForm(loaded);
+        setSaved(loaded);
       })
       .catch(() => {
-        if (active) setLoadError("Die Einstellungen konnten nicht geladen werden.");
+        if (active) setLoadError("Die Einstellungen konnten nicht geladen werden. Lade die Seite neu oder versuche es gleich noch einmal.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -62,81 +57,95 @@ export default function SettingsPage() {
     };
   }, []);
 
+  const dirty = !sameClassForm(form, saved);
+
+  /* The "Gespeichert" message goes away by itself. An error stays while the changes are still open. */
+  useEffect(() => {
+    if (!statusMessage || dirty) return;
+    const timer = window.setTimeout(() => setStatusMessage(""), 5000);
+    return () => window.clearTimeout(timer);
+  }, [statusMessage, dirty]);
+
+  function edit(patch: Partial<ClassForm>) {
+    setForm((current) => ({ ...current, ...patch }));
+    setStatusMessage("");
+  }
+
   async function saveSettings() {
-    if (saving) return;
-    const year = Number(graduationYear.trim());
+    if (saving || loading || loadError || !editable) return;
+    const year = Number(form.graduationYear.trim());
     if (!Number.isInteger(year) || year < 2000 || year > 2200) {
-      setStatusMessage("Bitte ein Abiturjahr zwischen 2000 und 2200 eingeben.");
+      setStatusMessage("Bitte gib ein Abiturjahr zwischen 2000 und 2200 ein, zum Beispiel 2028.");
       return;
     }
     setSaving(true);
     try {
       const result = await updateCommitteeSettings({
-        schoolName: school,
+        schoolName: form.school,
         graduationYear: year,
-        notifications,
+        notifications: notificationsForClassSave(storedNotifications.current),
       });
-      setStatusMessage(result.ok ? "Änderungen gespeichert." : "Änderungen konnten nicht gespeichert werden.");
+      if (result.ok) setSaved(form);
+      setStatusMessage(result.ok ? "Gespeichert." : "Das Speichern hat nicht geklappt. Versuche es gleich noch einmal.");
     } catch {
-      setStatusMessage("Änderungen konnten nicht gespeichert werden.");
+      setStatusMessage("Das Speichern hat nicht geklappt. Prüfe deine Verbindung und versuche es noch einmal.");
     } finally {
       setSaving(false);
     }
   }
 
-  function toggleNotification(key: keyof typeof notifications) {
-    setNotifications((current) => ({ ...current, [key]: !current[key] }));
-    setStatusMessage("");
-  }
-
   return (
-    <Page title="Einstellungen" width="narrow" aria-busy={loading}>
+    <Page
+      title="Einstellungen"
+      description="Regeln für euer Geld und Angaben zur Klasse."
+      width="narrow"
+      aria-busy={loading}
+    >
       <LoadingStatus loading={loading} label="Einstellungen werden geladen…" />
       {loadError ? <Alert tone="danger">{loadError}</Alert> : null}
 
-      <form
-        className="ui-stack"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void saveSettings();
-        }}
-      >
-        <Card title="Arbeitsbereich">
-          <div className="ui-field-grid">
-            <Field label="Abiturjahr">
-              <input className="ui-input ui-input-on-card" name="graduationYear" inputMode="numeric" autoComplete="off" maxLength={4} value={graduationYear} disabled={loading} onChange={(event) => { setGraduationYear(event.target.value); setStatusMessage(""); }} />
-            </Field>
-            <Field label="Schule">
-              <input className="ui-input ui-input-on-card" name="school" autoComplete="organization" maxLength={60} value={school} disabled={loading} onChange={(event) => { setSchool(event.target.value); setStatusMessage(""); }} />
-            </Field>
-          </div>
-        </Card>
+      {can("viewOperationalTransactions") ? <FinanceControlsCard barSlot={barSlot} /> : null}
 
-        <Card
-          title="Benachrichtigungen"
-          description="Die Auswahl wird gespeichert. Abi Vault verschickt noch keine Benachrichtigungen."
+      {editable ? (
+        <form
+          id={CLASS_FORM_ID}
+          className="ui-stack"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void saveSettings();
+          }}
         >
-          <div className="ui-settings">
-            {NOTIFICATIONS.map((item) => (
-              <label className="ui-setting" key={item.key}>
-                <span className="ui-role">
-                  <b>{item.label}</b>
-                  <span className="ui-muted">{item.description}</span>
-                </span>
-                <input type="checkbox" role="switch" className="ui-switch" checked={notifications[item.key]} disabled={loading} onChange={() => toggleNotification(item.key)} />
-              </label>
-            ))}
-          </div>
-        </Card>
+          <SettingGroup title="Eure Klasse">
+            <SettingRow label="Wie heißt eure Schule?" labelFor="class-school" hint="Steht in euren Berichten.">
+              <input id="class-school" className="ui-input ui-input-on-card set-text-input" name="school" autoComplete="organization" maxLength={60} placeholder="Gymnasium am Park" value={form.school} disabled={loading} onChange={(event) => edit({ school: event.target.value })} />
+            </SettingRow>
+            <SettingRow label="Euer Abiturjahr" labelFor="class-year" hint="Vier Ziffern, zum Beispiel 2028.">
+              <input id="class-year" className="ui-input ui-input-on-card set-year-input" name="graduationYear" inputMode="numeric" autoComplete="off" maxLength={4} placeholder="2028" value={form.graduationYear} disabled={loading} onChange={(event) => edit({ graduationYear: event.target.value })} />
+            </SettingRow>
+          </SettingGroup>
 
-        <div className="ui-form-actions">
-          <span className="ui-card-foot-hint" role="status" aria-live="polite">{statusMessage}</span>
-          <Button type="submit" variant="primary" disabled={loading || saving || Boolean(loadError)} aria-busy={saving}>
-            {saving ? "Wird gespeichert …" : "Änderungen speichern"}
-          </Button>
-        </div>
-      </form>
-      {can("viewOperationalTransactions") ? <FinanceControlsCard /> : null}
+          <SaveBar
+            slot={barSlot}
+            open={dirty || Boolean(statusMessage)}
+            label="Klassenangaben speichern"
+            form={CLASS_FORM_ID}
+            saving={saving}
+            saveDisabled={loading || Boolean(loadError)}
+            onDiscard={dirty ? () => { setForm(saved); setStatusMessage(""); } : undefined}
+          >
+            <p className="set-bar-text" role="status">
+              {statusMessage || "Du hast Änderungen an den Klassenangaben, die noch nicht gespeichert sind."}
+            </p>
+          </SaveBar>
+        </form>
+      ) : (
+        <SettingGroup title="Eure Klasse">
+          <SettingRow label="Schule" hint="Nur Administratoren können das ändern."><SettingValue>{loading ? "…" : saved.school || "Nicht eingetragen"}</SettingValue></SettingRow>
+          <SettingRow label="Abiturjahr"><SettingValue>{loading ? "…" : saved.graduationYear || "Nicht eingetragen"}</SettingValue></SettingRow>
+        </SettingGroup>
+      )}
+
+      <div ref={setBarSlot} className="set-bars" />
     </Page>
   );
 }

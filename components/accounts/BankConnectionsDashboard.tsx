@@ -219,16 +219,14 @@ export function BankConnectionsDashboard({ enabled }: { enabled: boolean }) {
     setAccepting(suggestion);
   }
 
-  const eyebrow = "Nur für Administratoren und Supervisoren";
-
   if (!enabled) {
     return (
-      <Page title="Bankverbindungen" eyebrow={eyebrow} width="narrow">
+      <Page title="Bankverbindungen" width="narrow">
         <Card>
           <EmptyState
             icon={<Landmark />}
             title="Bankdaten sind nicht freigeschaltet"
-            description="Die Funktion ist erst nach der Einrichtung auf dem Server verfügbar."
+            description="Der Betreiber muss sie erst auf dem Server einrichten. Danach liest Abi Vault Kontostand und Umsätze, bucht nichts selbst und bewegt kein Geld."
           />
         </Card>
       </Page>
@@ -242,10 +240,109 @@ export function BankConnectionsDashboard({ enabled }: { enabled: boolean }) {
     .map((account) => `${account.display_name} (${account.iban_masked || "IBAN verborgen"})`)
     .join(", ");
 
+  const connectionList = loading ? (
+    <Card flush><SkeletonRows rows={3} label="Bankverbindungen werden geladen." /></Card>
+  ) : loadFailed ? null : snapshot.connections.length === 0 ? (
+    connectStep === "closed" ? (
+      <Card>
+        <EmptyState
+          icon={<Landmark />}
+          title="Noch keine Bankverbindung"
+          description="Verbinde ein Konto, um Kontostände und Umsätze als Vorschläge abzurufen."
+          action={<Button onClick={openConnectionForm} disabled={loadingBanks}>Bankkonto verbinden</Button>}
+        />
+      </Card>
+    ) : null
+  ) : (
+    snapshot.connections.map((connection) => {
+      const status = statusLabel(connection.status);
+      const accounts = snapshot.accounts.filter((account) => account.bank_connection_id === connection.id);
+      const busy = busyConnection === connection.id;
+      /* An unfinished setup shows no consent date. */
+      const consented = connection.status === "pending" || connection.status === "failed" ? null : formatDay(connection.consented_at);
+      const expires = formatDay(connection.consent_expires_at);
+      return (
+        <Card
+          key={connection.id}
+          title={connection.institution_name || "Bankverbindung"}
+          description={
+            <>
+              <Status tone={status.tone}>{status.label}</Status>
+              {consented ? ` · Zugestimmt am ${consented}` : ""}
+              {expires && connection.status === "active" ? ` · gültig bis ${expires}` : ""}
+              {connection.status === "active" && connection.last_error_code ? " · Letzter Abruf fehlgeschlagen" : ""}
+            </>
+          }
+          flush
+          clip
+          actions={
+            <>
+              {connection.status === "active" ? (
+                <Button size="sm" onClick={() => syncConnection(connection.id)} disabled={busy}>
+                  <RefreshCw aria-hidden="true" /> {busy ? "Aktualisiere" : "Synchronisieren"}
+                </Button>
+              ) : null}
+              <Button size="sm" variant="danger" onClick={() => setConfirmation({ kind: "revoke", connection })} disabled={busy}>
+                {removalLabel(connection.status)}
+              </Button>
+            </>
+          }
+        >
+          {accounts.length === 0 ? (
+            <EmptyState size="sm" title="Noch keine Konten abgerufen" />
+          ) : (
+            <List>
+              {accounts.map((account) => (
+                <Row
+                  key={account.id}
+                  leading={<Tile><Landmark /></Tile>}
+                  title={account.display_name}
+                  subtitle={`${account.iban_masked || "IBAN verborgen"} · Stand: ${formatDateTime(account.last_synced_at || connection.last_succeeded_at)}`}
+                  trailing={<span className="ui-amount">{formatMoney(account.balance_minor, account.currency)}</span>}
+                />
+              ))}
+            </List>
+          )}
+        </Card>
+      );
+    })
+  );
+
+  const suggestionList = !loading && !loadFailed ? (
+    <Section title="Buchungsvorschläge" count={snapshot.suggestions.length ? `${snapshot.suggestions.length} offen` : undefined}>
+      <Card flush clip>
+        {snapshot.suggestions.length === 0 ? (
+          <EmptyState size="sm" title="Keine offenen Vorschläge" />
+        ) : (
+          <List>
+            {snapshot.suggestions.map((suggestion) => {
+              const account = accountById.get(suggestion.bank_account_id);
+              return (
+                <Row
+                  key={suggestion.id}
+                  className="ui-row-wrap"
+                  leading={<DateMark date={localDay(suggestion.booked_at)} />}
+                  title={suggestion.counterparty || suggestion.description}
+                  subtitle={[suggestion.counterparty ? suggestion.description : null, snapshot.accounts.length > 1 ? account?.display_name : null].filter(Boolean).join(" · ") || undefined}
+                  trailing={<span className="ui-amount">{formatMoney(suggestion.amount_minor, suggestion.currency)}</span>}
+                  actions={
+                    <>
+                      <Button size="sm" onClick={() => openAccept(suggestion)}>Annehmen</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setConfirmation({ kind: "dismiss", suggestion })}>Verwerfen</Button>
+                    </>
+                  }
+                />
+              );
+            })}
+          </List>
+        )}
+      </Card>
+    </Section>
+  ) : null;
+
   return (
     <Page
       title="Bankverbindungen"
-      eyebrow={eyebrow}
       description="Umsätze kommen als Vorschläge an. Nichts wird automatisch gebucht."
       width="narrow"
       aria-busy={loading}
@@ -308,105 +405,7 @@ export function BankConnectionsDashboard({ enabled }: { enabled: boolean }) {
         </Card>
       ) : null}
 
-      {loading ? (
-        <Card flush><SkeletonRows rows={3} label="Bankverbindungen werden geladen." /></Card>
-      ) : loadFailed ? null : snapshot.connections.length === 0 ? (
-        connectStep === "closed" ? (
-          <Card>
-            <EmptyState
-              icon={<Landmark />}
-              title="Noch keine Bankverbindung"
-              description="Verbinde ein Konto, um Kontostände und Umsätze als Vorschläge abzurufen."
-              action={<Button onClick={openConnectionForm} disabled={loadingBanks}>Bankkonto verbinden</Button>}
-            />
-          </Card>
-        ) : null
-      ) : (
-        snapshot.connections.map((connection) => {
-          const status = statusLabel(connection.status);
-          const accounts = snapshot.accounts.filter((account) => account.bank_connection_id === connection.id);
-          const busy = busyConnection === connection.id;
-          /* An unfinished setup shows no consent date. */
-          const consented = connection.status === "pending" || connection.status === "failed" ? null : formatDay(connection.consented_at);
-          const expires = formatDay(connection.consent_expires_at);
-          return (
-            <Card
-              key={connection.id}
-              title={connection.institution_name || "Bankverbindung"}
-              description={
-                <>
-                  <Status tone={status.tone}>{status.label}</Status>
-                  {consented ? ` · Zugestimmt am ${consented}` : ""}
-                  {expires && connection.status === "active" ? ` · gültig bis ${expires}` : ""}
-                  {connection.status === "active" && connection.last_error_code ? " · Letzter Abruf fehlgeschlagen" : ""}
-                </>
-              }
-              flush
-              clip
-              actions={
-                <>
-                  {connection.status === "active" ? (
-                    <Button size="sm" onClick={() => syncConnection(connection.id)} disabled={busy}>
-                      <RefreshCw aria-hidden="true" /> {busy ? "Aktualisiere" : "Synchronisieren"}
-                    </Button>
-                  ) : null}
-                  <Button size="sm" variant="danger" onClick={() => setConfirmation({ kind: "revoke", connection })} disabled={busy}>
-                    {removalLabel(connection.status)}
-                  </Button>
-                </>
-              }
-            >
-              {accounts.length === 0 ? (
-                <EmptyState size="sm" title="Noch keine Konten abgerufen" />
-              ) : (
-                <List>
-                  {accounts.map((account) => (
-                    <Row
-                      key={account.id}
-                      leading={<Tile><Landmark /></Tile>}
-                      title={account.display_name}
-                      subtitle={`${account.iban_masked || "IBAN verborgen"} · Stand: ${formatDateTime(account.last_synced_at || connection.last_succeeded_at)}`}
-                      trailing={<span className="ui-amount">{formatMoney(account.balance_minor, account.currency)}</span>}
-                    />
-                  ))}
-                </List>
-              )}
-            </Card>
-          );
-        })
-      )}
-
-      {!loading && !loadFailed ? (
-        <Section title="Buchungsvorschläge" count={snapshot.suggestions.length ? `${snapshot.suggestions.length} offen` : undefined}>
-          <Card flush clip>
-            {snapshot.suggestions.length === 0 ? (
-              <EmptyState size="sm" title="Keine offenen Vorschläge" />
-            ) : (
-              <List>
-                {snapshot.suggestions.map((suggestion) => {
-                  const account = accountById.get(suggestion.bank_account_id);
-                  return (
-                    <Row
-                      key={suggestion.id}
-                      className="ui-row-wrap"
-                      leading={<DateMark date={localDay(suggestion.booked_at)} />}
-                      title={suggestion.counterparty || suggestion.description}
-                      subtitle={[suggestion.counterparty ? suggestion.description : null, snapshot.accounts.length > 1 ? account?.display_name : null].filter(Boolean).join(" · ") || undefined}
-                      trailing={<span className="ui-amount">{formatMoney(suggestion.amount_minor, suggestion.currency)}</span>}
-                      actions={
-                        <>
-                          <Button size="sm" onClick={() => openAccept(suggestion)}>Annehmen</Button>
-                          <Button size="sm" variant="ghost" onClick={() => setConfirmation({ kind: "dismiss", suggestion })}>Verwerfen</Button>
-                        </>
-                      }
-                    />
-                  );
-                })}
-              </List>
-            )}
-          </Card>
-        </Section>
-      ) : null}
+      {snapshot.suggestions.length ? <>{suggestionList}{connectionList}</> : <>{connectionList}{suggestionList}</>}
 
       {confirmation ? (
         <Dialog

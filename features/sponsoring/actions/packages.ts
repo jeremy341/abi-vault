@@ -9,15 +9,8 @@ import {
   sponsorPackageSchema,
   type SponsorPackageInput,
 } from "@/features/sponsoring/schemas/packages";
-
-export type SponsorPackage = {
-  id: string;
-  name: string;
-  amountMinor: number;
-  benefits: string;
-  sortOrder: number;
-  archivedAt: string | null;
-};
+import type { SponsorPackage } from "@/features/sponsoring/types";
+export type { SponsorPackage } from "@/features/sponsoring/types";
 
 const DEFAULT_PACKAGES = [
   { name: "Bronze", amount_minor: 25_000, benefits: "Logo in der Abizeitung" },

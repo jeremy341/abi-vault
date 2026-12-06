@@ -1,46 +1,47 @@
-import { Page } from "@/components/kit";
 import { AuditError } from "@/components/audit/AuditError";
-import { AuditTabs } from "@/components/audit/AuditTabs";
-import { FilteredAuditTable, type AuditTableRow } from "@/components/audit/FilteredAuditTable";
+import { AuditList } from "@/components/audit/AuditList";
+import { AuditPage } from "@/components/audit/AuditPage";
 import { listAuditReceipts } from "@/features/audit/actions";
-import { formatAuditDate, formatReceiptStatus } from "@/features/audit/format";
+import { collectByOffset, AUDIT_PAGE } from "@/features/audit/collect";
+import { QUICK_MINE, QUICK_WEEK, berlinToday } from "@/features/audit/quick";
+import { receiptRow } from "@/features/audit/rows";
+import { getAuditViewerName } from "@/features/audit/viewer";
 
-const HEADERS = ["Datei", "Status", "Hochgeladen von", "Geprüft von", "Hochgeladen", "Geprüft", "Eigene Freigabe", "Archiviert"];
+const HEADERS = ["Datei", "Status", "Hochgeladen von", "Geprüft von", "Hochgeladen", "Geprüft", "Selbst freigegeben", "Archiviert"];
 
-export default async function AuditReceiptsPage() {
-  const result = await listAuditReceipts({ limit: 200, offset: 0 });
-  const rows: AuditTableRow[] = result.ok ? result.items.map((item) => ({
-    id: item.id,
-    date: item.uploadedAt,
-    kind: formatReceiptStatus(item.status),
-    person: item.uploadedByName,
-    cells: [
-      item.fileName,
-      formatReceiptStatus(item.status),
-      item.uploadedByName,
-      item.reviewedByName ?? "–",
-      formatAuditDate(item.uploadedAt, true),
-      formatAuditDate(item.reviewedAt, true),
-      item.samePersonApproval ? "Ja" : "Nein",
-      item.archived ? "Ja" : "Nein",
-    ],
-  })) : [];
+export default async function AuditReceiptsPage({ searchParams }: { searchParams: Promise<{ befund?: string }> }) {
+  const [{ befund }, viewer, result] = await Promise.all([
+    searchParams,
+    getAuditViewerName(),
+    collectByOffset(async (offset) => listAuditReceipts({ offset, limit: AUDIT_PAGE })),
+  ]);
 
   return (
-    <Page title="Belege" eyebrow="Prüfung" description="Metadaten zu Belegen, Freigaben und Archivierungen. Dateien und Speicherorte bleiben geschlossen.">
-      <AuditTabs active="receipts" />
+    <AuditPage description="Alle hochgeladenen Belege und ob sie schon geprüft sind. Du siehst nur die Liste, nicht die Dateien selbst.">
       {result.ok ? (
-        <FilteredAuditTable
-          title="Belegübersicht"
-          description="Die Tabelle enthält Dateinamen und Prüfzeitpunkte, aber keine Vorschau und keinen Speicherpfad."
+        <AuditList
+          key={befund ?? ""}
+          label="Belege"
+          noun="Belege"
           headers={HEADERS}
-          rows={rows}
+          rowHeader="Datei"
+          rows={result.items.map(receiptRow)}
+          quick={[
+            { key: QUICK_WEEK, label: "Diese Woche" },
+            { key: "wartet", label: "Wartet auf Prüfung", hint: "Weder freigegeben noch abgelehnt" },
+            { key: "selbst-freigegeben", label: "Selbst freigegeben", hint: "Von derselben Person hochgeladen und freigegeben" },
+            { key: QUICK_MINE, label: "Nur ich", hint: "Belege, die du hochgeladen hast" },
+          ]}
+          initialQuick={befund}
+          today={berlinToday()}
+          viewer={viewer}
           kindLabel="Status"
           emptyTitle="Noch keine Belege"
-          emptyDescription="Hochgeladene Belege erscheinen mit ihrem Prüfstatus."
+          emptyDescription="Sobald jemand einen Beleg hochlädt, erscheint er hier mit seinem Prüfstatus."
           csvName="pruefung-belege.csv"
+          capped={result.capped}
         />
-      ) : <AuditError>Die Belege konnten nicht geladen werden.</AuditError>}
-    </Page>
+      ) : <AuditError>Die Belege konnten nicht geladen werden. Versuche es gleich noch einmal.</AuditError>}
+    </AuditPage>
   );
 }

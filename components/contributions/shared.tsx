@@ -67,10 +67,6 @@ export function ContributionStatusBadge({ status }: { status: ContributionStatus
   return <Status tone={STATUS_TONES[status]}>{STATUS_LABELS[status]}</Status>;
 }
 
-export function contributionStatusLabel(status: ContributionStatus) {
-  return STATUS_LABELS[status];
-}
-
 export function paymentMethodLabel(method: "cash" | "transfer" | "other") {
   return { cash: "Bar", transfer: "Überweisung", other: "Sonstiges" }[method];
 }

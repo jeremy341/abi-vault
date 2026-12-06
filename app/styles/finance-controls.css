@@ -39,6 +39,13 @@
   background: var(--border-strong);
 }
 
+.finance-dialog .ui-modal-foot { flex-wrap: wrap; }
+.finance-dialog .ui-modal-foot > .ui-btn { min-height: 44px; }
+
+@media (max-width: 900px) {
+  .finance-overview-page .ui-page-head { align-items: stretch; flex-direction: column; }
+}
+
 .finance-receipt-preview.ui-dialog-overlay {
   display: grid;
   place-items: center;

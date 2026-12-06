@@ -5,12 +5,15 @@ import {
   Alert,
   Button,
   DateField,
+  Facts,
   Field,
   FormError,
+  List,
   ModalBody,
   ModalCancel,
   ModalFooter,
   ModalHeader,
+  Row,
   SearchSelect,
   Select,
   Status,
@@ -30,14 +33,16 @@ import {
   type ContributionPayment,
   type ContributionPlan,
 } from "@/features/contributions/actions/contributions";
+import type { PersonBalance } from "@/features/contributions/overview";
 import { parseContributionAmountMinor, berlinTodayIso } from "@/features/contributions/status";
-import { contributionAmountText, contributionDate, contributionEuro, paymentMethodLabel } from "./shared";
+import { contributionAmountText, contributionDate, contributionEuro, ContributionStatusBadge, paymentMethodLabel } from "./shared";
 
 export type ContributionDialogRequest =
   | { kind: "new-plan" }
   | { kind: "add-due"; plan: ContributionPlan; assignedUserIds: string[] }
   | { kind: "record-payment"; due: ContributionDue }
-  | { kind: "payments"; due: ContributionDue; payments: ContributionPayment[] }
+  | { kind: "details"; due: ContributionDue; payments: ContributionPayment[] }
+  | { kind: "person"; person: PersonBalance }
   | { kind: "void-payment"; payment: ContributionPayment }
   | { kind: "waive-due"; due: ContributionDue }
   | { kind: "reduce-due"; due: ContributionDue }
@@ -55,13 +60,13 @@ const ERROR_MESSAGES: Record<string, string> = {
   DUE_NOT_FOUND: "Dieser Beitrag ist nicht mehr verfügbar. Lade die Seite neu.",
   DUE_WAIVED: "Dieser Beitrag wurde erlassen und kann nicht als Zahlung erfasst werden.",
   DUE_ALREADY_WAIVED: "Dieser Beitrag wurde bereits erlassen.",
-  DUE_HAS_ACTIVE_PAYMENTS: "Storniere zuerst die erfassten Zahlungen, bevor du den Beitrag erlässt.",
+  DUE_HAS_ACTIVE_PAYMENTS: "Mache zuerst die erfassten Zahlungen rückgängig, bevor du den Beitrag erlässt.",
   DUE_REQUIRES_REASON: "Für einen geänderten Beitrag brauchst du einen Grund.",
   DUE_AMOUNT_BELOW_PAID: "Der neue Beitrag darf nicht unter dem bereits bezahlten Betrag liegen.",
   INVALID_DUE_AMOUNT: "Der neue Beitrag muss kleiner als der bisherige Betrag sein.",
   INVALID_PAYMENT: "Bitte prüfe Betrag, Datum und Zahlungsart.",
   PAYMENT_NOT_FOUND: "Diese Zahlung ist nicht mehr verfügbar. Lade die Seite neu.",
-  PAYMENT_ALREADY_VOIDED: "Diese Zahlung wurde bereits storniert.",
+  PAYMENT_ALREADY_VOIDED: "Diese Zahlung wurde schon rückgängig gemacht.",
   PAYMENT_EXCEEDS_OPEN: "Der Betrag ist höher als der noch offene Beitrag.",
   IDEMPOTENCY_CONFLICT: "Diese Zahlung wurde mit einem anderen Inhalt erneut gesendet. Ändere die Eingabe und versuche es erneut.",
   INVALID_REASON: "Bitte gib einen Grund an.",
@@ -84,11 +89,16 @@ function newIdempotencyKey() {
     : "00000000-0000-4000-8000-000000000000";
 }
 
-export function ContributionDialogs({ request, onClose, onSaved, onRequestVoid }: {
+export function ContributionDialogs({ request, onClose, onSaved, onRequest, onOpenDue, onRemind, onStatement }: {
   request: ContributionDialogRequest | null;
   onClose: () => void;
   onSaved: (createdPlanId?: string) => void;
-  onRequestVoid: (payment: ContributionPayment) => void;
+  /** Replaces the open dialog with the next step. */
+  onRequest: (request: ContributionDialogRequest) => void;
+  onOpenDue: (due: ContributionDue) => void;
+  onRemind: (dues: ContributionDue[]) => void;
+  /** Opens the text with everything one person has paid and still owes. */
+  onStatement: (clerkUserId: string) => void;
 }) {
   if (!request) return null;
   switch (request.kind) {
@@ -98,14 +108,16 @@ export function ContributionDialogs({ request, onClose, onSaved, onRequestVoid }
       return <AddDueDialog plan={request.plan} assignedUserIds={request.assignedUserIds} onClose={onClose} onSaved={onSaved} />;
     case "record-payment":
       return <RecordPaymentDialog due={request.due} onClose={onClose} onSaved={onSaved} />;
-    case "payments":
-      return <PaymentHistoryDialog due={request.due} payments={request.payments} onClose={onClose} onRequestVoid={onRequestVoid} />;
+    case "details":
+      return <DueDialog due={request.due} payments={request.payments} onClose={onClose} onRequest={onRequest} onRemind={onRemind} onStatement={onStatement} />;
+    case "person":
+      return <PersonDialog person={request.person} onClose={onClose} onOpenDue={onOpenDue} onRemind={onRemind} onStatement={onStatement} />;
     case "void-payment":
       return <ReasonDialog
-        label="Zahlung stornieren"
-        title="Zahlung stornieren"
-        description="Die Zahlung bleibt in der Historie sichtbar. Gib an, warum sie storniert wird."
-        confirmLabel="Zahlung stornieren"
+        label="Zahlung rückgängig machen"
+        title="Zahlung rückgängig machen"
+        description="Die Zahlung bleibt im Verlauf sichtbar, wird aber nicht mehr mitgezählt. Schreibe kurz dazu, warum."
+        confirmLabel="Zahlung rückgängig machen"
         onClose={onClose}
         onSaved={onSaved}
         onSubmit={(reason) => voidContributionPayment({ paymentId: request.payment.id, reason })}
@@ -481,40 +493,105 @@ function ArchivePlanDialog({ plan, onClose, onSaved }: { plan: ContributionPlan;
   );
 }
 
-function PaymentHistoryDialog({ due, payments, onClose, onRequestVoid }: {
+/** Everything about one person's due: the figures, the payments and what can be done next. */
+function DueDialog({ due, payments, onClose, onRequest, onRemind, onStatement }: {
   due: ContributionDue;
   payments: ContributionPayment[];
   onClose: () => void;
-  onRequestVoid: (payment: ContributionPayment) => void;
+  onRequest: (request: ContributionDialogRequest) => void;
+  onRemind: (dues: ContributionDue[]) => void;
+  onStatement: (clerkUserId: string) => void;
+}) {
+  const open = due.openAmountMinor > 0;
+  const canChange = due.status !== "bezahlt" && due.status !== "erlassen" && due.dueAmountMinor > 0;
+  const canWaive = canChange && due.paidAmountMinor === 0;
+  return (
+    <Dialog label={`Beitrag von ${due.personName}`} onClose={onClose}>
+      <ModalHeader title={due.personName} description={due.planTitle} />
+      <ModalBody className="ui-form">
+        <Facts
+          items={[
+            { label: "Stand", value: <ContributionStatusBadge status={due.status} /> },
+            { label: "Beitrag", value: contributionEuro(due.dueAmountMinor) },
+            { label: "Bezahlt", value: contributionEuro(due.paidAmountMinor) },
+            { label: "Offen", value: contributionEuro(due.openAmountMinor) },
+            { label: "Fällig am", value: contributionDate(due.dueOn) },
+            ...(due.waivedReason ? [{ label: "Grund der Anpassung", value: due.waivedReason }] : []),
+          ]}
+        />
+        <section className="contribution-history" aria-label="Zahlungen">
+          <h3>Zahlungen</h3>
+          {payments.length === 0 ? (
+            <p className="ui-muted">Noch keine Zahlung erfasst.</p>
+          ) : (
+            <ul className="contribution-history-list">
+              {payments.map((payment) => (
+                <li key={payment.id} data-voided={Boolean(payment.voidedAt) || undefined}>
+                  <div className="contribution-history-copy">
+                    <b>{contributionEuro(payment.amountMinor)}</b>
+                    <span>{contributionDate(payment.paidOn)} · {paymentMethodLabel(payment.method)}</span>
+                    {payment.note ? <span>{payment.note}</span> : null}
+                    {payment.voidedAt ? <span>Rückgängig gemacht: {payment.voidReason}</span> : null}
+                  </div>
+                  {payment.voidedAt ? (
+                    <Status>Rückgängig</Status>
+                  ) : (
+                    <Button size="sm" variant="danger" onClick={() => onRequest({ kind: "void-payment", payment })}>Rückgängig machen</Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        {canChange ? (
+          <div className="contribution-detail-actions">
+            <Button size="sm" onClick={() => onRequest({ kind: "reduce-due", due })}>Beitrag anpassen</Button>
+            {canWaive ? <Button size="sm" onClick={() => onRequest({ kind: "waive-due", due })}>Beitrag erlassen</Button> : null}
+          </div>
+        ) : null}
+      </ModalBody>
+      <ModalFooter>
+        <ModalCancel>Schließen</ModalCancel>
+        <Button variant="ghost" onClick={() => onStatement(due.clerkUserId)}>Übersicht teilen</Button>
+        {open ? (
+          <>
+            <Button onClick={() => onRemind([due])}>Erinnerung</Button>
+            <Button variant="primary" onClick={() => onRequest({ kind: "record-payment", due })}>Zahlung erfassen</Button>
+          </>
+        ) : null}
+      </ModalFooter>
+    </Dialog>
+  );
+}
+
+/** All open dues of one person across the plans. */
+function PersonDialog({ person, onClose, onOpenDue, onRemind, onStatement }: {
+  person: PersonBalance;
+  onClose: () => void;
+  onOpenDue: (due: ContributionDue) => void;
+  onRemind: (dues: ContributionDue[]) => void;
+  onStatement: (clerkUserId: string) => void;
 }) {
   return (
-    <Dialog label={`Zahlungshistorie für ${due.personName}`} onClose={onClose}>
-      <ModalHeader title="Zahlungshistorie" description={`${due.personName} · ${due.planTitle}`} />
+    <Dialog label={`Offene Beiträge von ${person.personName}`} onClose={onClose}>
+      <ModalHeader title={person.personName} description={`${contributionEuro(person.openMinor)} offen`} />
       <ModalBody>
-        <p className="ui-muted">Erfasst: {contributionEuro(due.paidAmountMinor)} · Offen: {contributionEuro(due.openAmountMinor)}</p>
-        {payments.length === 0 ? (
-          <p className="ui-muted contribution-history-empty">Noch keine Zahlung erfasst.</p>
-        ) : (
-          <ul className="contribution-history-list">
-            {payments.map((payment) => (
-              <li key={payment.id} data-voided={Boolean(payment.voidedAt) || undefined}>
-                <div className="contribution-history-copy">
-                  <b>{contributionEuro(payment.amountMinor)}</b>
-                  <span>{contributionDate(payment.paidOn)} · {paymentMethodLabel(payment.method)}</span>
-                  {payment.note ? <span>{payment.note}</span> : null}
-                  {payment.voidedAt ? <span>Storniert: {payment.voidReason}</span> : null}
-                </div>
-                {payment.voidedAt ? (
-                  <Status>Storniert</Status>
-                ) : (
-                  <Button size="sm" variant="danger" onClick={() => onRequestVoid(payment)}>Stornieren</Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
+        <List className="contribution-person-dues">
+          {person.dues.map((due) => (
+            <Row
+              key={due.dueId}
+              title={due.planTitle}
+              subtitle={<span className="contribution-due-line"><b>{contributionEuro(due.openAmountMinor)} offen</b><ContributionStatusBadge status={due.status} /><span>fällig {contributionDate(due.dueOn)}</span></span>}
+              onClick={() => onOpenDue(due)}
+            />
+          ))}
+        </List>
       </ModalBody>
-      <ModalFooter><ModalCancel>Schließen</ModalCancel></ModalFooter>
+      <ModalFooter>
+        <ModalCancel>Schließen</ModalCancel>
+        <Button variant="ghost" onClick={() => onStatement(person.clerkUserId)}>Übersicht teilen</Button>
+        <Button variant="primary" onClick={() => onRemind(person.dues)}>Erinnerung</Button>
+      </ModalFooter>
     </Dialog>
   );
 }

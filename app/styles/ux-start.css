@@ -1,0 +1,98 @@
+/* Erste Schritte (admins, supervisors) and "So liest du diese Seite" (students) on the overview.
+   Setup is quiet on purpose: a thin progress line, a number or a tick, one sentence, one button. */
+
+.start-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0 var(--card-pad, 1.5rem) 1rem;
+}
+
+.start-progress .ui-meter {
+  flex: 1;
+  min-width: 0;
+  height: 0.5rem;
+}
+
+.start-progress-text {
+  flex-shrink: 0;
+  font-size: var(--fs-callout);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.start-step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.875rem;
+  min-height: 4rem;
+  padding: 0.75rem var(--card-pad, 1.5rem);
+}
+
+.start-number {
+  font-size: var(--fs-callout);
+  font-weight: var(--w-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.start-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1875rem;
+  min-width: 0;
+}
+
+.start-title {
+  font-weight: var(--w-medium);
+  line-height: 1.3125rem;
+  overflow-wrap: anywhere;
+}
+
+.start-why {
+  font-size: var(--fs-callout);
+  line-height: 1.25rem;
+  color: var(--text-muted);
+  text-wrap: pretty;
+}
+
+.start-done {
+  font-weight: var(--w-regular);
+  color: var(--text-faint);
+}
+
+.start-step[data-done] .start-title {
+  color: var(--text-muted);
+}
+
+.start-action {
+  white-space: nowrap;
+}
+
+/* Narrow: the button goes under the sentence and is as wide as the text, so it is easy to hit. */
+@media (max-width: 767px) {
+  .start-step {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .start-step .ui-tile {
+    margin-top: 0.125rem;
+  }
+
+  .start-action {
+    grid-column: 2;
+    justify-self: start;
+    min-width: 0;
+  }
+
+  .start-progress {
+    flex-wrap: wrap;
+    row-gap: 0.375rem;
+  }
+
+  .start-progress .ui-meter {
+    flex-basis: 100%;
+    order: 2;
+  }
+}

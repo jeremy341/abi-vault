@@ -1,6 +1,6 @@
 /*
  * The Abi Vault component kit. Screens are composed from these and nothing else:
- * Page, Hero, Card, Section, List/Row, DateMark, Bars, GoalLine, Metrics, Tabs, Status/Badge, Meter, Field.
+ * Page (with the section tabs), Hero, Card, Section, List/Row, DateMark, Bars, GoalLine, Metrics, Tabs, Status/Badge, Meter, Field.
  * Styles live in app/styles/kit.css.
  */
 import Link from "next/link";
@@ -10,6 +10,7 @@ import { useId } from "react";
 import { SelectFieldLabelProvider } from "./select";
 import { Button, buttonClass, type ButtonSize, type ButtonVariant } from "@/components/ui/button";
 import { DialogCloseButton } from "@/components/ui/dialog";
+import { SectionTabs } from "@/components/presentation/SectionTabs";
 import { cn } from "@/lib/utils";
 
 export { Button };
@@ -47,10 +48,12 @@ export function Page({
         <div className="ui-page-heading">
           {eyebrow ? <p className="ui-page-eyebrow">{eyebrow}</p> : null}
           <h1 className="ui-page-title">{title}</h1>
-          {description ? <p className="ui-page-desc">{description}</p> : null}
+          {description ? <div className="ui-page-desc">{description}</div> : null}
         </div>
         {actions ? <div className="ui-page-actions">{actions}</div> : null}
       </header>
+      {/* The other routes of this section; nothing outside the dashboard shell. */}
+      <SectionTabs />
       {children}
     </section>
   );

@@ -1,6 +1,7 @@
 import { verifyWebhook } from "@clerk/nextjs/webhooks";
 import type { NextRequest } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { provisionOrganizationDefaults } from "@/lib/auth/provisioning";
 
 function displayName(data: {
   first_name?: string | null;
@@ -144,6 +145,7 @@ export async function POST(request: NextRequest) {
         { onConflict: "organization_id" },
       );
       if (error) throw error;
+      await provisionOrganizationDefaults(admin, event.data.id);
     }
 
     if (
@@ -170,6 +172,7 @@ export async function POST(request: NextRequest) {
           { onConflict: "organization_id" },
         );
       if (committeeError) throw committeeError;
+      await provisionOrganizationDefaults(admin, organizationId);
 
       const { error: profileError } = await admin.from("profiles").upsert(
         {

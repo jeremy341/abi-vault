@@ -1,5 +1,8 @@
+/* Spreadsheets read a leading sign, tab or line break as the start of a formula, and some skip spaces first. */
+const FORMULA_START = /^\s*[=+\-@\t\r\n]/;
+
 function cell(value: string | null | undefined) {
-  const safeValue = value && /^[=+\-@\t\r]/.test(value) ? `'${value}` : value ?? "";
+  const safeValue = value && FORMULA_START.test(value) ? `'${value}` : value ?? "";
   return `"${safeValue.replaceAll('"', '""')}"`;
 }
 
@@ -10,5 +13,5 @@ export function buildAuditCsv(
 ) {
   const header = headers.map(cell).join(";");
   const records = rows.map((row) => row.map(cell).join(";"));
-  return `\uFEFF${[header, ...records].join("\r\n")}`;
+  return `﻿${[header, ...records].join("\r\n")}`;
 }

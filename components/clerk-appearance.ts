@@ -7,14 +7,14 @@ type ClerkAppearance = NonNullable<ComponentProps<typeof ClerkProvider>["appeara
 export function getClerkAppearance(): ClerkAppearance {
   return {
     variables: {
-      colorPrimary: "var(--accent)",
+      colorPrimary: "var(--av-clerk-accent)",
       colorPrimaryForeground: "var(--on-accent)",
       colorDanger: "var(--danger)",
       colorSuccess: "var(--success)",
       colorWarning: "var(--warning)",
       colorNeutral: "var(--ink)",
       colorForeground: "var(--text)",
-      colorMuted: "var(--text-muted)",
+      colorMuted: "var(--bg-surface)",
       colorMutedForeground: "var(--text-muted)",
       colorBackground: "var(--bg-raised)",
       colorInputForeground: "var(--text)",
@@ -34,6 +34,21 @@ export function getClerkAppearance(): ClerkAppearance {
         bold: 700,
       },
       borderRadius: "var(--r-control)",
+    },
+    userProfile: {
+      elements: {
+        rootBox: "av-clerk-root av-clerk-user-profile",
+        header: "av-clerk-profile-header",
+        headerTitle: "av-clerk-profile-header-title",
+        navbarButton__billing: "av-clerk-profile-hidden",
+        navbarButton__apiKeys: "av-clerk-profile-hidden",
+        profileSection__connectedAccounts: "av-clerk-profile-hidden",
+        profileSection__enterpriseAccounts: "av-clerk-profile-hidden",
+        profileSection__web3Wallets: "av-clerk-profile-hidden",
+        profileSection__danger: "av-clerk-profile-danger",
+        scrollBox: "av-clerk-profile-scroll-shell",
+        menuButton: "av-clerk-icon-button",
+      },
     },
     options: {
       logoPlacement: "none",

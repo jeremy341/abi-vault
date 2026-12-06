@@ -1,8 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
-import { ThemeProvider } from "@/components/theme-provider";
-import ClerkThemeProvider from "@/components/clerk-theme-provider";
 
 // Orchard's type pairing, delivered through next/font (self-hosted at build).
 const geistSans = Plus_Jakarta_Sans({
@@ -21,6 +19,18 @@ export const metadata: Metadata = {
   title: "Abi Vault",
   description: "Klassenfinanzen, Kassen, Belege und Sparziele gemeinsam verwalten.",
   applicationName: "Abi Vault",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Abi Vault",
+  },
+  // Next emits mobile-web-app-capable. Older versions of iOS read the Apple-prefixed tag.
+  other: { "apple-mobile-web-app-capable": "yes" },
+  icons: {
+    // The SVG is the crisp tab icon; app/favicon.ico stays as the fallback that Next adds itself.
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    apple: { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+  },
 };
 
 export const viewport: Viewport = {
@@ -52,11 +62,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-full flex flex-col">
-        <ThemeProvider>
-          <ClerkThemeProvider>
-            {children}
-          </ClerkThemeProvider>
-        </ThemeProvider>
+        {children}
       </body>
     </html>
   );

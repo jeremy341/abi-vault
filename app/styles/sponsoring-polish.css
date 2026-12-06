@@ -23,8 +23,7 @@
   }
 
   .sponsor-task-row,
-  .sponsor-team-row,
-  .sponsor-activity-filters { --ui-control-height: var(--h-control-lg); }
+  .sponsor-team-row { --ui-control-height: var(--h-control-lg); }
 
   .sponsor-task-date-form {
     display: grid;
@@ -38,9 +37,6 @@
   .sponsor-task-date-field { min-width: 0; }
   .sponsor-task-date-form > .ui-btn { min-height: var(--ui-control-height); }
 
-  .sponsor-task-filters { width: min(100%, 24rem); }
-  .sponsor-task-filters > .ui-field { flex: 1; }
-
   .sponsor-task-row .ui-btn {
     height: auto;
     min-height: var(--ui-control-height);
@@ -48,25 +44,11 @@
     white-space: normal;
   }
   .sponsor-task-row .ui-row-actions { gap: 0.5rem; }
-  .sponsor-task-row .ui-row-actions .ui-btn { min-width: 7rem; }
+  .sponsor-task-row .ui-row-actions .ui-btn { min-width: 6rem; }
   .sponsor-team-row .ui-row-actions .ui-btn[data-icon="true"] {
     width: var(--ui-control-height);
     min-width: var(--ui-control-height);
     min-height: var(--ui-control-height);
-  }
-
-  .sponsor-activity-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  .sponsor-activity-filters > .ui-field { min-width: 0; }
-  .sponsor-activity-kind-filter { grid-column: 1 / -1; }
-  .sponsor-activity-kind-filter .ui-tabs { flex-wrap: wrap; }
-  .sponsor-activity-kind-filter .ui-tab { min-height: var(--ui-control-height); }
-  .sponsor-activity-count { margin-block: -0.5rem 0; }
-  .sponsor-activity-row .ui-row-title,
-  .sponsor-activity-row .ui-row-sub {
-    overflow: visible;
-    overflow-wrap: anywhere;
-    text-overflow: clip;
-    white-space: normal;
   }
 
   .sponsor-task-row .ui-row-hit:focus-visible,
@@ -80,7 +62,9 @@
   .sponsor-dialog :is(input, textarea, select) {
     font-size: max(16px, var(--fs-input));
   }
+}
 
+@media (max-width: 900px) {
   .sponsor-task-date-form { grid-template-columns: minmax(0, 1fr) auto; }
   .sponsor-task-date-field { grid-column: 1 / -1; }
 
@@ -149,14 +133,6 @@
     white-space: normal;
   }
   .sponsor-team-row .ui-row-trail { width: 100%; align-items: stretch; flex-direction: row; }
-  .sponsor-team-row .ui-row-trail > * { width: 100%; min-width: 0; }
+  .sponsor-team-row .ui-row-trail > .ui-select { width: 100%; min-width: 0; }
   .sponsor-team-row .ui-row-actions { width: 100%; justify-content: flex-start; }
-
-  .sponsor-activity-filters { grid-template-columns: minmax(0, 1fr); }
-  .sponsor-activity-kind-filter { grid-column: auto; }
-  .sponsor-activity-kind-filter .ui-tabs { align-self: stretch; }
-  .sponsor-activity-kind-filter .ui-tab { flex: 1 1 auto; }
-  .sponsor-activity-row { flex-wrap: wrap; align-items: flex-start; }
-  .sponsor-activity-row .ui-row-text { flex: 1 1 100%; }
-  .sponsor-activity-row .ui-row-trail { flex-direction: row; margin-left: 0; }
 }

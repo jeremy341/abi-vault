@@ -28,7 +28,7 @@ export function useSponsoring(initialData?: SponsoringData | null) {
       .then((result) => {
         if (!active) return;
         if (!result.ok) { setError("Die Sponsoring-Daten konnten nicht geladen werden."); return; }
-        setData({ viewerId: result.viewerId, companies: result.companies, activities: result.activities, packages: result.packages });
+        setData({ viewerId: result.viewerId, companies: result.companies, activities: result.activities, packages: result.packages, ledgerAccess: result.ledgerAccess });
         setError("");
       })
       .catch(() => { if (active) setError("Die Sponsoring-Daten konnten nicht geladen werden."); })

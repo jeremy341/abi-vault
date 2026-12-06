@@ -20,6 +20,8 @@ vi.mock("@/lib/auth/permissions-server", () => ({
 
 vi.mock("@/lib/auth/request-cache", () => ({
   getRequestSupabase: async () => ({
+    /* No ledger access: the booked figures stay hidden. */
+    rpc: async () => ({ data: null, error: null }),
     from: (table: string) => {
       fake.tableReads.push(table);
       const result = () => ({
@@ -32,7 +34,7 @@ vi.mock("@/lib/auth/request-cache", () => ({
         then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
           Promise.resolve({ data: result(), error: null }).then(resolve, reject),
       };
-      for (const method of ["select", "eq", "is", "order", "limit", "in"]) {
+      for (const method of ["select", "eq", "is", "order", "limit", "in", "range"]) {
         builder[method] = () => builder;
       }
       return builder;
@@ -76,6 +78,7 @@ describe("loadSponsoringData", () => {
 
     expect(first).toMatchObject({ ok: true, companies: [{ name: "First name" }] });
     expect(second).toMatchObject({ ok: true, companies: [{ name: "Updated name" }] });
+    expect(first).toMatchObject({ ledgerAccess: "restricted" });
     expect(fake.permissionReads).toBe(2);
     expect(fake.tableReads.filter((table) => table === "sponsor_companies")).toHaveLength(2);
   });

@@ -148,18 +148,20 @@ export function goalProgress(pledgedMinor: number, goalAmountMinor: number | nul
 export function paymentFigures(companies: ReadonlyArray<SponsorCompany>) {
   let pledged = 0;
   let reported = 0;
-  const entries = new Map<string, bigint>();
-  const unmatched: SponsorCompany[] = [];
-  for (const company of companies) {
-    if (PLEDGED_STATUSES.has(company.status)) pledged += company.pledgedMinor ?? 0;
-    if (company.status === "paid") reported += company.pledgedMinor ?? 0;
-    if (company.booking?.state === "booked") {
-      const amount = BigInt(company.booking.amountMinor);
-      entries.set(company.booking.transactionId, amount);
-      if (company.status !== "paid" || amount !== BigInt(company.pledgedMinor ?? 0)) unmatched.push(company);
-    } else if (company.status === "paid") {
-      unmatched.push(company);
+  const entries = new Map<string, { amount: bigint; linkedCompanies: number }>();
+  for (const { status, pledgedMinor, booking } of companies) {
+    if (PLEDGED_STATUSES.has(status)) pledged += pledgedMinor ?? 0;
+    if (status === "paid") reported += pledgedMinor ?? 0;
+    if (booking?.state === "booked") {
+      const current = entries.get(booking.transactionId);
+      entries.set(booking.transactionId, { amount: BigInt(booking.amountMinor), linkedCompanies: (current?.linkedCompanies ?? 0) + 1 });
     }
   }
-  return { pledged, reported, booked: [...entries.values()].reduce((a, b) => a + b, BigInt(0)), unmatched };
+  const unmatched = companies.filter(({ status, pledgedMinor, booking }) => {
+    if (booking?.state !== "booked") return status === "paid";
+    const entry = entries.get(booking.transactionId);
+    return status !== "paid" || entry?.amount !== BigInt(pledgedMinor ?? 0) || entry.linkedCompanies > 1;
+  });
+  const booked = [...entries.values()].reduce((sum, { amount }) => sum + amount, BigInt(0));
+  return { pledged, reported, booked, unmatched };
 }

@@ -140,6 +140,15 @@ describe("goalProgress", () => {
 });
 
 describe("paymentFigures", () => {
+  it("flags both companies if the same booking appears to pay each company's full pledge", () => {
+    const booking = { state: "booked" as const, transactionId: "shared-deposit", amountMinor: "45000" };
+    const first = company({ id: "first", status: "paid", pledgedMinor: 45_000, booking });
+    const second = company({ id: "second", status: "paid", pledgedMinor: 45_000, booking });
+    expect(paymentFigures([first, second])).toMatchObject({
+      reported: 90_000, booked: BigInt(45_000), unmatched: [first, second],
+    });
+  });
+
   it("separates promises, reported payments, and actual income without double counting a shared link", () => {
     const linked = { state: "booked" as const, transactionId: "booking", amountMinor: "45000" };
     const mismatch = company({ id: "partial", status: "paid", pledgedMinor: 50_000, booking: linked });

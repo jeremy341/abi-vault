@@ -23,10 +23,17 @@ export async function createManualTransactionFromUi(input: unknown) {
   const bookedAt = parsed.data.bookedAt;
   const [year, month] = bookedAt.split("-").map(Number);
   const { data: period, error: periodError } = await supabase.from("accounting_periods").select("id, status").eq("organization_id", context.organizationId).eq("year", year).eq("month", month).maybeSingle();
-  if (periodError) return { ok: false as const, error: "TRANSACTION_CREATE_FAILED" };
-  if (!period) return { ok: false as const, error: "PERIOD_NOT_FOUND" };
-  if (period.status !== "open") return { ok: false as const, error: "PERIOD_NOT_OPEN" };
-  if (!wallet || !category) return { ok: false as const, error: "ACCOUNT_SETUP_INCOMPLETE" };
+  if (periodError || !period || period.status !== "open" || !wallet || !category) {
+    // Match the transaction RPC's idempotency order even when today's preflight
+    // would refuse a new booking. The previous request may already have succeeded.
+    const { data: existing, error: lookupError } = await supabase.from("transactions").select("id")
+      .eq("organization_id", context.organizationId).eq("idempotency_key", parsed.data.idempotencyKey).maybeSingle();
+    if (existing) return { ok: true as const, id: existing.id };
+    if (lookupError || periodError) return { ok: false as const, error: "TRANSACTION_CREATE_FAILED" };
+    if (!period) return { ok: false as const, error: "PERIOD_NOT_FOUND" };
+    if (period.status !== "open") return { ok: false as const, error: "PERIOD_NOT_OPEN" };
+    return { ok: false as const, error: "ACCOUNT_SETUP_INCOMPLETE" };
+  }
   const { data, error } = await supabase.rpc("create_manual_transaction", {
     p_organization_id: context.organizationId,
     p_amount_minor: amountMinor.toString(),

@@ -15,7 +15,10 @@ function row(value: unknown) {
 }
 function configurePeriod(value: unknown) {
   const periodQuery = row(value);
-  fake.from.mockImplementation((table: string) => table === "accounting_periods" ? periodQuery : row({ id: table }));
+  fake.from.mockImplementation((table: string) => {
+    if (table === "accounting_periods") return periodQuery;
+    return row(table === "transactions" ? null : { id: table });
+  });
   return periodQuery;
 }
 beforeEach(() => {
@@ -42,6 +45,21 @@ describe("manual booking action", () => {
       expect(fake.rpc).not.toHaveBeenCalled();
     },
   );
+  it("can confirm a previously saved booking after its period was locked", async () => {
+    const bookingQuery = row({ id: "already-saved" });
+    fake.from.mockImplementation((table: string) => {
+      if (table === "accounting_periods") return row({ ...period, status: "locked" });
+      if (table === "transactions") return bookingQuery;
+      return row({ id: table });
+    });
+
+    expect(await createManualTransactionFromUi(input)).toEqual({ ok: true, id: "already-saved" });
+    expect(bookingQuery.eq.mock.calls).toEqual([
+      ["organization_id", "org"], ["idempotency_key", input.idempotencyKey],
+    ]);
+    expect(fake.rpc).not.toHaveBeenCalled();
+  });
+
   it("handles a lock at commit time", async () => {
     configurePeriod(period);
     fake.rpc.mockResolvedValue({ data: null, error: { code: "55000", message: "PERIOD_NOT_OPEN" } });

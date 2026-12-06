@@ -216,7 +216,7 @@ export function SponsoringOverview({ initialData, initialGoal, templateCount }: 
             </Alert>
           ) : null}
           {mayReconcile && figures.unmatched.length ? (
-            <Card title="Zahlungen prüfen" description="Nur Firmen ohne passende aktive Buchung oder mit abweichendem Betrag oder Zahlungsstand." flush>
+            <Card title="Zahlungen prüfen" description="Firmen ohne passende aktive Buchung, mit abweichendem Zahlungsstand oder mit mehrfach zugeordneter Buchung." flush>
               <details className="ui-pad">
                 <summary className="ui-link">{figures.unmatched.length} {figures.unmatched.length === 1 ? "Firma anzeigen" : "Firmen anzeigen"}</summary>
                 <List>

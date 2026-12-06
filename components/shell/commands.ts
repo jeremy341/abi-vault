@@ -9,7 +9,7 @@ export type ViewAction = "privacy" | "theme" | "sidebar" | "tour";
 
 export type Command = {
   id: string;
-  group: "Aktionen" | "Seiten" | "Ansicht" | "Hilfe";
+  group: "Aktionen" | "Seiten" | "Ansicht" | "Hilfe" | "Gefunden";
   label: string;
   /** Where it lives, shown beside the label and searched too. */
   detail?: string;

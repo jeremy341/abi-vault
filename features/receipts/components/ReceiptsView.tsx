@@ -12,6 +12,7 @@ import { LoadingStatus } from "@/components/ui/loading-state";
 import { RowActionMenu } from "@/components/ui/row-actions";
 import { listReceiptsForCurrentOrganization, type TransactionListItem } from "@/features/finance/actions/queries";
 import { setQueryParam } from "@/features/finance/transactions/query-params";
+import { normalizeSearchInput } from "@/features/search/results";
 import { useTransactionFeed } from "@/features/finance/transactions/use-transaction-feed";
 import { cachedFinanceQuery, getFinanceCacheState, invalidateFinanceQuery, subscribeFinanceQuery } from "@/lib/finance/client-cache";
 import { formatEuro } from "@/lib/ledger/format";
@@ -62,6 +63,7 @@ export function ReceiptsView() {
   const searchParams = useSearchParams();
   const view = receiptView(searchParams.get("ansicht"));
   const uploadRequest = searchParams.get("neu");
+  const searchRequest = normalizeSearchInput(searchParams.get("suche"));
 
   const [initial] = useState(() => getFinanceCacheState<ListResult>("receipts", scope));
   const [items, setItems] = useState<Receipt[]>(() => (initial.data?.ok ? initial.data.items : []));
@@ -98,6 +100,18 @@ export function ReceiptsView() {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; unsubscribe(); };
   }, [scope, revision]);
+
+  useEffect(() => {
+    if (!searchRequest) return;
+    const timer = window.setTimeout(() => {
+      setQuery(searchRequest);
+      setStatus("Alle");
+      setPeriod("Alle");
+      setShown(STEP);
+      setQueryParam("suche", null);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [searchRequest]);
 
   /* `?neu=1` (quick actions) opens the upload dialog. */
   useEffect(() => {

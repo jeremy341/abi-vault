@@ -17,8 +17,7 @@ function readDark() {
   return document.documentElement.classList.contains("dark");
 }
 
-function toggleTheme() {
-  const next = !readDark();
+function setDark(next: boolean) {
   document.documentElement.classList.toggle("dark", next);
   try {
     window.localStorage.setItem("abi-theme", next ? "dark" : "light");
@@ -28,9 +27,13 @@ function toggleTheme() {
   listeners.forEach((listener) => listener());
 }
 
+function toggleTheme() {
+  setDark(!readDark());
+}
+
 /* Each caller subscribes for itself. A part that hydrates late, behind Suspense, then first renders
    what the server rendered; a value handed down by a provider would already be the browser's. */
 export function useTheme() {
   const dark = useSyncExternalStore(subscribe, readDark, () => false);
-  return { dark, toggleTheme };
+  return { dark, setDark, toggleTheme };
 }

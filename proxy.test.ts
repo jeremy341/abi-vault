@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 
 const { getAuth } = vi.hoisted(() => ({ getAuth: vi.fn() }));
 vi.mock("@clerk/nextjs/server", () => ({
@@ -6,10 +7,26 @@ vi.mock("@clerk/nextjs/server", () => ({
     (req: unknown) => handler(getAuth, req),
 }));
 
-import proxy from "./proxy";
+import proxy, { config } from "./proxy";
 import { NextRequest, type NextFetchEvent } from "next/server";
 
 const visit = (path: string) => proxy(new NextRequest(new URL(path, "https://example.test")), {} as NextFetchEvent);
+
+describe("Home Screen assets", () => {
+  it.each([
+    "/manifest.webmanifest",
+    "/icons/abi-vault-192.png",
+    "/icons/abi-vault-512.png",
+    "/icons/abi-vault-maskable.png",
+    "/icons/apple-touch-icon.png",
+  ])("skips Clerk for %s", (url) => {
+    expect(unstable_doesMiddlewareMatch({ config, url, nextConfig: {} })).toBe(false);
+  });
+
+  it("still runs Clerk for the installed app's start URL", () => {
+    expect(unstable_doesMiddlewareMatch({ config, url: "/dashboard", nextConfig: {} })).toBe(true);
+  });
+});
 
 describe("dashboard entry", () => {
   beforeEach(() => {

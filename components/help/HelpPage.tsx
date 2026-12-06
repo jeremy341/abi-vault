@@ -10,11 +10,12 @@ import { Button, ButtonLink, Card, EmptyState, List, Page, Tile } from "@/compon
 import { useAccess } from "@/components/auth/AccessProvider";
 import { requestTour } from "@/components/onboarding/tour-events";
 import { restoreGettingStarted, restoreStudentGuide } from "@/components/dashboard/device-flag";
-import { topicsForRole, type HelpIcon, type HelpTopic } from "@/features/help/content";
+import { HOME_SCREEN_TOPIC, topicsForRole, type HelpIcon, type HelpTopic } from "@/features/help/content";
 import { openablePaths, visibleLinks } from "@/features/help/links";
 import { searchTopics } from "@/features/help/search";
 import type { AppRole } from "@/features/auth/permissions";
 import { MoneyFlow, RolesTable } from "./figures";
+import { HomeScreenHint } from "./HomeScreenHint";
 
 const ICONS: Record<HelpIcon, LucideIcon> = {
   compass: Compass, wallet: Wallet, pencil: Pencil, receipt: Receipt, coins: Coins, calendar: CalendarCheck,
@@ -55,6 +56,7 @@ function Topic({ topic, role, open, onToggle, links }: { topic: HelpTopic; role:
         </button>
       </h2>
       <div id={panelId} role="region" aria-labelledby={buttonId} className="help-panel" hidden={!open}>
+        {open && topic.id === HOME_SCREEN_TOPIC ? <HomeScreenHint topicButtonId={buttonId} /> : null}
         {topic.figure === "roles" ? <RolesTable /> : null}
         {topic.body.map((text) => <p key={text}>{text}</p>)}
         {note ? <p className="help-note">{note}</p> : null}

@@ -1,20 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, Page } from "@/components/kit";
 import { LoadingStatus } from "@/components/ui/loading-state";
 import { getCommitteeSettingsForCurrentOrganization } from "@/features/finance/actions/queries";
 import { updateCommitteeSettings } from "@/features/settings/actions/settings";
-import { EMPTY_CLASS_FORM, sameClassForm, type ClassForm, type NotificationChoices } from "@/features/settings/class-form";
+import { EMPTY_CLASS_FORM, notificationsForClassSave, sameClassForm, type ClassForm } from "@/features/settings/class-form";
 import { useAccess } from "@/components/auth/AccessProvider";
 import { FinanceControlsCard } from "@/components/finance/controls/FinanceControlsCard";
-import { SaveBar, SettingGroup, SettingRow, SettingSwitch, SettingValue } from "@/components/finance/controls/SettingsUi";
-
-const NOTIFICATIONS = [
-  { key: "receipts", label: "Neue Belege", description: "Wenn ein Beleg hochgeladen wird." },
-  { key: "payments", label: "Fehlende Zahlungen", description: "Wenn jemand noch nicht bezahlt hat." },
-  { key: "goals", label: "Ziel-Fortschritt", description: "Wenn ihr einem Sparziel näher kommt." },
-] as const satisfies ReadonlyArray<{ key: keyof NotificationChoices; label: string; description: string }>;
+import { SaveBar, SettingGroup, SettingRow, SettingValue } from "@/components/finance/controls/SettingsUi";
 
 const CLASS_FORM_ID = "class-settings-form";
 
@@ -25,6 +19,7 @@ export default function SettingsPage() {
   // Empty until loaded or typed, so a save can never store an invented school or year.
   const [form, setForm] = useState<ClassForm>(EMPTY_CLASS_FORM);
   const [saved, setSaved] = useState<ClassForm>(EMPTY_CLASS_FORM);
+  const storedNotifications = useRef<unknown>(null);
   const [statusMessage, setStatusMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -43,15 +38,10 @@ export default function SettingsPage() {
         }
         // A workspace without a settings row yet keeps the defaults; that is not an error.
         if (!result.data) return;
-        const stored = result.data.notifications;
+        storedNotifications.current = result.data.notifications;
         const loaded: ClassForm = {
           school: result.data.school_name,
           graduationYear: String(result.data.graduation_year),
-          notifications: {
-            receipts: stored && typeof stored.receipts === "boolean" ? stored.receipts : EMPTY_CLASS_FORM.notifications.receipts,
-            payments: stored && typeof stored.payments === "boolean" ? stored.payments : EMPTY_CLASS_FORM.notifications.payments,
-            goals: stored && typeof stored.goals === "boolean" ? stored.goals : EMPTY_CLASS_FORM.notifications.goals,
-          },
         };
         setForm(loaded);
         setSaved(loaded);
@@ -82,7 +72,7 @@ export default function SettingsPage() {
   }
 
   async function saveSettings() {
-    if (saving || !editable) return;
+    if (saving || loading || loadError || !editable) return;
     const year = Number(form.graduationYear.trim());
     if (!Number.isInteger(year) || year < 2000 || year > 2200) {
       setStatusMessage("Bitte gib ein Abiturjahr zwischen 2000 und 2200 ein, zum Beispiel 2028.");
@@ -90,7 +80,11 @@ export default function SettingsPage() {
     }
     setSaving(true);
     try {
-      const result = await updateCommitteeSettings({ schoolName: form.school, graduationYear: year, notifications: form.notifications });
+      const result = await updateCommitteeSettings({
+        schoolName: form.school,
+        graduationYear: year,
+        notifications: notificationsForClassSave(storedNotifications.current),
+      });
       if (result.ok) setSaved(form);
       setStatusMessage(result.ok ? "Gespeichert." : "Das Speichern hat nicht geklappt. Versuche es gleich noch einmal.");
     } catch {
@@ -128,14 +122,6 @@ export default function SettingsPage() {
             <SettingRow label="Euer Abiturjahr" labelFor="class-year" hint="Vier Ziffern, zum Beispiel 2028.">
               <input id="class-year" className="ui-input ui-input-on-card set-year-input" name="graduationYear" inputMode="numeric" autoComplete="off" maxLength={4} placeholder="2028" value={form.graduationYear} disabled={loading} onChange={(event) => edit({ graduationYear: event.target.value })} />
             </SettingRow>
-          </SettingGroup>
-
-          <SettingGroup title="Benachrichtigungen" description="Noch verschickt Abi Vault nichts. Deine Wahl wird gespeichert.">
-            {NOTIFICATIONS.map((item) => (
-              <SettingRow key={item.key} label={item.label} labelFor={`notify-${item.key}`} inline hint={item.description}>
-                <SettingSwitch id={`notify-${item.key}`} label={item.label} checked={form.notifications[item.key]} disabled={loading} onChange={(value) => edit({ notifications: { ...form.notifications, [item.key]: value } })} />
-              </SettingRow>
-            ))}
           </SettingGroup>
 
           <SaveBar

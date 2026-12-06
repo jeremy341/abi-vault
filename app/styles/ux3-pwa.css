@@ -1,0 +1,22 @@
+/* UX pass 3: pwa. Screen-specific rules only; the kit stays in kit.css. */
+.home-screen-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--r-tile);
+  background: var(--fill);
+  color: var(--text);
+}
+
+@media (display-mode: standalone) {
+  /* Phone content and the sidebar already have their own insets in shell.css. */
+  @media (min-width: 768px) and (min-height: 601px), (min-width: 951px) {
+    .shell-main {
+      padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+    }
+  }
+}

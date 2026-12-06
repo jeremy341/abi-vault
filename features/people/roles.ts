@@ -30,7 +30,7 @@ export const ROLE_INFO: Record<AppRole, RoleInfo> = {
   student: {
     label: "Mitglieder",
     groupTitle: "Mitglieder",
-    summary: "Schauen nur zu: Sie sehen Ziele, Summen und freigegebene Ausgaben, aber ändern nichts.",
+    summary: "Sehen Ziele, Summen und freigegebene Ausgaben, ändern aber nichts.",
   },
 };
 

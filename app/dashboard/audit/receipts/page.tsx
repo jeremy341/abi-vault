@@ -24,6 +24,7 @@ export default async function AuditReceiptsPage({ searchParams }: { searchParams
           label="Belege"
           noun="Belege"
           headers={HEADERS}
+          rowHeader="Datei"
           rows={result.items.map(receiptRow)}
           quick={[
             { key: QUICK_WEEK, label: "Diese Woche" },

@@ -19,6 +19,8 @@ export default async function AuditCashPage({ searchParams }: { searchParams: Pr
           label="Kassenzählungen"
           noun="Kassenzählungen"
           headers={HEADERS}
+          rowHeader="Kasse"
+          numericColumns={["Laut Buchungen", "Gezählt", "Unterschied"]}
           rows={result.items.map(cashCountRow)}
           quick={[
             { key: QUICK_WEEK, label: "Diese Woche" },

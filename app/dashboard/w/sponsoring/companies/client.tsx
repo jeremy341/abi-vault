@@ -1,13 +1,15 @@
 "use client";
 
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, Plus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Alert, Button, Card, EmptyState, List, Page, Row, Select, SkeletonRows, Tabs } from "@/components/kit";
 import { useAccess } from "@/components/auth/AccessProvider";
 import { CompanyFilterBar, useCompanyFilters } from "@/components/sponsoring/companies/CompanyFilterBar";
 import { StatusBadge, daysUntil, dateOrDash, euroOrDash, isOpen, useSponsoring } from "@/components/sponsoring/shared";
 import { StatusLegend } from "@/components/sponsoring/StatusLegend";
 import { useSponsorDialogs } from "@/components/sponsoring/useDialogs";
+import { setQueryParam } from "@/features/finance/transactions/query-params";
 import { exportCompaniesCsv } from "@/features/sponsoring/actions/export";
 import type { SponsorCompany } from "@/features/sponsoring/actions/sponsoring";
 import { matchesCompany } from "@/features/sponsoring/filters";
@@ -60,6 +62,7 @@ export default function SponsoringCompaniesPage({ initialData }: { initialData: 
   const { can } = useAccess();
   const { data, error, loading, reload } = useSponsoring(initialData);
   const { openDetail, openNew, dialogs } = useSponsorDialogs(data, () => { void reload(); });
+  const requestedCompany = useSearchParams().get("firma");
   const [filter, setFilter] = useState<Filter>("all");
   const { filters, active: filtering, reset } = useCompanyFilters();
   const [sort, setSort] = useState<{ key: SortKey; direction: SortDirection }>({ key: "name", direction: "asc" });
@@ -67,6 +70,16 @@ export default function SponsoringCompaniesPage({ initialData }: { initialData: 
   const [exportError, setExportError] = useState("");
 
   const companies = useMemo(() => data?.companies ?? [], [data]);
+
+  useEffect(() => {
+    if (!requestedCompany || !data) return;
+    const timer = window.setTimeout(() => {
+      if (companies.some((company) => company.id === requestedCompany)) openDetail(requestedCompany);
+      setQueryParam("firma", null);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [companies, data, openDetail, requestedCompany]);
+
   const counts = useMemo(() => ({
     all: companies.length,
     open: companies.filter((item) => isOpen(item) && item.status !== "pledged").length,

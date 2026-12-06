@@ -155,10 +155,14 @@ tabs. A new route is a tab of an existing section, not a new sidebar entry.
   scrolls sideways on narrow screens and is not printed. Filled `Tabs` are for filtering or for a level
   below, such as the audit area.
 - **Phone:** a floating dock with the first four sections and "Mehr". The sheet holds search, the other
-  sections with their tabs, the workspace switch, hidden amounts, theme and account.
+  sections with their tabs, the workspace switch and the account disclosure.
 - **Quick search:** Cmd/Ctrl+K, or "Suchen" in the sidebar or the sheet, jumps to any permitted page
   and runs actions such as "Transaktion erfassen". An action is listed only if the viewer may do it.
-- **Beträge verbergen:** blurs every amount, amount field and receipt preview on this device, for
+- **Account:** the footer shows an avatar, name, class role and workspace. The rail shows the avatar
+  with the full name and role in the tooltip. The account menu and the phone disclosure hold display
+  choices, hidden amounts, the tour, Hilfe and the signed-in account actions.
+- **Beträge verbergen:** the sidebar footer also has a shortcut for hiding amounts. The preference
+  blurs every amount, amount field and receipt preview on this device, for
   showing the screen around. It works on the rendered text (`components/shell/money-mask.ts`), so
   screens need nothing. Chart bars and lines stay visible, and printing and exports keep real figures.
 

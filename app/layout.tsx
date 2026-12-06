@@ -19,6 +19,18 @@ export const metadata: Metadata = {
   title: "Abi Vault",
   description: "Klassenfinanzen, Kassen, Belege und Sparziele gemeinsam verwalten.",
   applicationName: "Abi Vault",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Abi Vault",
+  },
+  // Next emits mobile-web-app-capable. Older versions of iOS read the Apple-prefixed tag.
+  other: { "apple-mobile-web-app-capable": "yes" },
+  icons: {
+    // The SVG is the crisp tab icon; app/favicon.ico stays as the fallback that Next adds itself.
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    apple: { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+  },
 };
 
 export const viewport: Viewport = {

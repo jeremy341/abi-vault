@@ -7,8 +7,9 @@ import { LoadingStatus } from "@/components/ui/loading-state";
 import { formatEuro } from "@/lib/ledger/format";
 import { exportKassenberichtCsv, getKassenbericht } from "@/features/finance/report/actions";
 import type { KassenberichtResult, ReportOpenItem, ReportRegister } from "@/features/finance/report/types";
-import { currentBerlinMonth, previousMonth, shiftMonth, sumRegisters, type YearMonth } from "@/features/reports/month";
+import { previousMonth, shiftMonth, sumRegisters, type YearMonth } from "@/features/reports/month";
 import { downloadCsv as saveCsv } from "@/features/reports/download";
+import { ReportTable } from "./ReportTable";
 
 const monthFormatter = new Intl.DateTimeFormat("de-DE", { month: "long", timeZone: "Europe/Berlin" });
 const dateFormatter = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Berlin" });
@@ -80,11 +81,14 @@ function ReportSection({ id, title, count, open, onToggle, children }: {
       <Section
         className="kassenbericht__section"
         title={(
-          <button type="button" className="kassenbericht__toggle" aria-expanded={open} aria-controls={`${sectionId(id)}-body`} onClick={onToggle}>
-            <ChevronDown aria-hidden="true" />
-            {title}
-            {count !== undefined ? <span className="kassenbericht__count">{count}</span> : null}
-          </button>
+          <>
+            <button type="button" className="kassenbericht__toggle" aria-expanded={open} aria-controls={`${sectionId(id)}-body`} onClick={onToggle}>
+              <ChevronDown aria-hidden="true" />
+              {title}
+              {count !== undefined ? <span className="kassenbericht__count">{count}</span> : null}
+            </button>
+            <span className="kassenbericht__print-only">{title}</span>
+          </>
         )}
       >
         <div id={`${sectionId(id)}-body`} className="kassenbericht__body" data-folded={!open || undefined}>
@@ -95,25 +99,11 @@ function ReportSection({ id, title, count, open, onToggle, children }: {
   );
 }
 
-function RegisterRow({ label, register }: { label: string; register: Omit<ReportRegister, "id" | "name"> }) {
-  return (
-    <tr>
-      <th scope="row" data-label="Kasse">{label}</th>
-      <td data-label="Eröffnung" data-align="end">{formatEuro(register.openingMinor)}</td>
-      <td data-label="Einnahmen" data-align="end">{formatEuro(register.incomeMinor)}</td>
-      <td data-label="Ausgaben" data-align="end">{formatEuro(register.expensesMinor)}</td>
-      <td data-label="Überträge rein" data-align="end">{formatEuro(register.transfersInMinor)}</td>
-      <td data-label="Überträge raus" data-align="end">{formatEuro(register.transfersOutMinor)}</td>
-      <td data-label="Schluss" data-align="end"><strong>{formatEuro(register.closingMinor)}</strong></td>
-    </tr>
-  );
-}
-
 const ALL_OPEN: Record<SectionKey, boolean> = { registers: true, categories: true, bookings: true, counts: true, open: true };
 
-export function Kassenbericht({ initialResult }: { initialResult: KassenberichtResult }) {
+export function Kassenbericht({ initialResult, currentMonth }: { initialResult: KassenberichtResult; currentMonth: YearMonth }) {
   const [result, setResult] = useState(initialResult);
-  const [selected, setSelected] = useState<YearMonth>(() => (initialResult.ok ? initialResult.report.period : currentBerlinMonth()));
+  const [selected, setSelected] = useState<YearMonth>(() => (initialResult.ok ? initialResult.report.period : currentMonth));
   const [loading, setLoading] = useState(false);
   const [csvLoading, setCsvLoading] = useState(false);
   const [csvError, setCsvError] = useState("");
@@ -122,7 +112,7 @@ export function Kassenbericht({ initialResult }: { initialResult: KassenberichtR
   /* Only the answer to the latest choice counts. */
   const request = useRef(0);
   const report = result.ok ? result.report : null;
-  const today = currentBerlinMonth();
+  const today = currentMonth;
   const years = new Set([today.year, selected.year, ...(result.ok ? result.periods.map((period) => period.year) : [])]);
   const yearOptions = [...years].sort((left, right) => right - left).map((value) => ({ value: String(value), label: String(value) }));
   const monthOptions = Array.from({ length: 12 }, (_, index) => ({ value: String(index + 1), label: monthName(index + 1) }));
@@ -235,7 +225,7 @@ export function Kassenbericht({ initialResult }: { initialResult: KassenberichtR
           <section className="kassenbericht__print-heading" aria-label="Berichtskopf">
             <p className="kassenbericht__class-name">{report.className}</p>
             <h2>Kassenbericht · {periodLabel(report.period.year, report.period.month)}</h2>
-            <p>Erstellt am {formatDateTime(report.generatedAt)} von {report.generatedBy}</p>
+            <p><span className="kassenbericht__print-only">Abi Vault · </span>Erstellt am {formatDateTime(report.generatedAt)} von {report.generatedBy}</p>
           </section>
 
           {report.period.status === "open" ? (
@@ -269,78 +259,83 @@ export function Kassenbericht({ initialResult }: { initialResult: KassenberichtR
 
           <ReportSection id="registers" title="Kassenbewegungen" count={`${report.registers.length} ${report.registers.length === 1 ? "Kasse" : "Kassen"}`} open={openSections.registers} onToggle={() => toggle("registers")}>
             {report.registers.length ? (
-              <div className="kassenbericht__table-wrap">
-                <table className="kassenbericht__table kassenbericht__register-table">
-                  <caption className="sr-only">Eröffnungsbestand, Bewegungen und Schlussbestand je Kasse</caption>
-                  <thead><tr>
-                    <th scope="col">Kasse</th><th scope="col" data-align="end">Eröffnung</th><th scope="col" data-align="end">Einnahmen</th>
-                    <th scope="col" data-align="end">Ausgaben</th><th scope="col" data-align="end">Überträge rein</th><th scope="col" data-align="end">Überträge raus</th><th scope="col" data-align="end">Schluss</th>
-                  </tr></thead>
-                  <tbody>
-                    {report.registers.map((register) => <RegisterRow key={register.id} label={register.name} register={register} />)}
-                    {report.registers.length > 1 ? <RegisterRow label="Alle Kassen" register={sumRegisters(report.registers)} /> : null}
-                  </tbody>
-                </table>
-              </div>
+              <ReportTable<ReportRegister>
+                name="register"
+                caption="Eröffnungsbestand, Bewegungen und Schlussbestand je Kasse"
+                rows={report.registers.length > 1
+                  ? [...report.registers, { id: "total", name: "Alle Kassen", ...sumRegisters(report.registers) }]
+                  : report.registers}
+                rowKey={(register) => register.id}
+                columns={[
+                  { label: "Kasse", slot: "title", read: (register) => register.name },
+                  { label: "Eröffnung", slot: "secondary", numeric: true, showLabel: true, read: (register) => formatEuro(register.openingMinor) },
+                  { label: "Einnahmen", numeric: true, read: (register) => formatEuro(register.incomeMinor) },
+                  { label: "Ausgaben", numeric: true, read: (register) => formatEuro(register.expensesMinor) },
+                  { label: "Überträge rein", numeric: true, read: (register) => formatEuro(register.transfersInMinor) },
+                  { label: "Überträge raus", numeric: true, read: (register) => formatEuro(register.transfersOutMinor) },
+                  { label: "Schluss", slot: "amount", numeric: true, showLabel: true, read: (register) => formatEuro(register.closingMinor) },
+                ]}
+              />
             ) : <EmptyState size="sm" title="Keine aktive Kasse" description="Lege unter Kassen eine Kasse an, dann erscheinen hier ihre Bewegungen." action={<ButtonLink size="sm" href="/dashboard/funds">Zu den Kassen</ButtonLink>} />}
           </ReportSection>
 
           <ReportSection id="categories" title="Summen nach Kategorie" open={openSections.categories} onToggle={() => toggle("categories")}>
             {report.categoryTotals.length ? (
-              <div className="kassenbericht__table-wrap">
-                <table className="kassenbericht__table kassenbericht__category-table">
-                  <caption className="sr-only">Gebuchte Beträge gruppiert nach Kategorie und Art</caption>
-                  <thead><tr><th scope="col">Art</th><th scope="col">Kategorie</th><th scope="col" data-align="end">Betrag</th></tr></thead>
-                  <tbody>{report.categoryTotals.map((total) => <tr key={`${total.type}-${total.category}`}>
-                    <td data-label="Art">{total.type === "income" ? "Einnahme" : total.type === "expense" ? "Ausgabe" : "Übertrag"}</td>
-                    <td data-label="Kategorie">{total.category}</td>
-                    <td data-label="Betrag" data-align="end">{formatEuro(total.amountMinor)}</td>
-                  </tr>)}</tbody>
-                </table>
-              </div>
+              <ReportTable
+                name="category"
+                caption="Gebuchte Beträge gruppiert nach Kategorie und Art"
+                rows={report.categoryTotals}
+                rowKey={(total) => `${total.type}-${total.category}`}
+                columns={[
+                  { label: "Art", slot: "secondary", read: (total) => total.type === "income" ? "Einnahme" : total.type === "expense" ? "Ausgabe" : "Übertrag" },
+                  { label: "Kategorie", slot: "title", read: (total) => total.category },
+                  { label: "Betrag", slot: "amount", numeric: true, read: (total) => formatEuro(total.amountMinor) },
+                ]}
+              />
             ) : <EmptyState size="sm" title="Keine Buchungen nach Kategorie" />}
           </ReportSection>
 
           <ReportSection id="bookings" title="Buchungen" count={report.bookings.length} open={openSections.bookings} onToggle={() => toggle("bookings")}>
             {report.bookings.length ? (
-              <div className="kassenbericht__table-wrap">
-                <table className="kassenbericht__table kassenbericht__bookings-table">
-                  <caption className="sr-only">Alle wirksamen Buchungen des Zeitraums einschließlich Belegstatus</caption>
-                  <thead><tr>
-                    <th scope="col">Datum</th><th scope="col">Titel</th><th scope="col">Kategorie</th><th scope="col">Kasse</th>
-                    <th scope="col" data-align="end">Betrag</th><th scope="col">Gebucht von</th><th scope="col">Belegstatus</th>
-                  </tr></thead>
-                  <tbody>{report.bookings.map((booking) => <tr key={booking.id}>
-                    <td data-label="Datum">{formatDate(booking.date)}</td>
-                    <th scope="row" data-label="Titel"><span className="kassenbericht__booking-title">{booking.title}</span></th>
-                    <td data-label="Kategorie">{booking.category}</td>
-                    <td data-label="Kasse">{booking.register}</td>
-                    <td data-label="Betrag" data-align="end" className="kassenbericht__amount">{bookingAmount(booking.type, booking.amountMinor)}</td>
-                    <td data-label="Gebucht von">{booking.bookedBy}</td>
-                    <td data-label="Belegstatus"><span className="kassenbericht__receipt-status" data-status={booking.receiptStatus}>{booking.receiptStatus}</span></td>
-                  </tr>)}</tbody>
-                </table>
-              </div>
+              <ReportTable
+                name="bookings"
+                caption="Alle wirksamen Buchungen des Zeitraums einschließlich Belegstatus"
+                rows={report.bookings}
+                rowKey={(booking) => booking.id}
+                columns={[
+                  { label: "Datum", slot: "secondary", read: (booking) => formatDate(booking.date) },
+                  { label: "Titel", slot: "title", read: (booking) => booking.title },
+                  { label: "Kategorie", read: (booking) => booking.category },
+                  { label: "Kasse", read: (booking) => booking.register },
+                  { label: "Betrag", slot: "amount", numeric: true, read: (booking) => bookingAmount(booking.type, booking.amountMinor) },
+                  { label: "Gebucht von", read: (booking) => booking.bookedBy },
+                  { label: "Belegstatus", slot: "status", read: (booking) => (
+                    <span className="kassenbericht__receipt-status" data-status={booking.receiptStatus}>{booking.receiptStatus}</span>
+                  ) },
+                ]}
+              />
             ) : <EmptyState size="sm" title="Keine Buchungen in diesem Zeitraum" description="Wähle oben einen anderen Monat oder erfasse eine Buchung." action={<ButtonLink size="sm" href="/dashboard/transactions">Zu den Transaktionen</ButtonLink>} />}
           </ReportSection>
 
           <ReportSection id="counts" title="Kassenstürze" count={report.cashCounts.length} open={openSections.counts} onToggle={() => toggle("counts")}>
             {report.cashCounts.length ? (
-              <div className="kassenbericht__table-wrap">
-                <table className="kassenbericht__table kassenbericht__counts-table">
-                  <caption className="sr-only">Gezähltes Bargeld, Betrag laut Buchungen und Differenz der Kassenstürze</caption>
-                  <thead><tr><th scope="col">Zeitpunkt</th><th scope="col">Kasse</th><th scope="col" data-align="end">Gezählt</th><th scope="col" data-align="end">Laut Buchung</th><th scope="col" data-align="end">Differenz</th><th scope="col">Erfasst von</th><th scope="col">Bestätigung</th></tr></thead>
-                  <tbody>{report.cashCounts.map((count) => <tr key={count.id}>
-                    <td data-label="Zeitpunkt">{formatDateTime(count.createdAt)}</td>
-                    <th scope="row" data-label="Kasse">{count.register}</th>
-                    <td data-label="Gezählt" data-align="end">{formatEuro(count.countedMinor)}</td>
-                    <td data-label="Laut Buchung" data-align="end">{formatEuro(count.bookMinor)}</td>
-                    <td data-label="Differenz" data-align="end"><strong>{formatEuro(count.differenceMinor)}</strong></td>
-                    <td data-label="Erfasst von">{count.countedBy}</td>
-                    <td data-label="Bestätigung">{report.cashCountConfirmationAvailable ? count.confirmedBy ? `Bestätigt von ${count.confirmedBy}` : "Noch nicht bestätigt" : "Nicht verfügbar"}</td>
-                  </tr>)}</tbody>
-                </table>
-              </div>
+              <ReportTable
+                name="counts"
+                caption="Gezähltes Bargeld, Betrag laut Buchungen und Differenz der Kassenstürze"
+                rows={report.cashCounts}
+                rowKey={(count) => count.id}
+                columns={[
+                  { label: "Zeitpunkt", slot: "secondary", read: (count) => formatDateTime(count.createdAt) },
+                  { label: "Kasse", slot: "title", read: (count) => count.register },
+                  { label: "Gezählt", numeric: true, read: (count) => formatEuro(count.countedMinor) },
+                  { label: "Laut Buchung", numeric: true, read: (count) => formatEuro(count.bookMinor) },
+                  { label: "Differenz", slot: "amount", numeric: true, showLabel: true, read: (count) => formatEuro(count.differenceMinor) },
+                  { label: "Erfasst von", read: (count) => count.countedBy },
+                  { label: "Bestätigung", slot: "status", read: (count) => report.cashCountConfirmationAvailable
+                    ? count.confirmedBy ? `Bestätigt von ${count.confirmedBy}` : "Noch nicht bestätigt"
+                    : "Nicht verfügbar" },
+                ]}
+              />
             ) : <EmptyState size="sm" title="Keine Kassenstürze in diesem Zeitraum" description="Beim Kassensturz zählt ihr das Bargeld in der Kasse nach. Zählt eine Kasse unter Kassen, dann steht das Ergebnis hier." action={<ButtonLink size="sm" href="/dashboard/funds">Zu den Kassen</ButtonLink>} />}
           </ReportSection>
 
@@ -368,7 +363,7 @@ export function Kassenbericht({ initialResult }: { initialResult: KassenberichtR
           </section>
 
           <footer className="kassenbericht__checksum">
-            <p><strong>Prüfsumme SHA-256</strong> <span>·</span> <code title={report.checksum}>{report.checksum.slice(0, 16)}…</code></p>
+            <p><strong>Prüfsumme SHA-256</strong> <span className="kassenbericht__checksum-short">·</span> <code className="kassenbericht__checksum-short" title={report.checksum}>{report.checksum.slice(0, 16)}…</code></p>
             <details>
               <summary>Vollständige Prüfsumme anzeigen</summary>
               <code className="kassenbericht__checksum-full">{report.checksum}</code>

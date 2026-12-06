@@ -19,6 +19,17 @@ function allTexts(topic: HelpTopic): string[] {
 }
 
 describe("help content", () => {
+  it("explains how to put Abi Vault on the Home Screen for every role", () => {
+    for (const role of ROLES) {
+      const results = searchTopics(topicsForRole(role), "Home-Bildschirm");
+      expect(results).toHaveLength(1);
+      expect(results[0]).toMatchObject({
+        title: "App auf den Home-Bildschirm",
+        steps: ["Tippe auf „Teilen“.", "Tippe auf „Zum Home-Bildschirm“."],
+      });
+    }
+  });
+
   it("has unique, anchor-safe ids", () => {
     const ids = HELP_TOPICS.map((topic) => topic.id);
     expect(new Set(ids).size).toBe(ids.length);

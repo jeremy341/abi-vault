@@ -22,7 +22,7 @@
     border-radius: calc(var(--r-control) * var(--corner-scale)) !important;
     corner-shape: var(--corner);
     background: var(--bg-surface) !important;
-    box-shadow: inset 0 0 0 1px var(--border-strong) !important;
+    box-shadow: inset 0 0 0 1px var(--text-faint) !important;
     color: var(--text) !important;
     font-family: var(--font-ui) !important;
     font-size: var(--fs-input) !important;
@@ -77,7 +77,7 @@
   .av-clerk-secondary-button {
     border: 0 !important;
     background: var(--fill) !important;
-    box-shadow: inset 0 0 0 1px var(--border-strong) !important;
+    box-shadow: inset 0 0 0 1px var(--text-faint) !important;
     color: var(--text) !important;
   }
   .av-clerk-secondary-button:hover:not(:disabled) { background: var(--fill-active) !important; }
@@ -134,13 +134,21 @@
   }
   .av-clerk-icon-button:hover,
   .av-clerk-modal-close:hover { background: var(--fill); color: var(--text); }
+  .av-clerk-otp-field,
+  .av-clerk-otp-input-container,
+  .av-clerk-otp-inputs { width: 100%; min-width: 0; }
+  .av-clerk-otp-inputs { display: flex; gap: clamp(2px, 1.25vw, 8px) !important; }
+  .av-clerk-otp-input-container input { font-size: max(16px, 1rem) !important; }
   .av-clerk-otp-input {
-    min-width: var(--h-control-lg);
-    min-height: var(--h-control-lg);
+    flex: 1 1 0;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 3rem;
+    min-height: 44px;
     border: 0 !important;
     border-radius: calc(var(--r-control) * var(--corner-scale)) !important;
     background: var(--bg-surface) !important;
-    box-shadow: inset 0 0 0 1px var(--border-strong) !important;
+    box-shadow: inset 0 0 0 1px var(--text-faint) !important;
     color: var(--text) !important;
     font-family: var(--font-ui) !important;
     font-size: var(--fs-title-3) !important;
@@ -236,25 +244,10 @@
   .av-clerk-profile-content { min-width: 0; color: var(--text); }
   .av-clerk-profile-action-button { min-height: var(--h-control-lg) !important; border-radius: calc(var(--r-control) * var(--corner-scale)) !important; font-family: var(--font-ui) !important; font-weight: var(--w-medium) !important; }
   .av-clerk-button-group { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-  /* AccountMenu adds an unlayered dialog wrapper and scroll body. Keep both
-     inside the same tablet-sized contract as the Clerk modal above. */
-  @media (min-width: 768px) {
-    .av-account-dialog.av-clerk-modal {
-      max-height: min(40rem, var(--account-max-height, calc(100dvh - 2rem))) !important;
-    }
-    .av-account-dialog .av-account-dialog-body {
-      min-height: 0;
-      max-height: var(--av-clerk-scroll-max-height, min(38rem, calc(100dvh - 4rem))) !important;
-      overflow-y: auto !important;
-      overscroll-behavior: contain;
-      -webkit-overflow-scrolling: touch;
-    }
-  }
+
 }
 
 @media (max-width: 767px) {
-  .av-clerk-field-input,
-  .av-clerk-otp-input { font-size: 1rem !important; }
   .av-clerk-modal {
     width: calc(100vw - 1rem);
     max-width: calc(100vw - 1rem);
@@ -263,4 +256,153 @@
     border-radius: calc(var(--r-panel) * var(--corner-scale));
   }
   .av-clerk-profile-scroll { max-height: var(--av-clerk-scroll-max-height); }
+}
+
+/* UserProfile's modal owns the focus trap and device-security subflows.
+   Keep the close button in Clerk's card header and scroll only pageScrollBox. */
+.av-clerk-modal-backdrop.av-account-dialog-overlay:has(.av-account-dialog) {
+  inset-block-start: var(--profile-viewport-top, 0px);
+  height: var(--profile-viewport-height, 100dvh);
+  overflow: hidden;
+}
+
+.av-account-dialog.av-clerk-modal[role="dialog"] {
+  width: min(52rem, 100%);
+  height: min(42rem, 100%);
+  max-width: 100%;
+  max-height: 100%;
+  background: var(--bg-raised);
+}
+
+.av-account-dialog.av-clerk-modal > div {
+  display: flex;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+@layer components {
+  .av-account-dialog.av-clerk-modal .av-account-dialog-body {
+    flex: 1;
+    height: 100%;
+    max-height: none !important;
+    overflow: hidden !important;
+  }
+  .av-clerk-profile-hidden { display: none !important; }
+}
+
+.av-account-dialog .av-clerk-profile-scroll-shell {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--bg-raised);
+}
+
+.av-account-dialog.av-clerk-modal .av-clerk-profile-scroll {
+  min-width: 0;
+  min-height: 0;
+  max-height: none;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 1rem;
+}
+
+.av-account-dialog :has(> .av-clerk-modal-close) {
+  position: absolute;
+  inset-block-start: .5rem;
+  inset-inline-end: .5rem;
+  padding: 0;
+}
+
+.av-account-dialog .av-clerk-modal-close {
+  width: 44px;
+  height: 44px;
+  background: var(--bg-surface);
+  color: var(--text);
+}
+
+.av-account-dialog .av-clerk-profile-header-title { padding-inline-end: 2.5rem; }
+
+.av-account-page > p { margin: -1rem 0 1.5rem; color: var(--text-muted); }
+
+.av-account-page .av-clerk-card-box {
+  height: auto;
+  min-height: 0;
+}
+.av-account-page .av-clerk-profile-scroll-shell {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  background: var(--bg-raised);
+}
+.av-account-page .av-clerk-profile-scroll {
+  height: auto;
+  max-height: none;
+  overflow: visible;
+}
+.av-account-page .av-clerk-profile-navbar :is(h1, p) { display: none; }
+
+:is(.av-account-dialog, .av-account-page) .av-clerk-profile-action-button {
+  max-width: 100%;
+  min-height: 44px;
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+:is(.av-account-dialog, .av-account-page) .av-clerk-profile-item { flex-wrap: wrap; }
+:is(.av-account-dialog, .av-account-page) .av-clerk-profile-section.av-clerk-profile-danger {
+  margin-block-start: .75rem;
+  padding-block-start: 1.25rem;
+  border-block-start: 1px solid var(--border-strong);
+}
+:is(.av-account-dialog, .av-account-page) .av-clerk-profile-danger .av-clerk-profile-title-text {
+  color: var(--danger);
+}
+
+@media (max-width: 56rem), (max-width: 70rem) and (orientation: portrait), (max-width: 62rem) and (max-height: 34rem) {
+  .av-clerk-modal-backdrop.av-account-dialog-overlay:has(.av-account-dialog) { padding: 0; }
+
+  .av-account-dialog.av-clerk-modal[role="dialog"] {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  :is(.av-account-dialog, .av-account-page) .av-clerk-card-box {
+    flex-direction: column;
+  }
+  :is(.av-account-dialog, .av-account-page) .av-clerk-profile-navbar:not([tabindex]) {
+    display: none;
+  }
+  :is(.av-account-dialog, .av-account-page) .av-clerk-profile-navbar[tabindex] {
+    width: min(16rem, 80%);
+    max-width: 100%;
+  }
+  :is(.av-account-dialog, .av-account-page) .av-clerk-profile-mobile-row {
+    display: flex;
+    margin: 0;
+    padding-block: .5rem;
+    padding-inline: .75rem;
+  }
+  .av-account-dialog.av-clerk-modal .av-clerk-profile-mobile-row { padding-inline-end: 3.75rem; }
+  .av-account-dialog .av-clerk-profile-header-title { padding-inline-end: 0; }
+  .av-account-dialog.av-clerk-modal .av-clerk-profile-page-content { padding: 1rem; }
+}
+
+@media (max-width: 47.99rem), (any-pointer: coarse) {
+  @layer components {
+    .av-clerk-field-input { font-size: max(16px, 1rem) !important; }
+  }
+
+  :is(.av-account-dialog, .av-account-page) :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+    font-size: max(16px, 1rem);
+  }
+  :is(.av-account-dialog, .av-account-page) :is(button, [role="menuitem"], .av-clerk-link) {
+    min-height: 44px;
+  }
+  :is(.av-account-dialog, .av-account-page) button:has(> svg:only-child) { min-width: 44px; }
 }

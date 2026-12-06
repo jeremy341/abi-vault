@@ -12,6 +12,7 @@ import { LoadingStatus, LoadingText } from "@/components/ui/loading-state";
 import { archiveTransaction } from "@/features/finance/actions/corrections";
 import type { TransactionListItem } from "@/features/finance/actions/queries";
 import { reviewedStatus, useReceiptReview } from "@/features/receipts/components/use-receipt-review";
+import { normalizeSearchInput } from "@/features/search/results";
 import { invalidateFinanceQuery } from "@/lib/finance/client-cache";
 import { formatEuro } from "@/lib/ledger/format";
 import { duplicateDraft, emptyDraft, monthSections, plainAmount, receiptMissingLabel, receiptReminderIsDue, requestedBookingType, searchedAmount, type BookingType, type MonthSection } from "../ledger";
@@ -46,9 +47,11 @@ export function TransactionsView({ bankEnabled }: { bankEnabled: boolean }) {
   const searchParams = useSearchParams();
   const missingOnly = committee && searchParams.get("filter") === "receipt-missing";
   const createRequest = searchParams.get("neu");
+  const searchRequest = normalizeSearchInput(searchParams.get("suche"));
 
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
+  const [literalQuery, setLiteralQuery] = useState("");
   const [direction, setDirection] = useState<Direction>("Alle");
   const [details, setDetails] = useState<DetailFilters>(NO_DETAIL_FILTERS);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -69,7 +72,20 @@ export function TransactionsView({ bankEnabled }: { bankEnabled: boolean }) {
     return () => window.clearTimeout(timer);
   }, [query]);
 
-  const amount = !details.min && !details.max ? searchedAmount(search) : null;
+  useEffect(() => {
+    if (!searchRequest) return;
+    const timer = window.setTimeout(() => {
+      setQuery(searchRequest);
+      setSearch(searchRequest);
+      setLiteralQuery(searchRequest);
+      setDirection("Alle");
+      setDetails(NO_DETAIL_FILTERS);
+      setQueryParam("suche", null);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [searchRequest]);
+
+  const amount = search !== literalQuery && !details.min && !details.max ? searchedAmount(search) : null;
   const feed = useTransactionFeed({
     query: amount ? "" : search,
     category: details.category,
@@ -243,7 +259,7 @@ export function TransactionsView({ bankEnabled }: { bankEnabled: boolean }) {
         <div className="ledger-toolbar" data-missing={committee && (missingCount > 0 || missingOnly) ? true : undefined}>
           <label className="ui-input-wrap ledger-search">
             <Search aria-hidden="true" />
-            <input className="ui-input" type="search" enterKeyHint="search" aria-label="Buchungen durchsuchen" placeholder="Suchen …" value={query} onChange={(event) => setQuery(event.target.value)} />
+            <input className="ui-input" type="search" enterKeyHint="search" aria-label="Buchungen durchsuchen" placeholder="Suchen …" value={query} onChange={(event) => { setLiteralQuery(""); setQuery(event.target.value); }} />
           </label>
           <div className="ledger-type">
             <Tabs label="Typ" value={direction} onChange={setDirection} items={(["Alle", "Einnahmen", "Ausgaben"] as const).map((value) => ({ value, label: value }))} />

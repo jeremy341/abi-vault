@@ -26,6 +26,8 @@ export default async function AuditTransactionsPage({ searchParams }: { searchPa
           label="Buchungen"
           noun="Buchungen"
           headers={HEADERS}
+          rowHeader="Buchung"
+          numericColumns={["Betrag"]}
           rows={result.items.map((item) => transactionRow(item, threshold))}
           quick={[
             { key: QUICK_WEEK, label: "Diese Woche" },

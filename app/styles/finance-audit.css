@@ -99,8 +99,6 @@
 .audit-item > .ui-row .ui-row-trail { flex-direction: row; align-items: center; gap: 0.75rem; }
 .audit-item-figures { display: flex; flex-direction: column; align-items: flex-end; gap: 0.125rem; }
 .audit-item-more { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--text-muted); font-size: var(--fs-caption); }
-.audit-item-more-text { display: none; }
-@media (min-width: 768px) { .audit-item-more-text { display: inline; } }
 .audit-item-chevron { flex: none; color: var(--text-muted); }
 .audit-item > [aria-expanded="true"] .audit-item-chevron { transform: rotate(180deg); }
 .audit-item-details { padding: 0.25rem var(--card-pad, 1.5rem) 0.875rem; }
@@ -182,28 +180,40 @@
   .audit-guide-checks { margin-inline: calc(var(--card-pad, 1.125rem) * -1); }
 }
 
-@media print {
-  body:has(> .audit-print-sheet) { background: #fff !important; }
-  body:has(> .audit-print-sheet) > :not(.audit-print-sheet) { display: none !important; }
-  body > .audit-print-sheet { display: block; color: #000; background: #fff; font-size: 10pt; line-height: 1.4; }
-  .audit-print-sheet h1 { font-size: 18pt; margin: 0 0 2pt; }
-  .audit-print-answer { margin: 8pt 0 0; font-size: 11pt; }
-  .audit-print-sheet h2 { font-size: 12pt; margin: 14pt 0 6pt; break-after: avoid; }
-  .audit-print-sheet table { width: 100%; border-collapse: collapse; }
-  .audit-print-sheet th,
-  .audit-print-sheet td { padding: 5pt 6pt; border: 0.5pt solid #777; text-align: left; vertical-align: top; }
-  .audit-print-sheet tr { break-inside: avoid; }
-  .audit-print-box { display: inline-block; width: 11pt; height: 11pt; border: 0.75pt solid #000; }
-  .audit-print-note { width: 32%; height: 30pt; }
-  .audit-print-signatures { display: flex; gap: 18pt; margin-top: 44pt; break-inside: avoid; }
-  .audit-print-signatures span { flex: 1; padding-top: 3pt; border-top: 0.75pt solid #000; font-size: 8.5pt; }
-}
-
-/* Everyone starts with the plain list. Wide screens can switch to the whole table. */
+/* Everyone starts in the list. iPad and desktop can switch to the full table. */
 .audit-table-desktop { display: none; }
-@media (min-width: 1200px) {
+.audit-table :is(th, td) { white-space: nowrap; }
+.audit-table tbody th { color: var(--text); font-size: inherit; }
+.audit-table [data-align="end"] { font-variant-numeric: tabular-nums; }
+
+@media screen and (min-width: 768px) {
   .audit-view-toggle { display: inline-flex; }
   .audit-views[data-view="table"] .audit-list-view { display: none; }
   .audit-views[data-view="table"] .audit-table-desktop { display: block; }
-  .audit-table td { white-space: normal; overflow-wrap: anywhere; }
+}
+
+@media screen and (max-width: 767px), screen and (max-width: 1024px) and (max-height: 600px) {
+  .audit-view-toggle,
+  .audit-views[data-view="table"] .audit-table-desktop { display: none; }
+  .audit-views[data-view="table"] .audit-list-view { display: block; }
+  .audit-part,
+  .audit-item > .ui-row { min-height: 44px; }
+
+  .audit-item > .ui-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+    gap: 0.375rem 0.75rem;
+    align-items: start;
+    padding-block: 0.875rem;
+  }
+  .audit-item > .ui-row .ui-row-text { min-width: 0; }
+  .audit-item > .ui-row :is(.ui-row-title, .ui-row-sub, .ui-status) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .audit-item > .ui-row .ui-row-trail { display: contents; }
+  .audit-item-figures { max-width: min(41vw, 14rem); text-align: right; }
+  .audit-item-figures .ui-amount { white-space: normal; overflow-wrap: anywhere; }
+  .audit-item-more { grid-column: 1 / -1; justify-content: space-between; font-size: var(--fs-callout); }
+  .audit-item-more-text { display: inline; }
 }

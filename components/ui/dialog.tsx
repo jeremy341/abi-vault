@@ -17,12 +17,9 @@ import { createPortal } from "react-dom";
 import { usePresentationMode } from "@/hooks/use-presentation-mode";
 import { cn } from "@/lib/utils";
 
-/* Matches the exit keyframes in styles/overlays.css. */
-const EXIT_MS = 220;
 /* A drag past this distance, or a fast flick, dismisses the sheet. */
 const SHEET_DISMISS_PX = 96;
 const SHEET_FLICK_PX_PER_MS = 0.6;
-const SNAP_BACK_MS = 260;
 const subscribeToNothing = () => () => {};
 const getServerPortalSnapshot = () => null;
 
@@ -132,6 +129,87 @@ function lockDocumentScroll() {
   };
 }
 
+export function getOverlayViewportInsets(
+  layoutHeight: number,
+  viewport: Pick<VisualViewport, "height" | "offsetTop" | "scale">,
+) {
+  // At pinch zoom the user can pan around the layout viewport.
+  if (Math.abs(viewport.scale - 1) > 0.01 || viewport.height >= layoutHeight) return null;
+  const top = Math.max(0, viewport.offsetTop);
+  const bottom = Math.max(0, layoutHeight - top - viewport.height);
+  return { top, bottom };
+}
+
+/** Keep fixed overlays within the visual viewport when the keyboard opens or the browser pans. */
+export function trackOverlayViewport(anchor: HTMLElement, panel: HTMLElement) {
+  const viewport = window.visualViewport;
+  if (!viewport) return;
+
+  let frame = 0;
+  let previousTop = 0;
+  let previousBottom = 0;
+
+  function update() {
+    frame = 0;
+    if (!viewport) return;
+    const layoutHeight = document.documentElement.clientHeight;
+    const insets = getOverlayViewportInsets(layoutHeight, viewport);
+    const top = insets?.top ?? 0;
+    const bottom = insets?.bottom ?? 0;
+    if (top !== previousTop || bottom !== previousBottom) {
+      anchor.style.setProperty("--overlay-viewport-top", `${top}px`);
+      anchor.style.setProperty("--overlay-viewport-bottom", `${bottom}px`);
+      previousTop = top;
+      previousBottom = bottom;
+    }
+
+    const visibleHeight = insets ? viewport.height : layoutHeight;
+    const constrained = visibleHeight < 360;
+    panel.toggleAttribute("data-constrained-viewport", constrained);
+    panel.toggleAttribute("data-short-viewport", visibleHeight < 200);
+    if (!insets && !constrained) return;
+
+    const field = document.activeElement;
+    if (!(field instanceof HTMLElement) || !panel.contains(field)) return;
+    const scrollBody = field.closest<HTMLElement>(".ui-modal-body");
+    if (!scrollBody || !panel.contains(scrollBody)) return;
+
+    // Scroll only the body. scrollIntoView can also pan the document and restart
+    // the browser's own keyboard-avoidance scroll.
+    const bodyRect = scrollBody.getBoundingClientRect();
+    const fieldRect = field.getBoundingClientRect();
+    const gap = Math.min(8, Math.max(0, (bodyRect.height - fieldRect.height) / 2));
+    const visibleTop = bodyRect.top + gap;
+    const visibleBottom = bodyRect.bottom - gap;
+    if (fieldRect.top < visibleTop || fieldRect.height > bodyRect.height) {
+      scrollBody.scrollTop += fieldRect.top - visibleTop;
+    } else if (fieldRect.bottom > visibleBottom) {
+      scrollBody.scrollTop += fieldRect.bottom - visibleBottom;
+    }
+  }
+
+  function scheduleUpdate() {
+    if (!frame) frame = window.requestAnimationFrame(update);
+  }
+
+  update();
+  viewport.addEventListener("resize", scheduleUpdate);
+  viewport.addEventListener("scroll", scheduleUpdate);
+  window.addEventListener("resize", scheduleUpdate);
+  panel.addEventListener("focusin", scheduleUpdate);
+  return () => {
+    window.cancelAnimationFrame(frame);
+    viewport.removeEventListener("resize", scheduleUpdate);
+    viewport.removeEventListener("scroll", scheduleUpdate);
+    window.removeEventListener("resize", scheduleUpdate);
+    panel.removeEventListener("focusin", scheduleUpdate);
+    anchor.style.removeProperty("--overlay-viewport-top");
+    anchor.style.removeProperty("--overlay-viewport-bottom");
+    panel.removeAttribute("data-constrained-viewport");
+    panel.removeAttribute("data-short-viewport");
+  };
+}
+
 function getOpenPopups(overlayId: string) {
   return [...document.querySelectorAll<HTMLElement>('[data-dialog-owner][data-open]')]
     .filter((popup) => popup.dataset.dialogOwner === overlayId);
@@ -195,20 +273,19 @@ export function Dialog({
     closingRef.current = true;
     setPhase("exit");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const duration = window.getComputedStyle(document.documentElement).getPropertyValue("--t-snap").trim();
+    const exitMs = Number.parseFloat(duration) * (duration.endsWith("ms") ? 1 : 1000);
     timerRef.current = window.setTimeout(
       () => {
         timerRef.current = null;
         closingRef.current = false;
-        if (dialogRef.current) {
-          dialogRef.current.style.translate = "";
-          dialogRef.current.style.setProperty("--sheet-drag", "0px");
-        }
-        if (overlayRef.current) overlayRef.current.style.opacity = "";
+        dialogRef.current?.style.removeProperty("translate");
+        overlayRef.current?.style.removeProperty("--dialog-drag-opacity");
         onCloseRef.current();
         // The parent decides whether this dialog stays; if it does, it appears again.
         setPhase("enter");
       },
-      reducedMotion ? 0 : EXIT_MS,
+      reducedMotion ? 0 : exitMs,
     );
   }, []);
 
@@ -226,6 +303,7 @@ export function Dialog({
 
     const unregisterOverlay = dialogOverlayStack.register(overlay);
     const releaseScrollLock = lockDocumentScroll();
+    const stopViewportTracking = trackOverlayViewport(overlay, dialog);
     const focusFirst = () => {
       if (!dialogOverlayStack.isTopmost(overlay)) return;
       const first = getFocusableElements(dialog)[0];
@@ -286,6 +364,7 @@ export function Dialog({
       document.removeEventListener("pointerdown", handlePointerDown, true);
       window.cancelAnimationFrame(initialFocusFrame);
       unregisterOverlay();
+      stopViewportTracking?.();
       releaseScrollLock();
 
       if (!previouslyFocused?.isConnected) return;
@@ -307,44 +386,19 @@ export function Dialog({
   }, [overlayId, portalTarget, requestClose]);
 
   function moveSheet(offset: number) {
-    dialogRef.current?.style.setProperty("--sheet-drag", `${offset}px`);
     if (dialogRef.current) dialogRef.current.style.translate = `0 ${offset}px`;
-    if (overlayRef.current) overlayRef.current.style.opacity = String(Math.max(0, 1 - offset / 360));
+    overlayRef.current?.style.setProperty("--dialog-drag-opacity", String(Math.max(0, 1 - offset / 360)));
   }
 
   function snapSheetBack() {
     const panel = dialogRef.current;
     const overlay = overlayRef.current;
-    if (!panel) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      panel.style.transition = "";
-      panel.style.translate = "";
-      panel.style.setProperty("--sheet-drag", "0px");
-      if (overlay) {
-        overlay.style.transition = "";
-        overlay.style.opacity = "";
-      }
-      return;
-    }
-    panel.style.transition = "translate var(--t-snap) var(--ease-sheet)";
-    panel.style.translate = "0 0";
-    if (overlay) {
-      overlay.style.transition = "opacity var(--t-snap) var(--ease-snap)";
-      overlay.style.opacity = "1";
-    }
-    window.setTimeout(() => {
-      panel.style.transition = "";
-      panel.style.translate = "";
-      panel.style.setProperty("--sheet-drag", "0px");
-      if (overlay) {
-        overlay.style.transition = "";
-        overlay.style.opacity = "";
-      }
-    }, SNAP_BACK_MS);
+    panel?.style.removeProperty("translate");
+    overlay?.style.removeProperty("--dialog-drag-opacity");
   }
 
   function startDrag(event: ReactPointerEvent<HTMLDivElement>) {
-    if (closingRef.current) return;
+    if (closingRef.current || !event.isPrimary || event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     dragRef.current = {
       id: event.pointerId,
@@ -353,7 +407,7 @@ export function Dialog({
       lastTime: event.timeStamp,
       velocity: 0,
     };
-    if (dialogRef.current) dialogRef.current.style.transition = "none";
+    overlayRef.current?.setAttribute("data-dragging", "");
   }
 
   function trackDrag(event: ReactPointerEvent<HTMLDivElement>) {
@@ -369,7 +423,7 @@ export function Dialog({
     const drag = dragRef.current;
     if (!drag || drag.id !== event.pointerId) return;
     dragRef.current = null;
-    if (dialogRef.current) dialogRef.current.style.transition = "";
+    overlayRef.current?.removeAttribute("data-dragging");
     const offset = Math.max(0, event.clientY - drag.startY);
     if (!cancelled && (offset > SHEET_DISMISS_PX || drag.velocity > SHEET_FLICK_PX_PER_MS)) {
       requestClose();
@@ -421,6 +475,7 @@ export function Dialog({
             onPointerMove={trackDrag}
             onPointerUp={(event) => endDrag(event, false)}
             onPointerCancel={(event) => endDrag(event, true)}
+            onLostPointerCapture={(event) => endDrag(event, true)}
           >
             <span />
           </div>

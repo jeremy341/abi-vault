@@ -3,11 +3,10 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronsUpDown, CircleHelp, Eye, EyeOff, MoreHorizontal, Moon, PanelLeftClose, PanelLeftOpen, Play, Search, Sun } from "lucide-react";
+import { Check, ChevronDown, ChevronsUpDown, Eye, EyeOff, MoreHorizontal, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun } from "lucide-react";
 import AccountMenu from "@/components/account/AccountMenu";
 import { useProfileHandoff } from "@/components/account/use-profile-handoff";
 import { AbiMark } from "@/components/AbiMark";
-import ThemeToggle from "@/components/ThemeToggle";
 import { useTheme } from "@/components/theme-provider";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useAccess } from "@/components/auth/AccessProvider";
@@ -16,7 +15,6 @@ import {
   createNavigationPrefetcher,
   currentOf,
   dockSections,
-  helpEntry,
   isHelpPath,
   locate,
   visibleSections,
@@ -75,51 +73,13 @@ function NavLinks({ pathname, sections, currentKey, prefetchRoute, label }: Wher
   );
 }
 
-function AccountFoot({ placement, closeSheetForProfile }: { placement: "sidebar" | "sheet"; closeSheetForProfile?: (openProfile: () => void) => void }) {
-  return (
-    <div className="shell-foot">
-      <AccountMenu placement={placement} closeSheetForProfile={closeSheetForProfile} />
-      <ThemeToggle />
-    </div>
-  );
-}
-
-/** Blurs every amount, for showing the screen around. */
-function PrivacyToggle({ pressed }: { pressed: boolean }) {
+/** A shortcut for hiding amounts while passing the screen around. */
+function PrivacyShortcut({ pressed }: { pressed: boolean }) {
   const Icon = pressed ? EyeOff : Eye;
   return (
-    <button type="button" className="shell-row shell-privacy" aria-pressed={pressed} title={pressed ? "Beträge sind verborgen. Antippen zum Anzeigen." : "Beträge verbergen"} onClick={togglePrivacy}>
+    <button type="button" className="shell-tool shell-privacy" aria-label="Beträge verbergen" aria-pressed={pressed} title={pressed ? "Beträge anzeigen" : "Beträge verbergen"} onClick={togglePrivacy}>
       <Icon aria-hidden="true" />
-      <span className="shell-row-label">Beträge verbergen</span>
-      <span className="shell-row-state" aria-hidden="true">{pressed ? "An" : "Aus"}</span>
     </button>
-  );
-}
-
-/**
- * "Hilfe und Rundgang" in the sidebar foot: the help page, or the welcome tour once more.
- * One entry, so the foot stays short; the choice opens as a small menu.
- */
-function HelpMenu({ pathname, rail, prefetchRoute }: { pathname: string; rail: boolean; prefetchRoute: Prefetch }) {
-  const trigger = useRef<HTMLButtonElement>(null);
-  const onHelp = isHelpPath(pathname);
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger ref={trigger} className="shell-row shell-help" data-active={onHelp || undefined} aria-label="Hilfe und Rundgang" title="Hilfe und Rundgang">
-        <CircleHelp aria-hidden="true" />
-        <span className="shell-row-label">Hilfe und Rundgang</span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent side={rail ? "right" : "top"} align="start" className="shell-switch-menu shell-help-menu" aria-label="Hilfe und Rundgang">
-        <DropdownMenuItem render={<Link {...intent(prefetchRoute, helpEntry.href)} aria-current={onHelp ? "page" : undefined} />}>
-          <CircleHelp aria-hidden="true" />
-          <span>Hilfe öffnen</span>
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => requestTour(trigger.current)}>
-          <Play aria-hidden="true" />
-          <span>Rundgang starten</span>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 
@@ -210,9 +170,10 @@ function SideNavigation({ sidebar, privacy, openSearch, active, workspaces, ...w
         {hasMoreBelow ? <span className="shell-scroll-cue" aria-hidden="true"><ChevronDown /></span> : null}
       </div>
       <div className="shell-side-end">
-        <PrivacyToggle pressed={privacy} />
-        <HelpMenu pathname={where.pathname} rail={rail} prefetchRoute={where.prefetchRoute} />
-        <AccountFoot placement="sidebar" />
+        <div className="shell-foot">
+          <AccountMenu placement="sidebar" rail={rail} privacy={privacy} onHelp={isHelpPath(where.pathname)} workspace={workspaces.find(({ key }) => key === active)?.name} />
+          <PrivacyShortcut pressed={privacy} />
+        </div>
       </div>
     </aside>
   );
@@ -287,10 +248,9 @@ function PhoneNavigation({ pathname, sections, currentKey, currentHref, privacy,
   const otherWorkspaces = workspaces.filter((workspace) => workspace.key !== active);
   const onHelp = isHelpPath(pathname);
   const sheetActive = more.some((section) => section.key === currentKey) || onHelp;
-  const helpTab: NavTab = { label: helpEntry.label, href: helpEntry.href, icon: helpEntry.icon, permission: "viewTransparency" };
   const moreLabel = ["Mehr", sheetActive ? "aktueller Bereich" : null, privacy ? "Beträge verborgen" : null].filter(Boolean).join(", ");
   const link = (tab: NavTab) => (
-    <SheetLink key={tab.href} tab={tab} pathname={pathname} current={tab.href === currentHref || (onHelp && tab.href === helpEntry.href)} prefetchRoute={prefetchRoute} onNavigate={closeForNavigation} />
+    <SheetLink key={tab.href} tab={tab} pathname={pathname} current={tab.href === currentHref} prefetchRoute={prefetchRoute} onNavigate={closeForNavigation} />
   );
 
   return (
@@ -347,18 +307,16 @@ function PhoneNavigation({ pathname, sections, currentKey, currentHref, privacy,
                 ))}
               </nav>
             )}
-            <nav className="shell-nav" aria-label="Hilfe und Rundgang">
-              <h3 className="shell-sheet-section">Hilfe und Rundgang</h3>
-              <div className="shell-sheet-links">
-                {link(helpTab)}
-                <button type="button" className="shell-link" onClick={() => closeSheetThen(() => requestTour(triggerRef.current))}>
-                  <Play aria-hidden="true" /><span>Rundgang starten</span>
-                </button>
-              </div>
-            </nav>
             <div className="shell-sheet-end">
-              <PrivacyToggle pressed={privacy} />
-              <AccountFoot placement="sheet" closeSheetForProfile={closeSheetThen} />
+              <AccountMenu
+                placement="sheet"
+                workspace={workspaces.find(({ key }) => key === active)?.name}
+                privacy={privacy}
+                onHelp={onHelp}
+                onHelpNavigate={closeForNavigation}
+                onTour={() => closeSheetThen(() => requestTour(triggerRef.current))}
+                closeSheetForProfile={closeSheetThen}
+              />
             </div>
           </div>
         </SheetContent>

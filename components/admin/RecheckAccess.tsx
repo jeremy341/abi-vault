@@ -17,7 +17,7 @@ export function RecheckAccess() {
   function recheck() {
     startTransition(() => {
       router.refresh();
-      setCheckedAt(new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+      setCheckedAt(new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }));
     });
   }
 
@@ -25,10 +25,10 @@ export function RecheckAccess() {
     <>
       <Button variant="primary" size="lg" onClick={recheck} disabled={pending}>
         <RotateCw aria-hidden="true" />
-        {pending ? "Wird geprüft…" : "Erneut prüfen"}
+        {pending ? "Zugang wird geprüft …" : "Zugang erneut prüfen"}
       </Button>
       <p className="locked-checked" role="status">
-        {checkedAt && !pending ? `Geprüft um ${checkedAt} Uhr: Dein Zugang ist noch nicht freigegeben.` : ""}
+        {checkedAt && !pending ? `Dein Zugang war um ${checkedAt} Uhr noch gesperrt.` : ""}
       </p>
     </>
   );

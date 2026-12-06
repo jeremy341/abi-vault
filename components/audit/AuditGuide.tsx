@@ -81,18 +81,17 @@ export function AuditGuide({
           <Button onClick={() => go(step - 1)} disabled={step === 1}><ArrowLeft aria-hidden="true" /> Zurück</Button>
           {step < CHECK_STEP_COUNT ? (
             <Button variant="primary" onClick={() => go(step + 1)}>Weiter <ArrowRight aria-hidden="true" /></Button>
-          ) : (
-            <AuditPrintSheet
-              variant="primary"
-              label="Prüfblatt drucken"
-              createdOn={createdOn}
-              headline={headline}
-              figures={figures}
-              checks={checks}
-              differences={differences}
-              cashCheck={cashCheck}
-            />
-          )}
+          ) : null}
+          <AuditPrintSheet
+            showButton={step === CHECK_STEP_COUNT}
+            variant="primary"
+            createdOn={createdOn}
+            headline={headline}
+            figures={figures}
+            checks={checks}
+            differences={differences}
+            cashCheck={cashCheck}
+          />
         </div>
       }
     >

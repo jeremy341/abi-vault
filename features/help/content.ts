@@ -47,6 +47,8 @@ export type HelpTopic = {
 const EVERYONE = ["admin", "supervisor", "student"] as const satisfies readonly HelpRole[];
 const COMMITTEE = ["admin", "supervisor"] as const satisfies readonly HelpRole[];
 
+export const HOME_SCREEN_TOPIC = "home-bildschirm";
+
 export const HELP_TOPICS: readonly HelpTopic[] = [
   {
     id: "was-ist-abi-vault",
@@ -69,6 +71,17 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       { label: "Buchungen ansehen", href: "/dashboard/transactions" },
     ],
     keywords: "start anfang erklärung überblick einführung",
+  },
+  {
+    id: HOME_SCREEN_TOPIC,
+    title: "App auf den Home-Bildschirm",
+    summary: "Öffne Abi Vault direkt vom Home-Bildschirm deines iPhones oder iPads.",
+    icon: "compass",
+    roles: EVERYONE,
+    body: ["Öffne Abi Vault in Safari."],
+    steps: ["Tippe auf „Teilen“.", "Tippe auf „Zum Home-Bildschirm“."],
+    links: [],
+    keywords: "app installieren home bildschirm startbildschirm iphone ipad safari",
   },
   {
     id: "klassenkasse",

@@ -25,8 +25,8 @@ export function RestrictedScreen({ restriction, canSignOut }: { restriction: Res
             <h1 className="locked-title">{banned ? "Du wurdest gebannt" : "Dein Zugang ist gesperrt"}</h1>
             <p className="locked-lede">
               {banned
-                ? "Du hast keinen Zugang mehr zu diesem Arbeitsbereich. Das ändert sich erst, wenn ein Administrator den Bann aufhebt."
-                : "Solange die Sperre gilt, kannst du in diesem Arbeitsbereich nichts ansehen oder ändern."}
+                ? "Du kannst erst wieder in den Arbeitsbereich, wenn ein Admin den Bann aufhebt."
+                : "Du kannst den Arbeitsbereich wieder öffnen, sobald die Sperre endet."}
             </p>
           </header>
 
@@ -39,7 +39,7 @@ export function RestrictedScreen({ restriction, canSignOut }: { restriction: Res
                     <b>{end.left}</b>
                   </>
                 ) : (
-                  <span>Die Sperre gilt, bis ein Administrator sie aufhebt.</span>
+                  <span>Ein Admin kann die Sperre aufheben.</span>
                 )}
               </p>
               <LockKeyhole className="locked-mark" aria-hidden="true" />
@@ -51,13 +51,17 @@ export function RestrictedScreen({ restriction, canSignOut }: { restriction: Res
             <p>{restriction.reason}</p>
           </section>
 
-          <p className="locked-help">Wenn du das für einen Fehler hältst, wende dich an einen Administrator.</p>
+          <p className="locked-help">
+            {banned || !end
+              ? "Frag einen Admin deiner Klasse, wenn du deinen Zugang klären möchtest."
+              : "Ist die Sperre abgelaufen? Prüfe deinen Zugang, um weiterzumachen."}
+          </p>
 
           <div className="locked-actions">
             <RecheckAccess />
             {canSignOut ? (
               <SignOutButton>
-                <Button size="lg">Abmelden</Button>
+                <Button variant="ghost" size="lg">Abmelden</Button>
               </SignOutButton>
             ) : null}
           </div>

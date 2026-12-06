@@ -46,7 +46,7 @@
   .shell-collapse .lucide-panel-left-open, :root[data-sidebar="rail"] .shell-collapse .lucide-panel-left-close { display: none; }
   :root[data-sidebar="rail"] .shell-collapse .lucide-panel-left-open { display: block; }
 
-  /* A full-width control in the sidebar or the sheet: search, hidden amounts. */
+  /* The full-width search control. */
   .shell-row {
     display: flex;
     align-items: center;
@@ -69,17 +69,12 @@
   .shell-row:hover { background: var(--hover); color: var(--text); }
   .shell-row:focus-visible { outline-offset: -2px; }
   .shell-row-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .shell-row kbd, .shell-row-state { margin-left: auto; flex-shrink: 0; font: inherit; font-size: var(--fs-caption); color: var(--text-faint); white-space: nowrap; }
+  .shell-row kbd { margin-left: auto; flex-shrink: 0; font: inherit; font-size: var(--fs-caption); color: var(--text-faint); white-space: nowrap; }
   .shell-search { background: var(--fill); }
   .shell-search:hover { background: var(--fill-hover); }
-  .shell-privacy[aria-pressed="true"], .shell-privacy[aria-pressed="true"]:hover { background: var(--accent); color: var(--on-accent); font-weight: var(--w-semibold); }
-  .shell-privacy[aria-pressed="true"] .shell-row-state { color: inherit; }
-  /* The sidebar is 15rem wide: the label needs the room, and the filled row already says "on". */
-  .shell-side .shell-privacy .shell-row-state { display: none; }
-  /* "Hilfe und Rundgang": on the help page the row is marked like the current page, and while its menu is open. */
-  .shell-help[data-active], .shell-help[data-popup-open] { background: var(--bg-surface); color: var(--text); font-weight: var(--w-semibold); }
-  .shell-switch-menu.shell-help-menu .ui-menu-item { justify-content: flex-start; gap: 0.625rem; }
-  :root.dark .shell-help[data-active], :root.dark .shell-help[data-popup-open] { background: var(--bg-raised); }
+  .shell-privacy { width: 2.75rem; height: 2.75rem; }
+  .shell-privacy:focus-visible { outline-offset: -2px; }
+  .shell-privacy[aria-pressed="true"], .shell-privacy[aria-pressed="true"]:hover { background: var(--accent); color: var(--on-accent); }
   .shell-side-nav-region { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; width: 100%; min-width: 0; min-height: 0; }
   .shell-side-scroll {
     display: flex;
@@ -157,7 +152,6 @@
 
   .shell-side-end { display: flex; flex-direction: column; flex-shrink: 0; gap: 0.25rem; margin-top: auto; padding-top: 0.5rem; border-top: 1px solid var(--border); }
   .shell-foot { display: flex; align-items: center; flex-shrink: 0; gap: 0.25rem; min-width: 0; }
-  .shell-foot > .ui-btn[data-icon="true"] { margin-left: auto; }
 
   /* ------------------------------------------------------------ Slim rail */
   :root[data-sidebar="rail"] .shell-side { align-items: center; gap: 0.5rem; padding-inline: max(0.375rem, env(safe-area-inset-left, 0px)) 0.375rem; }
@@ -180,7 +174,7 @@
   :root[data-sidebar="rail"] .shell-side :is(.shell-tool, .shell-row) { justify-content: center; width: 2.75rem; height: 2.75rem; min-height: 2.75rem; padding: 0; }
   :root[data-sidebar="rail"] .shell-side .shell-tool { display: grid; }
   :root[data-sidebar="rail"] .shell-side .shell-row :is(.shell-row-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  :root[data-sidebar="rail"] .shell-side .shell-row :is(kbd, .shell-row-state) { display: none; }
+  :root[data-sidebar="rail"] .shell-side .shell-row kbd { display: none; }
   :root[data-sidebar="rail"] .shell-side .shell-row { position: relative; }
   :root[data-sidebar="rail"] .shell-side-nav-region { align-items: stretch; }
   :root[data-sidebar="rail"] .shell-side-scroll { overflow-x: hidden; }
@@ -195,7 +189,6 @@
   :root[data-sidebar="rail"] .shell-side .shell-link > span { max-width: 100%; font-size: 0.6875rem; line-height: 1.15; white-space: nowrap; }
   :root[data-sidebar="rail"] .shell-side-end { align-items: center; width: 100%; }
   :root[data-sidebar="rail"] .shell-side .shell-foot { flex-direction: column; }
-  :root[data-sidebar="rail"] .shell-side .shell-foot > .ui-btn[data-icon="true"] { margin: 0; width: 2.75rem; height: 2.75rem; }
 
   /* Beside an opened sidebar a portrait tablet has little width left for padding. */
   @media (min-width: 768px) and (max-width: 1099px) {
@@ -329,13 +322,8 @@
 .shell-sheet-links .shell-link { gap: 0.625rem; min-width: 0; background: var(--fill); }
 .shell-sheet-links .shell-link > span { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
 /* "Rundgang starten" is a button that looks like its link neighbours. */
-.shell-sheet-links button.shell-link { width: 100%; border: 0; font: inherit; font-size: var(--fs-callout); text-align: left; cursor: pointer; }
 .shell-sheet .shell-link[aria-current] { background: var(--accent); color: var(--on-accent); }
 .shell-sheet-end { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.875rem; padding-top: 0.625rem; border-top: 1px solid var(--border); }
-.shell-sheet .shell-privacy { min-height: 2.875rem; font-size: var(--fs-callout); }
-.shell-sheet .shell-privacy:not([aria-pressed="true"]) { color: var(--text); }
-.shell-sheet .shell-foot { padding: 0 0.25rem; }
-.shell-sheet .ui-btn[data-icon="true"] { min-width: 2.75rem; min-height: 2.75rem; color: var(--text); }
 
 /* -------------------------------------------------------------- Quick search */
 .ui-dialog-overlay.shell-palette-overlay[data-variant="modal"] { align-items: start; padding-top: max(1rem, min(10vh, 6rem)); }

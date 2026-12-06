@@ -24,6 +24,7 @@ export default async function AuditLogPage({ searchParams }: { searchParams: Pro
           label="Änderungsverlauf"
           noun="Änderungen"
           headers={HEADERS}
+          rowHeader="Was passiert ist"
           rows={result.items.map(logRow)}
           quick={[
             { key: QUICK_WEEK, label: "Diese Woche" },

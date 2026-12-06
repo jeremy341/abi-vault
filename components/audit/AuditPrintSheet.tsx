@@ -23,6 +23,7 @@ export function AuditPrintSheet({
   cashCheck,
   label = "Prüfblatt drucken",
   variant,
+  showButton = true,
 }: {
   createdOn: string;
   /** The answer to "Passt bei unserer Kasse alles?". */
@@ -34,14 +35,17 @@ export function AuditPrintSheet({
   cashCheck?: PrintCashCheck;
   label?: string;
   variant?: "primary";
+  showButton?: boolean;
 }) {
   const inBrowser = useSyncExternalStore(subscribe, () => true, () => false);
 
   return (
     <>
-      <Button variant={variant} onClick={() => window.print()} disabled={!inBrowser}>
-        <Printer aria-hidden="true" /> {label}
-      </Button>
+      {showButton ? (
+        <Button variant={variant} onClick={() => window.print()} disabled={!inBrowser}>
+          <Printer aria-hidden="true" /> {label}
+        </Button>
+      ) : null}
       {inBrowser ? createPortal(
         <article className="audit-print-sheet">
           <h1>Prüfblatt zur Kassenprüfung</h1>
@@ -49,27 +53,25 @@ export function AuditPrintSheet({
           <p className="audit-print-answer"><b>Passt bei unserer Kasse alles?</b> {headline}</p>
 
           {cashCheck ? (
-            <>
-              <h2>Bargeld gezählt</h2>
-              <table>
-                <tbody>
-                  <tr><th scope="row">Im Kasten gezählt</th><td>{cashCheck.counted}</td></tr>
-                  <tr><th scope="row">Laut Buchungen (Kassenstand)</th><td>{cashCheck.book}</td></tr>
-                  <tr><th scope="row">Unterschied</th><td>{cashCheck.difference}</td></tr>
-                  <tr><th scope="row">Ergebnis</th><td>{cashCheck.verdict}</td></tr>
-                </tbody>
-              </table>
-            </>
+            <table>
+              <caption>Bargeld gezählt</caption>
+              <tbody>
+                <tr><th scope="row">Im Kasten gezählt</th><td data-align="end">{cashCheck.counted}</td></tr>
+                <tr><th scope="row">Laut Buchungen (Kassenstand)</th><td data-align="end">{cashCheck.book}</td></tr>
+                <tr><th scope="row">Unterschied</th><td data-align="end">{cashCheck.difference}</td></tr>
+                <tr><th scope="row">Ergebnis</th><td>{cashCheck.verdict}</td></tr>
+              </tbody>
+            </table>
           ) : null}
 
-          <h2>Prüfpunkte</h2>
           <table>
+            <caption>Prüfpunkte</caption>
             <thead><tr><th scope="col">Geprüft</th><th scope="col">Prüfpunkt</th><th scope="col">Ergebnis</th><th scope="col">Anmerkung</th></tr></thead>
             <tbody>
               {checks.map((check) => (
                 <tr key={check.id}>
                   <td><span className="audit-print-box" /></td>
-                  <td><b>{check.headline}</b><br />{check.explain}</td>
+                  <th scope="row"><b>{check.headline}</b><br />{check.explain}</th>
                   <td>{LEVEL_LABEL[check.level]}</td>
                   <td className="audit-print-note" />
                 </tr>
@@ -78,21 +80,19 @@ export function AuditPrintSheet({
           </table>
 
           {differences.length ? (
-            <>
-              <h2>Kassenzählungen mit Unterschied</h2>
-              <table>
-                <thead><tr><th scope="col">Gezählt am</th><th scope="col">Kasse</th><th scope="col">Unterschied</th><th scope="col">Gezählt von</th></tr></thead>
-                <tbody>
-                  {differences.map((item) => (
-                    <tr key={item.id}><td>{item.when}</td><td>{item.wallet}</td><td>{item.difference}</td><td>{item.person}</td></tr>
-                  ))}
-                </tbody>
-              </table>
-            </>
+            <table>
+              <caption>Kassenzählungen mit Unterschied</caption>
+              <thead><tr><th scope="col">Gezählt am</th><th scope="col">Kasse</th><th scope="col" data-align="end">Unterschied</th><th scope="col">Gezählt von</th></tr></thead>
+              <tbody>
+                {differences.map((item) => (
+                  <tr key={item.id}><td>{item.when}</td><th scope="row">{item.wallet}</th><td data-align="end">{item.difference}</td><td>{item.person}</td></tr>
+                ))}
+              </tbody>
+            </table>
           ) : null}
 
-          <h2>Zahlen im Überblick</h2>
           <table>
+            <caption>Zahlen im Überblick</caption>
             <tbody>
               {figures.map((figure) => (
                 <tr key={figure.label}><th scope="row">{figure.label}</th><td>{figure.value}</td></tr>

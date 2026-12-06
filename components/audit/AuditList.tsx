@@ -33,6 +33,8 @@ export function AuditList({
   label,
   noun,
   headers,
+  rowHeader,
+  numericColumns = [],
   rows,
   quick,
   initialQuick,
@@ -50,6 +52,8 @@ export function AuditList({
   /** What is counted: "Buchungen". */
   noun: string;
   headers: ReadonlyArray<string>;
+  rowHeader: string;
+  numericColumns?: ReadonlyArray<string>;
   rows: ReadonlyArray<AuditListRow>;
   /** The quick filters shown as buttons. "week" and "mine" are handled here; any other key is a check on the row. */
   quick: ReadonlyArray<QuickChip>;
@@ -219,11 +223,11 @@ export function AuditList({
                       <span>{relativeDayLabel(group.day, today)}</span>
                       <span>{number(dayTotals.get(group.day) ?? group.rows.length)} {(dayTotals.get(group.day) ?? group.rows.length) === 1 ? "Eintrag" : "Einträge"}</span>
                     </h2>
-                    <List>
+                    <List role="list">
                       {group.rows.map((row) => {
                         const open = openId === row.id;
                         return (
-                          <div className="audit-item" key={row.id}>
+                          <div className="audit-item" role="listitem" key={row.id}>
                             <Row
                               className="ui-row-wrap"
                               title={row.title}
@@ -259,12 +263,17 @@ export function AuditList({
                 <table className="ui-table audit-table">
                   <caption className="sr-only">{label}</caption>
                   <thead>
-                    <tr>{headers.map((header) => <th key={header} scope="col">{header}</th>)}</tr>
+                    <tr>{headers.map((header) => <th key={header} scope="col" data-align={numericColumns.includes(header) ? "end" : undefined}>{header}</th>)}</tr>
                   </thead>
                   <tbody>
                     {filtered.slice(0, shown).map((row) => (
                       <tr key={row.id}>
-                        {headers.map((header, index) => <td key={`${row.id}-${header}`} data-label={header}>{row.cells[index] || "–"}</td>)}
+                        {headers.map((header, index) => {
+                          const value = row.cells[index] || "–";
+                          return header === rowHeader
+                            ? <th key={header} scope="row">{value}</th>
+                            : <td key={header} data-align={numericColumns.includes(header) ? "end" : undefined}>{value}</td>;
+                        })}
                       </tr>
                     ))}
                   </tbody>

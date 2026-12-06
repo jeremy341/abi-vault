@@ -122,7 +122,7 @@ export function TransactionsView({ bankEnabled }: { bankEnabled: boolean }) {
     if (!draft) return;
     setDetail(null);
     setNotice(null);
-    setForm({ kind: "create", draft, copiedFrom: booking.title });
+    setForm({ kind: "create", draft, copiedFrom: booking.title, copiedFromId: booking.id });
   }
 
   function openEdit(booking: TransactionListItem) {
@@ -212,17 +212,18 @@ export function TransactionsView({ bankEnabled }: { bankEnabled: boolean }) {
   return (
     <Page
       className="ledger-page"
-      title="Transaktionen"
+      title="Buchungen"
+      description={mayCreate ? "Alle Einnahmen und Ausgaben eurer Klasse. Tippe auf eine Buchung für Details, oder trage mit „Buchung erfassen“ eine neue ein." : "Alle Einnahmen und Ausgaben eurer Klasse. Tippe auf eine Buchung für Details."}
       aria-busy={loading || feed.refreshing}
       actions={mayCreate ? (
         <Button variant="primary" onClick={() => openCreate()} disabled={!canOpenForm}>
-          <Plus aria-hidden="true" /> Transaktion erfassen
+          <Plus aria-hidden="true" /> Buchung erfassen
         </Button>
       ) : undefined}
     >
-      <LoadingStatus loading={loading} label="Transaktionen werden geladen…" />
-      {feed.refreshing ? <span className="sr-only" role="status">Transaktionen werden aktualisiert…</span> : null}
-      {feed.error ? <Alert tone="danger" action={<Button size="sm" onClick={feed.retry}>Erneut laden</Button>}>Die Transaktionen konnten nicht geladen werden.</Alert> : null}
+      <LoadingStatus loading={loading} label="Buchungen werden geladen…" />
+      {feed.refreshing ? <span className="sr-only" role="status">Buchungen werden aktualisiert…</span> : null}
+      {feed.error ? <Alert tone="danger" action={<Button size="sm" onClick={feed.retry}>Erneut laden</Button>}>Die Buchungen konnten nicht geladen werden.</Alert> : null}
       {notice ? <Alert tone={notice.tone} action={<Button variant="ghost" size="sm" iconOnly aria-label="Meldung schließen" onClick={() => setNotice(null)}><X aria-hidden="true" /></Button>}>{notice.text}</Alert> : null}
 
       <Metrics className="ledger-totals" aria-label="Summen aller Buchungen">
@@ -242,7 +243,7 @@ export function TransactionsView({ bankEnabled }: { bankEnabled: boolean }) {
         <div className="ledger-toolbar" data-missing={committee && (missingCount > 0 || missingOnly) ? true : undefined}>
           <label className="ui-input-wrap ledger-search">
             <Search aria-hidden="true" />
-            <input className="ui-input" type="search" enterKeyHint="search" aria-label="Transaktionen durchsuchen" placeholder="Suchen …" value={query} onChange={(event) => setQuery(event.target.value)} />
+            <input className="ui-input" type="search" enterKeyHint="search" aria-label="Buchungen durchsuchen" placeholder="Suchen …" value={query} onChange={(event) => setQuery(event.target.value)} />
           </label>
           <div className="ledger-type">
             <Tabs label="Typ" value={direction} onChange={setDirection} items={(["Alle", "Einnahmen", "Ausgaben"] as const).map((value) => ({ value, label: value }))} />
@@ -277,13 +278,13 @@ export function TransactionsView({ bankEnabled }: { bankEnabled: boolean }) {
       </div>
 
       {loading ? (
-        <Card flush><SkeletonRows rows={6} label="Transaktionen werden geladen…" /></Card>
+        <Card flush><SkeletonRows rows={6} label="Buchungen werden geladen…" /></Card>
       ) : unavailable ? null : !items.length ? (
         <Card>
           {summary && summary.transactionCount > 0 ? (
-            <EmptyState icon={<Search />} title="Keine Transaktionen gefunden" description="Ändere die Suche oder setze die Filter zurück." action={<Button onClick={resetFilters}>Filter zurücksetzen</Button>} />
+            <EmptyState icon={<Search />} title="Keine Buchungen gefunden" description="Ändere die Suche oder setze die Filter zurück." action={<Button onClick={resetFilters}>Filter zurücksetzen</Button>} />
           ) : (
-            <EmptyState icon={<ReceiptText />} title="Noch keine Transaktionen" description="Die erste Einnahme oder Ausgabe erscheint hier." action={mayCreate ? <Button variant="primary" onClick={() => openCreate()} disabled={!canOpenForm}>Transaktion erfassen</Button> : undefined} />
+            <EmptyState icon={<ReceiptText />} title="Noch keine Buchungen" description="Die erste Einnahme oder Ausgabe erscheint hier." action={mayCreate ? <Button variant="primary" onClick={() => openCreate()} disabled={!canOpenForm}>Buchung erfassen</Button> : undefined} />
           )}
         </Card>
       ) : (
@@ -375,11 +376,11 @@ export function TransactionsView({ bankEnabled }: { bankEnabled: boolean }) {
       {review.dialog}
 
       {archiveTarget ? (
-        <Dialog label="Transaktion archivieren" size="sm" onClose={() => { if (!archiving) setArchiveTarget(null); }}>
-          <ModalHeader title="Transaktion archivieren?" description="Die Buchung bleibt im Prüfprotokoll erhalten und wird aus den aktiven Summen entfernt." closeDisabled={archiving} />
+        <Dialog label="Buchung archivieren" size="sm" onClose={() => { if (!archiving) setArchiveTarget(null); }}>
+          <ModalHeader title="Buchung archivieren?" description="Die Buchung zählt dann nicht mehr in den Summen. Sie bleibt im Änderungsverlauf sichtbar." closeDisabled={archiving} />
           <ModalBody className="ui-form">
             <Field label="Grund">
-              <textarea className="ui-input" rows={3} placeholder="Warum soll die Transaktion archiviert werden?" value={archiveReason} onChange={(event) => setArchiveReason(event.target.value)} />
+              <textarea className="ui-input" rows={3} placeholder="Warum soll die Buchung archiviert werden?" value={archiveReason} onChange={(event) => setArchiveReason(event.target.value)} />
             </Field>
             {archiveError ? <Alert tone="danger">{archiveError}</Alert> : null}
           </ModalBody>

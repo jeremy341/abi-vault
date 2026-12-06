@@ -58,6 +58,7 @@ export default function SponsoringActivityPage({ initialData }: { initialData: S
       className="sponsor-activity-page"
       title="Firmen"
       eyebrow="Sponsoring"
+      description="Hier steht, wann ihr mit welcher Firma gesprochen oder geschrieben habt, das Neueste zuerst."
       aria-busy={loading}
       actions={mayEdit && hasCompanies ? <Button variant="primary" onClick={() => openLog()}><MessagesSquare aria-hidden="true" /> Kontakt erfassen</Button> : undefined}
     >

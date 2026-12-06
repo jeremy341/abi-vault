@@ -1,16 +1,20 @@
 "use client";
 
-import { useRef, useState, type MutableRefObject } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { Alert, Button, Field, ModalBody, ModalCancel, ModalFooter, ModalHeader, Select, Tabs } from "@/components/kit";
 import { ReceiptPicker } from "@/components/receipts/ReceiptPicker";
 import { Dialog } from "@/components/ui/dialog";
 import { correctTransactionFromUi } from "@/features/finance/actions/corrections";
 import { createManualTransactionFromUi } from "@/features/finance/actions/manual-ui";
+import { getTransactionPageForCurrentOrganization } from "@/features/finance/actions/queries";
 import { uploadReceipt } from "@/features/receipts/actions/receipts";
+import { parseEuroToMinor } from "@/lib/finance/money";
+import { formatEuro } from "@/lib/ledger/format";
 import { EXPENSE_CATEGORIES, isExpenseCategory, type BookingDraft, type BookingType } from "../ledger";
+import { doubleEntryStart, findDoubleEntry, normalizeTitle, quickBookings, type QuickBooking, type RecentBooking } from "../recent";
 
 export type FormTarget =
-  | { kind: "create"; draft: BookingDraft; copiedFrom?: string }
+  | { kind: "create"; draft: BookingDraft; copiedFrom?: string; copiedFromId?: string }
   | { kind: "edit"; id: string; draft: BookingDraft };
 
 export type SaveNotice = { tone: "success" | "warning"; text: string; walletId?: string };
@@ -19,6 +23,15 @@ const CREATE_ERRORS: Record<string, string> = {
   INVALID_AMOUNT: "Der Betrag ist ungültig. Beispiel: 12,50.",
   ACCOUNT_SETUP_INCOMPLETE: "Das lässt sich gerade nicht buchen: Der laufende Zeitraum ist nicht offen, oder Kasse oder Kategorie fehlt.",
 };
+
+/** Who and what a booking is, to compare it with the ones typed in. `null` while the amount is not readable. */
+function entrySignature(type: BookingType, title: string, amount: string) {
+  try {
+    return `${type}|${normalizeTitle(title)}|${parseEuroToMinor(amount)}`;
+  } catch {
+    return null;
+  }
+}
 
 /** Creates a booking (empty or copied from another) or records a correction. Nothing is saved before submit. */
 export function TransactionFormDialog({ target, wallets, mayAttach, keyRef, onClose, onSaved }: {
@@ -41,13 +54,71 @@ export function TransactionFormDialog({ target, wallets, mayAttach, keyRef, onCl
   const [receipt, setReceipt] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [quick, setQuick] = useState<QuickBooking[]>([]);
+  const [quickChosen, setQuickChosen] = useState("");
+  const [draftNote, setDraftNote] = useState(target.kind === "create" ? target.draft.note : null);
+  const [checking, setChecking] = useState(false);
+  const [doubled, setDoubled] = useState<{ signature: string; booking: RecentBooking } | null>(null);
   const inFlight = useRef(false);
-  const heading = editing ? "Transaktion bearbeiten" : "Transaktion erfassen";
+  const warning = useRef<HTMLDivElement>(null);
+  const warned = !editing && doubled && doubled.signature === entrySignature(type, title, amount) ? doubled : null;
+  const suggestQuick = target.kind === "create" && !target.copiedFrom && !target.draft.title;
+  const heading = editing ? "Buchung bearbeiten" : "Buchung erfassen";
   const description = editing
     ? "Die Änderung wird als Korrektur im Kassenbuch festgehalten."
     : target.copiedFrom
       ? `Kopie von „${target.copiedFrom}“ mit heutigem Datum. Gespeichert wird erst mit „Hinzufügen“.`
       : undefined;
+
+  /* Earlier bookings, so the committee can repeat one with a tap. Missing suggestions are no problem. */
+  useEffect(() => {
+    if (!suggestQuick) return;
+    let active = true;
+    getTransactionPageForCurrentOrganization({ page: 1, pageSize: 60 })
+      .then((result) => { if (active && result.ok) setQuick(quickBookings(result.items, wallets)); })
+      .catch(() => {});
+    return () => { active = false; };
+    // The registers only decide which suggestions are copyable; they do not change while the form is open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [suggestQuick]);
+
+  useEffect(() => {
+    if (doubled) warning.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [doubled]);
+
+  function applyQuick(item: QuickBooking) {
+    setType(item.draft.type);
+    setAmount(item.draft.amount);
+    setTitle(item.draft.title);
+    setCategory(item.draft.category);
+    setWalletId(item.draft.walletId);
+    setDraftNote(item.draft.note);
+    setQuickChosen(item.sourceId);
+    setError("");
+  }
+
+  /** Looks for the same booking in the last days. A failed look-up must never block saving. */
+  async function lookUpDoubleEntry(signature: string) {
+    const [kind, , minor] = signature.split("|");
+    const today = new Date().toISOString().slice(0, 10);
+    try {
+      const result = await getTransactionPageForCurrentOrganization({
+        page: 1,
+        pageSize: 100,
+        direction: kind === "Einnahme" ? "Einnahmen" : "Ausgaben",
+        startDate: doubleEntryStart(today),
+      });
+      if (!result.ok) return null;
+      return findDoubleEntry(
+        { type: kind === "Einnahme" ? "income" : "expense", amountMinor: BigInt(minor), title },
+        result.items,
+        today,
+        target.kind === "create" ? target.copiedFromId : undefined,
+      );
+    } catch {
+      return null;
+    }
+  }
 
   async function attachTo(transactionId: string) {
     if (!receipt) return "";
@@ -68,6 +139,18 @@ export function TransactionFormDialog({ target, wallets, mayAttach, keyRef, onCl
     if (!title.trim() || !amount.trim() || !Number.isFinite(value) || (!editing && !walletId) || (editing && !reason.trim())) {
       setError(editing ? "Bitte Bezeichnung, Betrag und Korrekturgrund ausfüllen." : "Bitte Kasse, Bezeichnung und Betrag vollständig ausfüllen.");
       return;
+    }
+    const signature = editing ? null : entrySignature(type, title, amount);
+    if (signature && doubled?.signature !== signature) {
+      inFlight.current = true;
+      setChecking(true);
+      const match = await lookUpDoubleEntry(signature);
+      inFlight.current = false;
+      setChecking(false);
+      if (match) {
+        setDoubled({ signature, booking: match });
+        return;
+      }
     }
     inFlight.current = true;
     setSaving(true);
@@ -90,7 +173,7 @@ export function TransactionFormDialog({ target, wallets, mayAttach, keyRef, onCl
         return;
       }
       const result = await createManualTransactionFromUi({ ...input, walletId });
-      if (!result.ok) return setError(CREATE_ERRORS[result.error] ?? "Die Transaktion konnte nicht gespeichert werden.");
+      if (!result.ok) return setError(CREATE_ERRORS[result.error] ?? "Die Buchung konnte nicht gespeichert werden.");
       keyRef.current = null;
       /* The booking exists now. A failed upload must not lead to booking it again. */
       const uploadProblem = await attachTo(result.id);
@@ -110,7 +193,21 @@ export function TransactionFormDialog({ target, wallets, mayAttach, keyRef, onCl
       <ModalHeader title={heading} description={description} closeDisabled={saving} />
       <form onSubmit={(event) => { event.preventDefault(); void submit(); }} noValidate>
         <ModalBody className="ui-form">
-          {target.kind === "create" && target.draft.note ? <Alert tone="warning">{target.draft.note}</Alert> : null}
+          {quick.length ? (
+            <div className="ui-field" role="group" aria-label="Wie letztes Mal">
+              <span className="ui-label">Wie letztes Mal</span>
+              <div className="booking-quick">
+                {quick.map((item) => (
+                  <button key={item.sourceId} type="button" aria-pressed={quickChosen === item.sourceId} onClick={() => applyQuick(item)} disabled={saving}>
+                    <span>{item.title}</span>
+                    <small data-tone={item.type === "income" ? "in" : undefined}>{formatEuro(item.type === "income" ? item.amountMinor : `-${item.amountMinor}`, { sign: "always" })}</small>
+                  </button>
+                ))}
+              </div>
+              <span className="ui-hint">Tippe auf eine frühere Buchung, um sie zu übernehmen. Gespeichert wird erst mit „Hinzufügen“.</span>
+            </div>
+          ) : null}
+          {draftNote ? <Alert tone="warning">{draftNote}</Alert> : null}
           <Tabs label="Typ" value={type} onChange={setType} items={[{ value: "Einnahme", label: "Einnahme" }, { value: "Ausgabe", label: "Ausgabe" }]} />
           <Field label="Betrag">
             <span className="ui-input-wrap">
@@ -122,7 +219,7 @@ export function TransactionFormDialog({ target, wallets, mayAttach, keyRef, onCl
             <input className="ui-input" placeholder="z. B. Sponsoring Schule" maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} />
           </Field>
           <div className="ui-field-grid">
-            <Field label="Kasse" span={type === "Einnahme" ? 2 : undefined} hint={editing ? "Die Kasse einer gebuchten Transaktion kann nicht geändert werden." : undefined}>
+            <Field label="Kasse" span={type === "Einnahme" ? 2 : undefined} hint={editing ? "Die Kasse einer Buchung kann nicht mehr geändert werden." : undefined}>
               <Select aria-label="Kasse" value={walletId} disabled={editing} onChange={setWalletId} options={wallets.map((wallet) => ({ value: wallet.id, label: wallet.name }))} />
             </Field>
             {type === "Ausgabe" ? (
@@ -141,12 +238,19 @@ export function TransactionFormDialog({ target, wallets, mayAttach, keyRef, onCl
               <ReceiptPicker file={receipt} onChange={setReceipt} disabled={saving} />
             </div>
           ) : null}
+          {warned ? (
+            <div ref={warning}>
+              <Alert tone="warning">
+                Diese Buchung gibt es schon: „{warned.booking.title}“, {formatEuro(warned.booking.amountMinor, { sign: "always" })}, vom {warned.booking.date.slice(0, 10).split("-").reverse().join(".")}. Wenn sie wirklich noch einmal vorkommt, speichere sie trotzdem.
+              </Alert>
+            </div>
+          ) : null}
           {error ? <Alert tone="danger">{error}</Alert> : null}
         </ModalBody>
         <ModalFooter>
-          <ModalCancel disabled={saving} />
-          <Button type="submit" variant="primary" disabled={saving} aria-busy={saving}>
-            {saving ? "Wird gespeichert …" : editing ? "Korrektur speichern" : "Hinzufügen"}
+          <ModalCancel disabled={saving || checking} />
+          <Button type="submit" variant="primary" disabled={saving || checking} aria-busy={saving || checking}>
+            {saving ? "Wird gespeichert …" : checking ? "Wird geprüft …" : editing ? "Korrektur speichern" : warned ? "Trotzdem hinzufügen" : "Hinzufügen"}
           </Button>
         </ModalFooter>
       </form>

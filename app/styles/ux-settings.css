@@ -1,0 +1,56 @@
+/* Einstellungen and Zeiträume (simplified). Owned by one agent; see the brief. Use tokens from tokens.css and the kit classes. */
+
+/* Einstellungen: every rule is a question, one line of effect, an example and who it concerns. */
+.settings-intro { display: grid; gap: 0.5rem; min-width: 0; }
+.settings-intro-title { margin: 0; font-size: var(--fs-title, 1.25rem); font-weight: var(--w-semibold); }
+.settings-intro p { margin: 0; color: var(--text-muted); line-height: 1.5; text-wrap: pretty; }
+.settings-intro-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.settings-ok { color: var(--success); font-size: var(--fs-callout); font-weight: var(--w-semibold); }
+
+.settings-item { display: grid; gap: 0.625rem; min-width: 0; padding: 1.25rem 0; border-top: 1px solid var(--rule); }
+.settings-item:first-child { padding-top: 0; border-top: 0; }
+.settings-item:last-child { padding-bottom: 0; }
+.settings-item-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.settings-item-title { margin: 0; font-size: var(--fs-body); font-weight: var(--w-semibold); line-height: 1.35; text-wrap: balance; }
+.settings-item-effect,
+.settings-item-example,
+.settings-item-who { margin: 0; line-height: 1.5; text-wrap: pretty; }
+.settings-item-effect { color: var(--text); }
+.settings-item-example,
+.settings-item-who { color: var(--text-muted); font-size: var(--fs-callout); }
+.settings-item-example { padding-left: 0.75rem; border-left: 2px solid var(--rule); }
+.settings-item-controls { display: grid; gap: 0.75rem; justify-items: start; min-width: 0; }
+.settings-switch { display: inline-flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; cursor: pointer; font-weight: var(--w-semibold); }
+.settings-amount { width: min(100%, 18rem); }
+
+.settings-rules { display: grid; gap: 0.5rem; margin: 0; padding-left: 1.25rem; line-height: 1.5; }
+
+.settings-changes { display: grid; gap: 0.875rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.settings-changes li { display: grid; gap: 0.25rem; padding-left: 0.75rem; border-left: 2px solid var(--rule); }
+.settings-changes li[data-loosens="true"] { border-left-color: var(--warning, currentColor); }
+.settings-changes b { font-weight: var(--w-semibold); }
+.settings-change-consequence { color: var(--text-muted); font-size: var(--fs-callout); line-height: 1.5; }
+.settings-confirm { display: flex; align-items: flex-start; gap: 0.75rem; min-height: 2.75rem; cursor: pointer; }
+
+/* Zeiträume: what the owner of a month has to do, in order. */
+.period-guide { display: grid; gap: 0.5rem; }
+.period-guide ol { display: grid; gap: 0.5rem; margin: 0; padding-left: 1.25rem; line-height: 1.5; }
+.period-guide li { text-wrap: pretty; }
+
+.period-checklist { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.period-checklist > li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; padding: 0.75rem 0; border-top: 1px solid var(--rule); }
+.period-checklist > li:first-child { border-top: 0; padding-top: 0; }
+.period-checklist-mark { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 999px; border: 1.5px solid var(--text-muted); color: var(--text-muted); font-size: 0.8rem; }
+.period-checklist > li[data-done="true"] .period-checklist-mark { border-color: var(--success); background: var(--success-bg); color: var(--success); }
+.period-checklist-copy { display: grid; gap: 0.125rem; min-width: 0; }
+.period-checklist-copy b { font-weight: var(--w-semibold); }
+.period-checklist-copy span { color: var(--text-muted); font-size: var(--fs-callout); line-height: 1.45; }
+
+@media (max-width: 767px) {
+  .period-checklist > li { grid-template-columns: auto minmax(0, 1fr); }
+  .period-checklist > li > :last-child { grid-column: 2; justify-self: start; }
+  .settings-amount { width: 100%; }
+}
+.period-checklist .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.period-guide ol { list-style: decimal; }
+.settings-rules { list-style: disc; }

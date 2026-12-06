@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, ReceiptText, Target } from "lucide-react";
+import { Plus, ReceiptText, Target, TrendingDown } from "lucide-react";
 import { LoadingCollection, LoadingStatus, LoadingText } from "@/components/ui/loading-state";
 import {
   Alert,
@@ -22,7 +22,13 @@ import {
   type HeroFact,
 } from "@/components/kit";
 import { useAccess } from "@/components/auth/AccessProvider";
+import { gettingStartedFlag } from "@/components/dashboard/device-flag";
+import { GettingStarted } from "@/components/dashboard/GettingStarted";
+import { StudentGuide } from "@/components/dashboard/StudentGuide";
 import { TodoCard } from "@/components/dashboard/TodoCard";
+import { useDeviceFlag } from "@/components/dashboard/use-device-flag";
+import { useSetupChecklist } from "@/components/dashboard/use-setup-progress";
+import type { SetupProgressResult } from "@/features/finance/actions/setup";
 import type { FinanceTodoResult } from "@/features/finance/actions/todo";
 import { useDashboardSnapshot, useFinanceTodo, type DashboardSnapshotResult } from "@/hooks/use-dashboard-snapshot";
 import { formatEuro } from "@/lib/ledger/format";
@@ -44,7 +50,7 @@ function fullDay(date: string | null) {
   return parseDay(date)?.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) ?? date;
 }
 
-export default function AdaptiveDashboardPage({ initialResult, initialTodo }: { initialResult?: DashboardSnapshotResult; initialTodo?: FinanceTodoResult }) {
+export default function AdaptiveDashboardPage({ initialResult, initialTodo, initialSetup }: { initialResult?: DashboardSnapshotResult; initialTodo?: FinanceTodoResult; initialSetup?: SetupProgressResult }) {
   const { snapshot: clientSnapshot, loading, error, retry } = useDashboardSnapshot(initialResult);
   /* Do not hydrate server error markup with a browser-only cached snapshot. */
   const snapshot = initialResult && !initialResult.ok && error ? null : clientSnapshot;
@@ -53,6 +59,8 @@ export default function AdaptiveDashboardPage({ initialResult, initialTodo }: { 
   const committee = can("viewOperationalTransactions");
   const [selectedWalletId, setSelectedWalletId] = useState<string | null>(null);
   const todo = useFinanceTodo(initialTodo, committee);
+  const setupHidden = useDeviceFlag(gettingStartedFlag);
+  const setup = useSetupChecklist({ initial: initialSetup, enabled: committee, wanted: !setupHidden, can });
 
   const transactions = snapshot?.transactions ?? [];
   const transactionCount = snapshot?.transactionCount ?? 0;
@@ -92,6 +100,12 @@ export default function AdaptiveDashboardPage({ initialResult, initialTodo }: { 
       })
     : [];
 
+  /* Nothing is booked before a register exists, so there is no balance, no ongoing work and no figure to show. */
+  const noRegister = committee && Boolean(snapshot) && cashWallets.length === 0;
+  const showTodo = committee && (Boolean(snapshot) || loading) && !noRegister;
+  /* While "Erste Schritte" is on screen it offers the first actions; the empty blocks below only explain. */
+  const guided = committee && !setupHidden && !setup.complete && setup.total > 0;
+
   const today = new Date().toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", weekday: "long", day: "numeric", month: "long" });
 
   return (
@@ -123,7 +137,7 @@ export default function AdaptiveDashboardPage({ initialResult, initialTodo }: { 
         </Alert>
       ) : null}
 
-      <div className="overview-top" data-todo={committee || undefined}>
+      <div className="overview-top" data-todo={showTodo || undefined}>
         <Hero
           label={
             !committee ? <span>Ergebnis</span> : cashWallets.length > 1 ? (
@@ -148,22 +162,27 @@ export default function AdaptiveDashboardPage({ initialResult, initialTodo }: { 
           }
           facts={publicFacts}
         >
+          {noRegister ? (
+            <p className="overview-hero-note">Legt zuerst eine Kasse an. Dann seht ihr hier, wie viel Geld darin ist.</p>
+          ) : null}
           {!snapshot || !committee || !cashWallet ? null : (
             <BalanceSpark
               points={balanceHistory({ walletId: cashWallet.id, balanceMinor: Number(cashWallet.balanceMinor), movements: cashWallet.historyMovements, today: todayIso(), days: SPARK_DAYS })}
             />
           )}
-          {!snapshot ? null : (
+          {!snapshot || noRegister ? null : (
             <Ratio
               a={{ label: "Einnahmen", amount: income, text: formatEuro(incomeMinor ?? "0") }}
               b={{ label: "Ausgaben", amount: expenses, text: formatEuro(expenseMinor ?? "0") }}
             />
           )}
         </Hero>
-        {committee && (snapshot || loading) ? (
+        {showTodo ? (
           <TodoCard items={todoItems} loading={!snapshot || todo.loading} incomplete={Boolean(snapshot) && todo.incomplete} onRetry={todo.retry} />
         ) : null}
       </div>
+
+      {committee ? <GettingStarted checklist={setup} /> : <StudentGuide />}
 
       {!snapshot && !loading ? null : (
       <div className="ui-split">
@@ -204,9 +223,17 @@ export default function AdaptiveDashboardPage({ initialResult, initialTodo }: { 
             ) : (
               <EmptyState
                 icon={<ReceiptText />}
-                title="Noch keine Transaktionen"
-                description="Die erste Einnahme oder Ausgabe erscheint hier."
-                action={can("createTransactions") ? <ButtonLink href="/dashboard/transactions" variant="primary">Transaktion erfassen</ButtonLink> : undefined}
+                title={noRegister ? "Noch keine Kasse" : "Noch nichts eingetragen"}
+                description={!committee
+                  ? "Sobald das Komitee Einnahmen oder Ausgaben einträgt, siehst du sie hier."
+                  : noRegister
+                    ? "Legt zuerst eine Kasse an. Danach könnt ihr Einnahmen und Ausgaben eintragen."
+                    : "Tragt die erste Einnahme ein, zum Beispiel einen Beitrag. Sie erscheint dann hier."}
+                action={guided ? undefined : noRegister && can("manageWallets") ? (
+                  <ButtonLink href="/dashboard/funds" variant="primary">Kasse hinzufügen</ButtonLink>
+                ) : !noRegister && can("createTransactions") ? (
+                  <ButtonLink href="/dashboard/transactions?neu=1" variant="primary">Einnahme erfassen</ButtonLink>
+                ) : undefined}
               />
             )}
           </LoadingCollection>
@@ -226,7 +253,17 @@ export default function AdaptiveDashboardPage({ initialResult, initialTodo }: { 
                   }))}
                 />
               ) : (
-                <p className="ui-muted">Noch keine Ausgaben erfasst.</p>
+                <EmptyState
+                  size="sm"
+                  icon={<TrendingDown />}
+                  title="Noch keine Ausgaben"
+                  description={committee
+                    ? "Sobald die erste Ausgabe eingetragen ist, seht ihr hier, wofür das Geld draufgeht."
+                    : "Sobald die erste Ausgabe eingetragen ist, siehst du hier, wofür das Geld draufgeht."}
+                  action={!guided && committee && !noRegister && can("createTransactions") ? (
+                    <ButtonLink href="/dashboard/transactions?neu=ausgabe">Ausgabe erfassen</ButtonLink>
+                  ) : undefined}
+                />
               )}
             </LoadingCollection>
           </Card>
@@ -252,8 +289,10 @@ export default function AdaptiveDashboardPage({ initialResult, initialTodo }: { 
                   size="sm"
                   icon={<Target />}
                   title="Noch kein Ziel"
-                  description="Legt fest, wofür ihr sammelt."
-                  action={can("manageGoals") ? <ButtonLink href="/dashboard/goals">Ziel anlegen</ButtonLink> : undefined}
+                  description={committee
+                    ? "Legt fest, wofür ihr sammelt, zum Beispiel die Abifahrt."
+                    : "Das Komitee hat noch kein Ziel angelegt."}
+                  action={!guided && can("manageGoals") ? <ButtonLink href="/dashboard/goals">Ziel hinzufügen</ButtonLink> : undefined}
                 />
               )}
             </LoadingCollection>

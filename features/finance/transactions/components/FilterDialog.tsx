@@ -36,7 +36,7 @@ export function FilterDialog({ value, receipts, onApply, onClose }: {
   }
 
   return (
-    <Dialog dialogClassName="finance-dialog" label="Transaktionen filtern" onClose={onClose}>
+    <Dialog dialogClassName="finance-dialog" label="Buchungen filtern" onClose={onClose}>
       <ModalHeader title="Filter" closeLabel="Filter schließen" />
       <ModalBody className="ui-form">
         <div className="ui-field-grid">

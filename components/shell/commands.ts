@@ -1,15 +1,15 @@
-import { ArrowDownLeft, ArrowUpRight, Banknote, Building2, ReceiptText, Target, Upload, type LucideIcon } from "lucide-react";
-import { visibleSections, workspaceNavigation, type NavViewer } from "@/components/presentation/navigation";
+import { ArrowDownLeft, ArrowUpRight, Banknote, Building2, Play, ReceiptText, Target, Upload, type LucideIcon } from "lucide-react";
+import { helpEntry, visibleSections, workspaceNavigation, type NavViewer } from "@/components/presentation/navigation";
 import type { Permission } from "@/features/auth/permissions";
 import { WORKSPACE_NAMES, type WorkspaceKey } from "@/features/workspaces/registry";
 
 /* What quick search can offer. Plain data and plain functions, so the rules are testable. */
 
-export type ViewAction = "privacy" | "theme" | "sidebar";
+export type ViewAction = "privacy" | "theme" | "sidebar" | "tour";
 
 export type Command = {
   id: string;
-  group: "Aktionen" | "Seiten" | "Ansicht";
+  group: "Aktionen" | "Seiten" | "Ansicht" | "Hilfe";
   label: string;
   /** Where it lives, shown beside the label and searched too. */
   detail?: string;
@@ -58,7 +58,15 @@ export function pageCommands(workspaces: ReadonlyArray<WorkspaceKey>, viewer: Na
     }));
     return [entry, ...below];
   })));
-  return [...actions, ...pages];
+  return [...actions, ...pages, ...helpCommands()];
+}
+
+/** Every signed-in person may read the help and start the tour; neither is a permission. */
+export function helpCommands(): Command[] {
+  return [
+    { id: "help:open", group: "Hilfe", label: "Hilfe öffnen", detail: "Erklärungen", icon: helpEntry.icon, keywords: helpEntry.keywords, href: helpEntry.href },
+    { id: "help:tour", group: "Hilfe", label: "Rundgang starten", detail: "Willkommens-Rundgang", icon: Play, keywords: "willkommen einführung erklärung anleitung tour start einstieg neu", run: "tour" },
+  ];
 }
 
 /** Lower case without umlaut trouble: "prüfung", "pruefung" and "prufung" all match. */
@@ -84,7 +92,7 @@ function rank(command: Command, query: string, tokens: string[]) {
   return 3;
 }
 
-const GROUPS: Command["group"][] = ["Aktionen", "Seiten", "Ansicht"];
+const GROUPS: Command["group"][] = ["Aktionen", "Seiten", "Ansicht", "Hilfe"];
 
 /** Every word must appear somewhere; better label matches come first, groups keep their order. */
 export function searchCommands(commands: ReadonlyArray<Command>, input: string): Command[] {

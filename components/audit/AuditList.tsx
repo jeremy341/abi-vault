@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronDown, Download, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, Download, Rows3, Search, SlidersHorizontal, Table2, X } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { Alert, Button, Card, DateField, EmptyState, Facts, Field, List, Row, Select, Status, type Tone } from "@/components/kit";
 import { buildAuditCsv } from "@/features/audit/csv";
-import { dayLabel, filterAuditRows, groupByDay } from "@/features/audit/filter";
+import { filterAuditRows, groupByDay } from "@/features/audit/filter";
+import { applyQuickFilters, QUICK_MINE, relativeDayLabel, type QuickChip } from "@/features/audit/quick";
 import { downloadCsv } from "./download";
 
 export type AuditListRow = {
@@ -33,10 +34,12 @@ export function AuditList({
   noun,
   headers,
   rows,
+  quick,
+  initialQuick,
+  today,
+  viewer,
   kindLabel,
   extraLabel,
-  findings,
-  initialFinding,
   emptyTitle,
   emptyDescription,
   csvName,
@@ -48,25 +51,32 @@ export function AuditList({
   noun: string;
   headers: ReadonlyArray<string>;
   rows: ReadonlyArray<AuditListRow>;
+  /** The quick filters shown as buttons. "week" and "mine" are handled here; any other key is a check on the row. */
+  quick: ReadonlyArray<QuickChip>;
+  /** A quick filter chosen by the address, for example from a line of the overview. */
+  initialQuick?: string;
+  /** Today in Berlin (yyyy-mm-dd), from the server, so the first render matches the server markup. */
+  today: string;
+  /** The viewer's own name as the lists show it. Without it "Nur ich" is not offered. */
+  viewer?: string;
   kindLabel: string;
   extraLabel?: string;
-  /** Checks the overview links to, by their address key. */
-  findings?: Readonly<Record<string, string>>;
-  initialFinding?: string;
   emptyTitle: string;
   emptyDescription: string;
   csvName: string;
   capped?: boolean;
   incomplete?: boolean;
 }) {
+  const chips = useMemo(() => quick.filter((chip) => chip.key !== QUICK_MINE || Boolean(viewer)), [quick, viewer]);
   const [query, setQuery] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [kind, setKind] = useState("");
   const [person, setPerson] = useState("");
   const [extra, setExtra] = useState("");
-  const [finding, setFinding] = useState(initialFinding && findings?.[initialFinding] ? initialFinding : "");
+  const [active, setActive] = useState<string[]>(() => (initialQuick && chips.some((chip) => chip.key === initialQuick) ? [initialQuick] : []));
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [asTable, setAsTable] = useState(false);
   const [shown, setShown] = useState(FIRST);
   const [openId, setOpenId] = useState("");
   const filterId = useId();
@@ -75,13 +85,13 @@ export function AuditList({
   const people = useMemo(() => sorted(rows.map((row) => row.person)), [rows]);
   const extras = useMemo(() => sorted(rows.map((row) => row.extra ?? "")), [rows]);
   const filtered = useMemo(
-    () => filterAuditRows(rows, { query, from, to, kind, person, extra, finding }),
-    [extra, finding, from, kind, person, query, rows, to],
+    () => applyQuickFilters(filterAuditRows(rows, { query, from, to, kind, person, extra }), active, { today, viewer }),
+    [active, extra, from, kind, person, query, rows, to, today, viewer],
   );
   const dayTotals = useMemo(() => new Map(groupByDay(filtered).map((group) => [group.day, group.rows.length])), [filtered]);
   const groups = groupByDay(filtered.slice(0, shown));
   const chosen = [from, to, kind, person, extra].filter(Boolean).length;
-  const narrowed = Boolean(chosen || query.trim() || finding);
+  const narrowed = Boolean(chosen || query.trim() || active.length);
 
   /* Any change starts again at the newest entries. */
   const choose = (apply: (value: string) => void) => (value: string) => {
@@ -89,10 +99,15 @@ export function AuditList({
     setShown(FIRST);
   };
 
-  function clearFinding() {
-    setFinding("");
+  function leaveAddressFilter() {
+    /* A filter that came from the address stops being "the address" as soon as the person changes it. */
+    if (initialQuick && window.location.search) window.history.replaceState(null, "", window.location.pathname);
+  }
+
+  function toggle(key: string) {
+    setActive((current) => (current.includes(key) ? current.filter((item) => item !== key) : [...current, key]));
     setShown(FIRST);
-    window.history.replaceState(null, "", window.location.pathname);
+    leaveAddressFilter();
   }
 
   function reset() {
@@ -102,7 +117,9 @@ export function AuditList({
     setKind("");
     setPerson("");
     setExtra("");
-    clearFinding();
+    setActive([]);
+    setShown(FIRST);
+    leaveAddressFilter();
   }
 
   const choice = (name: string, value: string, apply: (value: string) => void, values: ReadonlyArray<string>) => (
@@ -127,15 +144,33 @@ export function AuditList({
           <Search aria-hidden="true" />
           <input className="ui-input" type="search" aria-label={`${noun} durchsuchen`} placeholder="Suchen …" value={query} onChange={(event) => { setQuery(event.target.value); setShown(FIRST); }} />
         </label>
-        <Button className="audit-filter-toggle" aria-expanded={filtersOpen} aria-controls={filterId} onClick={() => setFiltersOpen((open) => !open)}>
-          <SlidersHorizontal aria-hidden="true" /> {chosen ? `Filter (${chosen})` : "Filter"}
-        </Button>
         <Button
           onClick={() => downloadCsv(csvName, buildAuditCsv(headers, filtered.map((row) => row.cells)))}
           disabled={!filtered.length}
+          aria-label={`${noun} herunterladen (CSV-Datei)`}
+          title="Lädt die angezeigten Einträge als CSV-Datei herunter. Du kannst sie mit Excel öffnen."
         >
-          <Download aria-hidden="true" /> CSV
+          <Download aria-hidden="true" /> Herunterladen
         </Button>
+      </div>
+
+      <div className="audit-quick">
+        <div className="ui-chips" role="group" aria-label="Schnellfilter">
+          {chips.map((chip) => (
+            <button key={chip.key} type="button" aria-pressed={active.includes(chip.key)} title={chip.hint} onClick={() => toggle(chip.key)}>
+              {chip.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="audit-more-toggle"
+            aria-expanded={filtersOpen}
+            aria-controls={filterId}
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            <SlidersHorizontal aria-hidden="true" /> {chosen ? `Mehr Filter (${chosen})` : "Mehr Filter"}
+          </button>
+        </div>
       </div>
 
       <div id={filterId} className="audit-filters" data-open={filtersOpen || undefined} data-columns={extraLabel ? 5 : 4}>
@@ -147,79 +182,94 @@ export function AuditList({
       </div>
 
       <div className="audit-result">
-        {finding ? (
-          <button type="button" className="audit-finding-chip" onClick={clearFinding}>
-            <span>{findings?.[finding]}</span>
-            <X aria-hidden="true" />
-            <span className="sr-only">Prüfpunkt nicht mehr filtern</span>
-          </button>
-        ) : null}
         <p className="audit-result-count" role="status">
           {narrowed ? `${number(filtered.length)} von ${number(rows.length)} ${noun}` : `${number(rows.length)} ${noun}`}
         </p>
-        {narrowed ? <Button size="sm" variant="ghost" onClick={reset}>Zurücksetzen</Button> : null}
+        {narrowed ? (
+          <Button size="sm" variant="ghost" onClick={reset}>
+            <X aria-hidden="true" /> Filter zurücksetzen
+          </Button>
+        ) : null}
+        <div className="audit-view-toggle" role="group" aria-label="Darstellung">
+          <button type="button" aria-pressed={!asTable} onClick={() => setAsTable(false)}><Rows3 aria-hidden="true" /> Liste</button>
+          <button type="button" aria-pressed={asTable} onClick={() => setAsTable(true)}><Table2 aria-hidden="true" /> Tabelle</button>
+        </div>
       </div>
 
-      {capped ? <Alert tone="warning">Geladen sind die neuesten {number(rows.length)} Einträge. Ältere fehlen hier und im Export.</Alert> : null}
-      {incomplete ? <Alert tone="warning">Sehr viele Einträge tragen denselben Zeitpunkt. Ein Teil davon fehlt hier und im Export.</Alert> : null}
+      {capped ? (
+        <Alert tone="warning">
+          Die Liste zeigt die neuesten {number(rows.length)} Einträge. Ältere Einträge fehlen hier und im Download, damit die Seite schnell bleibt.
+        </Alert>
+      ) : null}
+      {incomplete ? (
+        <Alert tone="warning">
+          Ein Teil der Einträge fehlt hier und im Download. Der Grund: Sehr viele Einträge wurden in genau derselben Sekunde gespeichert, zum Beispiel wenn viele Dinge auf einmal geändert wurden. Von diesen Einträgen kann die Liste nicht alle abrufen.
+        </Alert>
+      ) : null}
 
       <Card flush clip aria-label={label}>
         {filtered.length ? (
           <>
-            <div className="audit-list-view">
-            {groups.map((group) => (
-              <section className="audit-day" key={group.day}>
-                <h2 className="audit-day-head">
-                  <span>{dayLabel(group.day)}</span>
-                  <span>{number(dayTotals.get(group.day) ?? group.rows.length)}</span>
-                </h2>
-                <List>
-                  {group.rows.map((row) => {
-                    const open = openId === row.id;
-                    return (
-                      <div className="audit-item" key={row.id}>
-                        <Row
-                          className="ui-row-wrap"
-                          title={row.title}
-                          subtitle={row.subtitle}
-                          aria-expanded={open}
-                          onClick={() => setOpenId(open ? "" : row.id)}
-                          trailing={
-                            <>
-                              <span className="audit-item-figures">
-                                {row.amount ? <span className="ui-amount" data-tone={row.amount.incoming ? "in" : undefined}>{row.amount.text}</span> : null}
-                                {row.status ? <Status tone={row.status.tone}>{row.status.label}</Status> : null}
-                              </span>
-                              <ChevronDown className="audit-item-chevron" aria-hidden="true" size={16} />
-                            </>
-                          }
-                        />
-                        {open ? (
-                          <div className="audit-item-details">
-                            <Facts items={headers.map((header, index) => ({ label: header, value: row.cells[index] || "–" }))} />
+            <div className="audit-views" data-view={asTable ? "table" : "list"}>
+              <div className="audit-list-view">
+                <p className="audit-hint">Tippe auf einen Eintrag, um Details anzuzeigen.</p>
+                {groups.map((group) => (
+                  <section className="audit-day" key={group.day}>
+                    <h2 className="audit-day-head">
+                      <span>{relativeDayLabel(group.day, today)}</span>
+                      <span>{number(dayTotals.get(group.day) ?? group.rows.length)} {(dayTotals.get(group.day) ?? group.rows.length) === 1 ? "Eintrag" : "Einträge"}</span>
+                    </h2>
+                    <List>
+                      {group.rows.map((row) => {
+                        const open = openId === row.id;
+                        return (
+                          <div className="audit-item" key={row.id}>
+                            <Row
+                              className="ui-row-wrap"
+                              title={row.title}
+                              subtitle={row.subtitle}
+                              aria-expanded={open}
+                              onClick={() => setOpenId(open ? "" : row.id)}
+                              trailing={
+                                <>
+                                  <span className="audit-item-figures">
+                                    {row.amount ? <span className="ui-amount" data-tone={row.amount.incoming ? "in" : undefined}>{row.amount.text}</span> : null}
+                                    {row.status ? <Status tone={row.status.tone}>{row.status.label}</Status> : null}
+                                  </span>
+                                  <span className="audit-item-more">
+                                    <span className="audit-item-more-text">{open ? "Details ausblenden" : "Details anzeigen"}</span>
+                                    <ChevronDown className="audit-item-chevron" aria-hidden="true" size={16} />
+                                  </span>
+                                </>
+                              }
+                            />
+                            {open ? (
+                              <div className="audit-item-details">
+                                <Facts items={headers.map((header, index) => ({ label: header, value: row.cells[index] || "–" }))} />
+                              </div>
+                            ) : null}
                           </div>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </List>
-              </section>
-            ))}
-            </div>
-            <div className="audit-table-desktop ui-table-wrap">
-              <table className="ui-table audit-table">
-                <caption className="sr-only">{label}</caption>
-                <thead>
-                  <tr>{headers.map((header) => <th key={header} scope="col">{header}</th>)}</tr>
-                </thead>
-                <tbody>
-                  {filtered.slice(0, shown).map((row) => (
-                    <tr key={row.id}>
-                      {headers.map((header, index) => <td key={`${row.id}-${header}`} data-label={header}>{row.cells[index] || "–"}</td>)}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                        );
+                      })}
+                    </List>
+                  </section>
+                ))}
+              </div>
+              <div className="audit-table-desktop ui-table-wrap">
+                <table className="ui-table audit-table">
+                  <caption className="sr-only">{label}</caption>
+                  <thead>
+                    <tr>{headers.map((header) => <th key={header} scope="col">{header}</th>)}</tr>
+                  </thead>
+                  <tbody>
+                    {filtered.slice(0, shown).map((row) => (
+                      <tr key={row.id}>
+                        {headers.map((header, index) => <td key={`${row.id}-${header}`} data-label={header}>{row.cells[index] || "–"}</td>)}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
             {filtered.length > shown ? (
               <div className="ui-card-more">
@@ -230,7 +280,7 @@ export function AuditList({
             ) : null}
           </>
         ) : (
-          <EmptyState title="Keine passenden Einträge" description="Passe Suche oder Filter an." size="sm" action={<Button size="sm" onClick={reset}>Zurücksetzen</Button>} />
+          <EmptyState title="Keine passenden Einträge" description="Nimm einen Filter heraus oder ändere die Suche." size="sm" action={<Button size="sm" onClick={reset}>Filter zurücksetzen</Button>} />
         )}
       </Card>
     </>

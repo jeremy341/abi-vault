@@ -47,15 +47,15 @@ export function AdminDashboard() {
   }
 
   return (
-    <Page title="Zugänge" description="Personen sperren oder bannen und nachsehen, wer was geändert hat." width="narrow" aria-busy={!members && !failed}>
-      {failed ? <Alert tone="danger">Die Zugänge konnten nicht geladen werden. Ist die Datenbank auf dem neuesten Stand?</Alert> : null}
+    <Page title="Zugänge" description="Hier sperrst du Zugänge, zum Beispiel wenn jemand Mist baut oder die Klasse verlässt. Und du siehst, wer was geändert hat." width="narrow" aria-busy={!members && !failed}>
+      {failed ? <Alert tone="danger">Die Zugänge konnten nicht geladen werden. Lade die Seite neu. Wenn es wieder nicht klappt, sag einem Admin Bescheid.</Alert> : null}
       {notice ? <Alert tone="success">{notice}</Alert> : null}
 
       <Tabs
-        label="Ansicht"
+        label="Was möchtest du tun?"
         value={view}
         onChange={setView}
-        items={[{ value: "access", label: "Sperren", count: restricted.length || undefined }, { value: "log", label: "Protokoll" }]}
+        items={[{ value: "access", label: "Zugang sperren", count: restricted.length || undefined }, { value: "log", label: "Wer hat was geändert?" }]}
       />
 
       {view === "log" ? (
@@ -64,8 +64,8 @@ export function AdminDashboard() {
         failed ? null : <Card flush><SkeletonRows rows={4} label="Wird geladen…" /></Card>
       ) : (
         <>
-          <Card title="Zugang einschränken">
-            <Field label="Person" hint="Zeigt, was die Person erfasst hat, und lässt dich sie sperren oder bannen.">
+          <Card title="Zugang sperren" description="Eine gesperrte Person sieht nur noch einen Hinweis mit deinem Grund und kann nichts mehr ansehen oder ändern. Was sie schon eingetragen hat, bleibt erhalten. Du kannst die Sperre jederzeit wieder aufheben.">
+            <Field label="Person" hint="Du siehst zuerst, was die Person eingetragen hat. Gesperrt wird erst, wenn du es bestätigst.">
               <SearchSelect
                 aria-label="Person"
                 value=""
@@ -80,7 +80,7 @@ export function AdminDashboard() {
             </Field>
           </Card>
 
-          <Card title="Gerade eingeschränkt" flush clip>
+          <Card title="Gerade gesperrt" flush clip>
             {restricted.length ? (
               <List>
                 {restricted.map(({ member, restriction }) => (
@@ -96,20 +96,20 @@ export function AdminDashboard() {
                 ))}
               </List>
             ) : (
-              <EmptyState size="sm" icon={<LockOpen />} title="Niemand ist gesperrt oder gebannt" />
+              <EmptyState size="sm" icon={<LockOpen />} title="Niemand ist gesperrt" description="Alle, die dabei sind, haben gerade Zugang." />
             )}
           </Card>
 
           {past.length ? (
-            <Card title="Frühere Maßnahmen" flush clip>
+            <Card title="Früher gesperrt" flush clip>
               <List>
                 {past.map(({ member, item }) => (
                   <Row
                     key={item.id}
                     className="ui-row-wrap"
                     onClick={() => openMember(member.id)}
-                    title={`${member.name}: ${item.kind === "banned" ? "Bann" : "Sperre"} vom ${shortDay(item.createdAt)}`}
-                    subtitle={`${item.reason} · ${item.liftedAt ? `aufgehoben von ${item.liftedBy ?? "Unbekannt"}` : "abgelaufen"}`}
+                    title={`${member.name}: ${item.kind === "banned" ? "Dauerhafte Sperre" : "Sperre"} vom ${shortDay(item.createdAt)}`}
+                    subtitle={`${item.reason} · ${item.liftedAt ? `aufgehoben von ${item.liftedBy ?? "Unbekannt"}` : "von selbst abgelaufen"}`}
                   />
                 ))}
               </List>

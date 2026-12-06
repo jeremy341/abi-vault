@@ -78,7 +78,7 @@ export default function SponsoringTeamPage({ initialData }: { initialData: Spons
   }
 
   return (
-    <Page className="sponsor-team-page" title="Team" eyebrow="Sponsoring" aria-busy={loading}>
+    <Page className="sponsor-team-page" title="Team" eyebrow="Sponsoring" description="Hier seht ihr, wer im Sponsoring-Team mitarbeitet und was jede Person hier tun darf." aria-busy={loading}>
       {error ? <Alert tone="danger" action={<Button size="sm" onClick={load}>Erneut laden</Button>}>{error}</Alert> : null}
       {notice ? <Alert>{notice}</Alert> : null}
 

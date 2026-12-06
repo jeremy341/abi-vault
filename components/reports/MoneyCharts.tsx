@@ -62,13 +62,13 @@ export function CashflowChart({ data }: { data: ReadonlyArray<{ month: string; i
 }
 
 /** The money in all registers at the end of each month. */
-export function BalanceChart({ data }: { data: ReadonlyArray<{ month: string; balance: number }> }) {
+export function BalanceChart({ data, aspectRatio = "2 / 1" }: { data: ReadonlyArray<{ month: string; balance: number }>; aspectRatio?: string }) {
   /* The chart needs dates; the labels under it are the month names themselves. */
   const rows = data.map((row, index) => ({ date: new Date(2000, index, 1), label: row.month, balance: row.balance }));
   const labels = rows.map((row) => row.label.split(" ")[0]);
   return (
     <div className="ui-chartbox" role="img" aria-label="Flächendiagramm: Kassenbestand je Monat. Die Werte stehen in der Tabelle darunter.">
-      <AreaChart data={rows} xDataKey="date" aspectRatio="2 / 1" margin={{ left: 56, right: 12, top: 12, bottom: 28 }}>
+      <AreaChart data={rows} xDataKey="date" aspectRatio={aspectRatio} margin={{ left: 56, right: 12, top: 12, bottom: 28 }}>
         <Grid horizontal />
         <Area dataKey="balance" fill="var(--ink)" stroke="var(--ink)" fillOpacity={0.16} strokeWidth={2} />
         <YAxis formatValue={axisEuro} />

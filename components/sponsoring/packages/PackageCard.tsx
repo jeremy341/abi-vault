@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ChevronDown, ChevronUp, Pencil } from "lucide-react";
+import { Archive, ChevronDown, ChevronUp, FileText, Pencil } from "lucide-react";
 import { useState } from "react";
 import { Badge, Button, Card, Facts } from "@/components/kit";
 import type { SponsorPackage } from "@/features/sponsoring/actions/packages";
@@ -17,6 +17,7 @@ export function PackageCard({
   onEdit,
   onMove,
   onArchive,
+  onOffer,
 }: {
   packageItem: SponsorPackage;
   companyCount: number | null;
@@ -28,6 +29,8 @@ export function PackageCard({
   onEdit: () => void;
   onMove: (direction: "up" | "down") => void;
   onArchive: () => void;
+  /** Present when the person may write offers: opens the printable offer for this package. */
+  onOffer?: () => void;
 }) {
   const [confirmArchive, setConfirmArchive] = useState(false);
   const archived = packageItem.archivedAt !== null;
@@ -37,8 +40,9 @@ export function PackageCard({
       className="sponsor-package-card"
       title={<span className="sponsor-package-title">{packageItem.name}{archived ? <Badge tone="warning">Archiviert</Badge> : null}</span>}
       description={<span className="sponsor-package-price">{euroOrDash(packageItem.amountMinor)}</span>}
-      footer={canManage && !archived ? (
+      footer={(canManage || onOffer) && !archived ? (
         <div className="sponsor-package-actions" aria-label={`Aktionen für ${packageItem.name}`}>
+          {canManage ? <>
           <Button
             size="sm"
             variant="ghost"
@@ -73,6 +77,8 @@ export function PackageCard({
           >
             <Archive aria-hidden="true" /> {confirmArchive ? "Wirklich archivieren?" : "Archivieren"}
           </Button>
+          </> : null}
+          {onOffer ? <Button size="sm" variant="secondary" aria-label={`Angebot mit ${packageItem.name} erstellen`} disabled={pending} onClick={onOffer}><FileText aria-hidden="true" /> Angebot</Button> : null}
         </div>
       ) : undefined}
     >

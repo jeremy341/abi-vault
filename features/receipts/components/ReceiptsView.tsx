@@ -17,8 +17,10 @@ import { formatEuro } from "@/lib/ledger/format";
 import { groupByMonth } from "@/lib/ledger/group";
 import { todayIso } from "@/lib/ui/calendar";
 import { archiveReceipt } from "../actions/receipts";
+import { walkthroughSummary } from "../logic/walkthrough";
 import { filterReceipts, receiptStatus, receiptView, RECEIPT_PERIODS, RECEIPT_STATUSES, reviewQueue, type ReceiptPeriod, type ReceiptStatus, type ReceiptView } from "../logic/library";
 import { MissingReceipts } from "./MissingReceipts";
+import { ReceiptWalkthrough } from "./ReceiptWalkthrough";
 import { ReceiptFormDialog, type EditableReceipt } from "./ReceiptFormDialog";
 import { reviewedStatus, useReceiptReview, type ReviewSubject } from "./use-receipt-review";
 
@@ -75,6 +77,7 @@ export function ReceiptsView() {
   const [archiveError, setArchiveError] = useState("");
   const [archiving, setArchiving] = useState(false);
   const [notice, setNotice] = useState("");
+  const [walking, setWalking] = useState(false);
   const archiveKey = useRef("");
 
   /* Only expenses without an approved receipt, so the tab can say how many are open. */
@@ -202,6 +205,7 @@ export function ReceiptsView() {
     <Page
       className="ledger-page"
       title="Belege"
+      description={mayUpload ? "Hier liegen die Belege zu euren Buchungen. Fotografiere einen Kassenbon und hänge ihn an die passende Buchung." : "Hier liegen die Belege zu euren Buchungen."}
       aria-busy={loading}
       actions={mayUpload ? (
         <Button variant="primary" onClick={openUpload}>
@@ -230,6 +234,7 @@ export function ReceiptsView() {
         <MissingReceipts
           feed={missing}
           mayUpload={mayUpload}
+          onWalkthrough={mayUpload ? () => { setNotice(""); setWalking(true); } : undefined}
           canDecide={(booking) => mayReview && !booking.needsOtherReviewer}
           onAttached={(booking) => { setNotice(`Der Beleg zu „${booking.title}“ wartet auf die Prüfung.`); reload(); }}
           onReview={(booking) => {
@@ -308,6 +313,19 @@ export function ReceiptsView() {
           editing={form.editing}
           onClose={() => setForm(null)}
           onSaved={(message) => { setForm(null); setNotice(message); reload(); }}
+        />
+      ) : null}
+
+      {walking ? (
+        <ReceiptWalkthrough
+          mayUpload={mayUpload}
+          onClose={(result) => {
+            setWalking(false);
+            if (result.uploaded) {
+              setNotice(walkthroughSummary({ ...result, remaining: 0 }));
+              reload();
+            }
+          }}
         />
       ) : null}
 

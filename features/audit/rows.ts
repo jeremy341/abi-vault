@@ -1,6 +1,7 @@
 import type { AuditListRow } from "@/components/audit/AuditList";
 import type { AuditCashCount, AuditLogEntry, AuditReceipt, AuditTransaction } from "./actions";
 import { formatAuditAction, formatAuditDate, formatAuditMoney, formatAuditTableName, formatPeriodStatus, formatReceiptStatus } from "./format";
+import { describeLogEntry, isRemoval } from "./log-text";
 
 export const MISSING_RECEIPT_LABEL = {
   threshold: "Ausgaben ab Beleggrenze ohne freigegebenen Beleg",
@@ -30,7 +31,7 @@ export function transactionRow(item: AuditTransaction, threshold: string | null 
     kind: transactionType(item.type),
     person: item.createdByName,
     extra: status,
-    findings: missing ? ["ohne-beleg"] : [],
+    findings: [missing ? "ohne-beleg" : "", item.corrected ? "geaendert" : ""].filter(Boolean),
     cells: [
       formatAuditDate(item.date),
       item.title,
@@ -74,7 +75,9 @@ export function receiptRow(item: AuditReceipt): AuditListRow {
     ],
     title: item.fileName,
     subtitle: [`Von ${item.uploadedByName}`, item.reviewedByName ? `geprüft von ${item.reviewedByName}` : "", item.archived ? "Archiviert" : ""].filter(Boolean).join(" · "),
-    status: item.samePersonApproval ? { label: "Selbst freigegeben", tone: "warning" } : { label: status, tone: waiting ? "warning" : undefined },
+    status: item.samePersonApproval
+      ? { label: "Selbst freigegeben", tone: "warning" }
+      : { label: waiting ? "Wartet auf Prüfung" : status, tone: waiting ? "warning" : undefined },
   };
 }
 
@@ -84,7 +87,7 @@ export function cashCountRow(item: AuditCashCount): AuditListRow {
   return {
     id: item.id,
     date: item.countedAt,
-    kind: differs ? "Mit Abweichung" : "Ohne Abweichung",
+    kind: differs ? "Mit Unterschied" : "Ohne Unterschied",
     person: item.countedByName,
     findings: differs ? ["abweichung"] : [],
     cells: [
@@ -96,23 +99,34 @@ export function cashCountRow(item: AuditCashCount): AuditListRow {
       item.countedByName,
     ],
     title: item.walletName,
-    subtitle: `Gezählt ${formatAuditMoney(item.countedAmountMinor)} · Buchbestand ${formatAuditMoney(item.bookAmountMinor)} · ${item.countedByName}`,
+    subtitle: `${formatAuditMoney(item.countedAmountMinor)} gezählt · laut Buchungen ${formatAuditMoney(item.bookAmountMinor)} · von ${item.countedByName}`,
     amount: differs ? { text: difference } : undefined,
-    status: differs ? { label: "Abweichung", tone: "warning" } : { label: "Stimmt" },
+    status: differs ? { label: "Unterschied", tone: "warning" } : { label: "Stimmt" },
   };
 }
 
 export function logRow(item: AuditLogEntry): AuditListRow {
   const action = formatAuditAction(item.action);
   const area = formatAuditTableName(item.tableName);
+  const sentence = describeLogEntry(item);
+  const reasonGiven = Boolean(item.reason);
   return {
     id: item.id,
     date: item.createdAt,
     kind: action,
     person: item.actorName,
     extra: area,
-    cells: [formatAuditDate(item.createdAt, true), area, action, item.summary, item.actorName, item.reason ?? "–"],
-    title: item.summary,
-    subtitle: [`${timeOfDay(item.createdAt)} Uhr`, item.actorName, action, item.reason].filter(Boolean).join(" · "),
+    findings: isRemoval(item.action) ? ["geloescht"] : [],
+    cells: [
+      formatAuditDate(item.createdAt, true),
+      sentence,
+      area,
+      action,
+      item.summary,
+      item.actorName,
+      reasonGiven ? "Angegeben (der Text bleibt verborgen)" : "–",
+    ],
+    title: sentence,
+    subtitle: [`${timeOfDay(item.createdAt)} Uhr`, reasonGiven ? "mit Begründung" : ""].filter(Boolean).join(" · "),
   };
 }

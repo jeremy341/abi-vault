@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronsUpDown, Eye, EyeOff, MoreHorizontal, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun } from "lucide-react";
+import { Check, ChevronDown, ChevronsUpDown, CircleHelp, Eye, EyeOff, MoreHorizontal, Moon, PanelLeftClose, PanelLeftOpen, Play, Search, Sun } from "lucide-react";
 import AccountMenu from "@/components/account/AccountMenu";
 import { useProfileHandoff } from "@/components/account/use-profile-handoff";
 import { AbiMark } from "@/components/AbiMark";
@@ -16,6 +16,8 @@ import {
   createNavigationPrefetcher,
   currentOf,
   dockSections,
+  helpEntry,
+  isHelpPath,
   locate,
   visibleSections,
   workspaceNavigation,
@@ -23,6 +25,8 @@ import {
   type NavTab,
   type VisibleSection,
 } from "@/components/presentation/navigation";
+import OnboardingTour from "@/components/onboarding/OnboardingTour";
+import { OVERLAY_SELECTOR, requestTour } from "@/components/onboarding/tour-events";
 import { SectionTabsProvider, type SectionTabsState } from "@/components/presentation/SectionTabs";
 import CommandPalette from "@/components/shell/CommandPalette";
 import { pageCommands, type Command } from "@/components/shell/commands";
@@ -89,6 +93,33 @@ function PrivacyToggle({ pressed }: { pressed: boolean }) {
       <span className="shell-row-label">Beträge verbergen</span>
       <span className="shell-row-state" aria-hidden="true">{pressed ? "An" : "Aus"}</span>
     </button>
+  );
+}
+
+/**
+ * "Hilfe und Rundgang" in the sidebar foot: the help page, or the welcome tour once more.
+ * One entry, so the foot stays short; the choice opens as a small menu.
+ */
+function HelpMenu({ pathname, rail, prefetchRoute }: { pathname: string; rail: boolean; prefetchRoute: Prefetch }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const onHelp = isHelpPath(pathname);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger ref={trigger} className="shell-row shell-help" data-active={onHelp || undefined} aria-label="Hilfe und Rundgang" title="Hilfe und Rundgang">
+        <CircleHelp aria-hidden="true" />
+        <span className="shell-row-label">Hilfe und Rundgang</span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side={rail ? "right" : "top"} align="start" className="shell-switch-menu shell-help-menu" aria-label="Hilfe und Rundgang">
+        <DropdownMenuItem render={<Link {...intent(prefetchRoute, helpEntry.href)} aria-current={onHelp ? "page" : undefined} />}>
+          <CircleHelp aria-hidden="true" />
+          <span>Hilfe öffnen</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => requestTour(trigger.current)}>
+          <Play aria-hidden="true" />
+          <span>Rundgang starten</span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -180,6 +211,7 @@ function SideNavigation({ sidebar, privacy, openSearch, active, workspaces, ...w
       </div>
       <div className="shell-side-end">
         <PrivacyToggle pressed={privacy} />
+        <HelpMenu pathname={where.pathname} rail={rail} prefetchRoute={where.prefetchRoute} />
         <AccountFoot placement="sidebar" />
       </div>
     </aside>
@@ -253,10 +285,12 @@ function PhoneNavigation({ pathname, sections, currentKey, currentHref, privacy,
   const grouped = more.filter((section) => section.tabs.length > 1);
   const single = more.filter((section) => section.tabs.length === 1);
   const otherWorkspaces = workspaces.filter((workspace) => workspace.key !== active);
-  const sheetActive = more.some((section) => section.key === currentKey);
+  const onHelp = isHelpPath(pathname);
+  const sheetActive = more.some((section) => section.key === currentKey) || onHelp;
+  const helpTab: NavTab = { label: helpEntry.label, href: helpEntry.href, icon: helpEntry.icon, permission: "viewTransparency" };
   const moreLabel = ["Mehr", sheetActive ? "aktueller Bereich" : null, privacy ? "Beträge verborgen" : null].filter(Boolean).join(", ");
   const link = (tab: NavTab) => (
-    <SheetLink key={tab.href} tab={tab} pathname={pathname} current={tab.href === currentHref} prefetchRoute={prefetchRoute} onNavigate={closeForNavigation} />
+    <SheetLink key={tab.href} tab={tab} pathname={pathname} current={tab.href === currentHref || (onHelp && tab.href === helpEntry.href)} prefetchRoute={prefetchRoute} onNavigate={closeForNavigation} />
   );
 
   return (
@@ -313,6 +347,15 @@ function PhoneNavigation({ pathname, sections, currentKey, currentHref, privacy,
                 ))}
               </nav>
             )}
+            <nav className="shell-nav" aria-label="Hilfe und Rundgang">
+              <h3 className="shell-sheet-section">Hilfe und Rundgang</h3>
+              <div className="shell-sheet-links">
+                {link(helpTab)}
+                <button type="button" className="shell-link" onClick={() => closeSheetThen(() => requestTour(triggerRef.current))}>
+                  <Play aria-hidden="true" /><span>Rundgang starten</span>
+                </button>
+              </div>
+            </nav>
             <div className="shell-sheet-end">
               <PrivacyToggle pressed={privacy} />
               <AccountFoot placement="sheet" closeSheetForProfile={closeSheetThen} />
@@ -324,7 +367,7 @@ function PhoneNavigation({ pathname, sections, currentKey, currentHref, privacy,
   );
 }
 
-const MODAL = ".ui-dialog-overlay, .ui-sheet-content, .cl-modalBackdrop, .av-account-dialog-overlay";
+const MODAL = OVERLAY_SELECTOR;
 
 function isTyping(target: EventTarget | null) {
   return target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select"));
@@ -372,11 +415,13 @@ function useQuickSearch({ pathname, phone, privacy, sidebar, showReimbursements 
     if (command.run === "privacy") togglePrivacy();
     else if (command.run === "theme") toggleTheme();
     else if (command.run === "sidebar") toggleSidebar();
+    /* Wait until search has played its exit motion and handed focus back; the tour then remembers where to return. */
+    else if (command.run === "tour") window.setTimeout(() => requestTour(), 280);
     else if (command.href) {
       if (command.href !== pathname) router.push(command.href);
       if (command.press) press({ href: command.href, press: command.press });
       /* After the dialog has handed focus back, move it on to the page. An action opens its own dialog. */
-      else if (command.group === "Seiten") window.setTimeout(() => document.getElementById("dashboard-content")?.focus({ preventScroll: true }), 60);
+      else if (command.group === "Seiten" || command.group === "Hilfe") window.setTimeout(() => document.getElementById("dashboard-content")?.focus({ preventScroll: true }), 60);
     }
   }
 
@@ -394,7 +439,12 @@ export default function ResponsiveDashboardShell({ children, showReimbursements 
   const { sidebar, privacy } = useShellPreferences();
   const { openSearch, palette } = useQuickSearch({ pathname, phone: mode === "phone", privacy, sidebar, showReimbursements });
 
-  const active = workspaceOfPath(pathname);
+  /* The help page belongs to no workspace: the menu stays the one the person came from. */
+  const pathWorkspace = workspaceOfPath(pathname);
+  const [lastWorkspace, setLastWorkspace] = useState<WorkspaceKey>(pathWorkspace);
+  const onHelp = isHelpPath(pathname);
+  if (!onHelp && lastWorkspace !== pathWorkspace) setLastWorkspace(pathWorkspace);
+  const active = onHelp ? lastWorkspace : pathWorkspace;
   const sections = useMemo(() => visibleSections(active, { can, showReimbursements }), [active, can, showReimbursements]);
   const here = locate(sections, workspaceNavigation[active].home, pathname);
   const currentKey = here?.section.key;
@@ -420,6 +470,7 @@ export default function ResponsiveDashboardShell({ children, showReimbursements 
           A route or breakpoint change also unmounts any outstanding modal/focus trap. */}
       <PhoneNavigation key={`${mode}:${pathname}`} {...where} currentHref={currentHref} />
       {palette}
+      <OnboardingTour showReimbursements={showReimbursements} />
     </div>
   );
 }

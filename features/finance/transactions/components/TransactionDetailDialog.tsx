@@ -26,7 +26,7 @@ export function TransactionDetailDialog({ booking, mayAttach, onClose, onAttache
   const missing = receiptMissingLabel(booking);
   const canAddReceipt = mayAttach && Boolean(booking.canAttach) && (!booking.receiptId || booking.reviewStatus === "Ungültig");
   return (
-    <Dialog dialogClassName="finance-dialog" label="Transaktionsdetails" onClose={onClose}>
+    <Dialog dialogClassName="finance-dialog" label="Buchungsdetails" onClose={onClose}>
       <ModalHeader title={booking.title} closeLabel="Details schließen" />
       <ModalBody>
         <div className="ui-hero-value" data-size="modal">{formatEuro(booking.amountMinor, { sign: "always" })}</div>

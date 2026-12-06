@@ -15,7 +15,27 @@ describe("quick search contents", () => {
   it("offers a student no booking action, private page or other workspace", () => {
     const commands = pageCommands(["finance"], viewer("student"));
     expect(commands.filter((command) => command.group === "Aktionen")).toEqual([]);
-    expect(labels(commands)).toEqual(["Übersicht", "Transaktionen", "Ziele", "Beiträge", "Auswertung"]);
+    expect(labels(commands.filter((command) => command.group !== "Hilfe"))).toEqual(["Übersicht", "Transaktionen", "Ziele", "Beiträge", "Auswertung"]);
+  });
+
+  it("offers every role the help page and the tour, and nothing else under Hilfe", () => {
+    for (const role of ["admin", "supervisor", "student"] as const) {
+      const help = pageCommands(["finance"], viewer(role)).filter((command) => command.group === "Hilfe");
+      expect(help.map((command) => [command.label, command.href ?? command.run])).toEqual([["Hilfe öffnen", "/dashboard/help"], ["Rundgang starten", "tour"]]);
+    }
+  });
+
+  it("lists the help entries once, however many workspaces a person has", () => {
+    const help = pageCommands(["finance", "sponsoring"], viewer("admin", "lead")).filter((command) => command.group === "Hilfe");
+    expect(help).toHaveLength(2);
+  });
+
+  it("finds the tour and the help page by their names and by plain words", () => {
+    const commands = pageCommands(["finance"], viewer("student"));
+    expect(searchCommands(commands, "rundgang")[0].label).toBe("Rundgang starten");
+    expect(searchCommands(commands, "hilfe")[0].label).toBe("Hilfe öffnen");
+    expect(labels(searchCommands(commands, "willkommen"))).toContain("Rundgang starten");
+    expect(searchCommands(commands, "").at(-1)?.group).toBe("Hilfe");
   });
 
   it("offers the committee actions and audit pages only to who may open them", () => {

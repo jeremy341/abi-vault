@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Archive, BellRing, Download, Plus, UserRoundPlus } from "lucide-react";
+import { Archive, BellRing, CalendarPlus, Download, Plus, UserRoundPlus } from "lucide-react";
 import {
   Alert,
   Button,
@@ -18,12 +18,16 @@ import {
   Tabs,
 } from "@/components/kit";
 import { useAccess } from "@/components/auth/AccessProvider";
-import type { ContributionDue } from "@/features/contributions/actions/contributions";
+import type { ContributionDue, ContributionPayment } from "@/features/contributions/actions/contributions";
 import { buildContributionCsv } from "@/features/contributions/export/csv";
 import { filterDues, peopleWithOpenDues, summarizeDues, type DueFilter, type PersonBalance } from "@/features/contributions/overview";
+import { planDueEvents } from "@/features/contributions/calendar";
+import type { CalendarEvent } from "@/features/contributions/ics";
 import { classReminder, openList, personReminder } from "@/features/contributions/reminders";
+import { personStatement } from "@/features/contributions/statement";
 import { berlinTodayIso, contributionViewMode } from "@/features/contributions/status";
 import { downloadCsv } from "@/features/reports/download";
+import { CalendarExportDialog } from "./CalendarExportDialog";
 import { ContributionDialogs, type ContributionDialogRequest } from "./ContributionDialogs";
 import { ShareTextDialog, type ShareVariant } from "./ShareTextDialog";
 import { StudentContributions } from "./StudentContributions";
@@ -65,6 +69,22 @@ function groupReminderOf(dues: ReadonlyArray<ContributionDue>): Reminder {
   };
 }
 
+/** The text a person (or their parents) can read: every contribution of one person with its payments. */
+function statementOf(dues: ReadonlyArray<ContributionDue>, payments: ReadonlyArray<ContributionPayment>): Reminder {
+  return {
+    title: "Beitragsübersicht",
+    description: `Für ${dues[0]?.personName ?? "diese Person"}: alles, was bezahlt und was noch offen ist`,
+    variants: [{
+      value: "statement",
+      label: "Übersicht",
+      text: personStatement({ dues, payments, today: berlinTodayIso() }),
+      note: "Ohne interne Notizen und ohne Gründe für Erlasse. Du kannst den Text vorher ändern.",
+    }],
+  };
+}
+
+type CalendarRequest = { events: CalendarEvent[] };
+
 export default function ContributionsPage() {
   const { can } = useAccess();
   const { data, error, loading, reload } = useContributionsData();
@@ -73,6 +93,7 @@ export default function ContributionsPage() {
   const [search, setSearch] = useState("");
   const [dialog, setDialog] = useState<ContributionDialogRequest | null>(null);
   const [reminder, setReminder] = useState<Reminder | null>(null);
+  const [calendar, setCalendar] = useState<CalendarRequest | null>(null);
   const [notice, setNotice] = useState("");
   const canManage = can("manageContributions");
   const mode = contributionViewMode(canManage);
@@ -123,6 +144,19 @@ export default function ContributionsPage() {
     reload();
   }
 
+  /* All dues and payments of one person, over every plan, also what is paid already. */
+  function statementFor(clerkUserId: string) {
+    const own = activeDues.filter((due) => due.clerkUserId === clerkUserId);
+    const ids = new Set(own.map((due) => due.dueId));
+    setDialog(null);
+    setReminder(statementOf(own, (data?.payments ?? []).filter((payment) => ids.has(payment.dueId))));
+  }
+
+  function openCalendar() {
+    const events = planDueEvents(plan ? [plan] : plans, scopeDues, berlinTodayIso());
+    setCalendar({ events });
+  }
+
   function exportCurrentView() {
     if (!plan) return;
     const ids = new Set(visibleDues.map((due) => due.dueId));
@@ -149,6 +183,9 @@ export default function ContributionsPage() {
     <Page
       className="contributions-page"
       title="Beiträge"
+      description={mode === "student"
+        ? "Hier siehst du, was du für die Klasse zahlen sollst, was du schon bezahlt hast und bis wann der Rest fällig ist."
+        : "Hier siehst du, wer wie viel zahlen muss und wer schon bezahlt hat. Zahlungen hakst du ab, Erinnerungen kopierst du fertig."}
       aria-busy={loading}
       actions={canManage ? <Button variant="primary" onClick={() => setDialog({ kind: "new-plan" })}><Plus aria-hidden="true" /> Beitragsplan anlegen</Button> : undefined}
     >
@@ -224,11 +261,18 @@ export default function ContributionsPage() {
             title={plan ? plan.title : "Wer noch offen ist"}
             count={plan ? visibleDues.length : balances.length}
             description={plan ? `${contributionEuro(plan.amountMinor)} pro Person · fällig am ${contributionDate(plan.dueOn)}` : undefined}
-            actions={openPeople ? (
-              <Button size="sm" variant="secondary" onClick={() => setReminder(groupReminderOf(scopeDues))}>
-                <BellRing aria-hidden="true" /> Alle erinnern
-              </Button>
-            ) : undefined}
+            actions={(
+              <>
+                <Button size="sm" variant="secondary" onClick={openCalendar}>
+                  <CalendarPlus aria-hidden="true" /> In den Kalender
+                </Button>
+                {openPeople ? (
+                  <Button size="sm" variant="secondary" onClick={() => setReminder(groupReminderOf(scopeDues))}>
+                    <BellRing aria-hidden="true" /> Alle erinnern
+                  </Button>
+                ) : null}
+              </>
+            )}
             footer={plan ? (
               <>
                 <span className="ui-card-foot-hint">Erfasste Zahlungen buchen kein Geld in Finanzen.</span>
@@ -294,7 +338,18 @@ export default function ContributionsPage() {
         onRequest={setDialog}
         onOpenDue={openDetails}
         onRemind={(dues) => { setDialog(null); setReminder(personReminderOf(dues)); }}
+        onStatement={statementFor}
       />
+      {calendar ? (
+        <CalendarExportDialog
+          title="Fälligkeiten in den Kalender"
+          description="Diese Termine liegen noch vor euch. Namen von Personen kommen nicht in die Datei."
+          events={calendar.events}
+          fileName="beitraege.ics"
+          calendarName="Abi Vault: Beiträge"
+          onClose={() => setCalendar(null)}
+        />
+      ) : null}
       {reminder ? <ShareTextDialog {...reminder} onClose={() => setReminder(null)} /> : null}
     </Page>
   );

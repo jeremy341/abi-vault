@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth/permissions-server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { describeAudit, type AuditRow } from "@/lib/admin/audit";
+import { describeChange, type ChangeDetail, type ChangeRow, type ChangeTopic } from "@/features/admin/change-sentence";
 import { restrictSchema, liftSchema, untilFor } from "@/features/admin/schemas/restrictions";
 
 const AUDIT_CHUNK = 1000;
@@ -41,8 +41,11 @@ export type AdminMember = {
 export type AdminAuditEntry = {
   id: string;
   at: string;
-  area: string;
-  title: string;
+  topic: ChangeTopic;
+  /** The whole change as one German sentence, for example "Anna hat die Buchung „Druckkosten“ geändert". */
+  sentence: string;
+  /** What changed, field by field, from an allow-list. Shown only behind "Details anzeigen". */
+  details: ChangeDetail[];
   actorId: string | null;
   actor: string;
   reason: string | null;
@@ -114,7 +117,7 @@ export async function getAdminProtocol() {
   const supabase = await createSupabaseServerClient();
   const org = context.organizationId;
 
-  const rows: AuditRow[] = [];
+  const rows: ChangeRow[] = [];
   for (let from = 0; rows.length <= AUDIT_CAP; from += AUDIT_CHUNK) {
     const page = await supabase
       .from("audit_logs")
@@ -124,7 +127,7 @@ export async function getAdminProtocol() {
       .order("id", { ascending: false })
       .range(from, from + AUDIT_CHUNK - 1);
     if (page.error) return { ok: false as const };
-    rows.push(...(page.data ?? []) as AuditRow[]);
+    rows.push(...(page.data ?? []) as ChangeRow[]);
     if ((page.data ?? []).length < AUDIT_CHUNK) break;
   }
 
@@ -141,14 +144,30 @@ export async function getAdminProtocol() {
   const names = new Map((profiles.data ?? []).map((item) => [item.clerk_user_id, item.display_name || item.email || "Unbekannt"]));
   for (const id of ids) if (!names.has(id)) names.set(id, "Unbekannt");
 
-  const entries: AdminAuditEntry[] = rows.slice(0, AUDIT_CAP).map((row) => ({
-    id: row.id,
-    at: row.created_at,
-    ...describeAudit(row, names),
-    actorId: row.actor_clerk_user_id,
-    actor: row.actor_clerk_user_id ? names.get(row.actor_clerk_user_id) ?? "Unbekannt" : "System",
-    reason: row.reason,
-  }));
+  /* Only used to say which Kasse or Bereich a line is about; if they cannot be read the sentence just says "eine Kasse". */
+  const [wallets, workspaces] = await Promise.all([
+    supabase.from("wallets").select("id, name").eq("organization_id", org),
+    supabase.from("workspaces").select("id, name").eq("organization_id", org),
+  ]);
+  const lookups = {
+    names,
+    wallets: new Map((wallets.data ?? []).map((item) => [item.id as string, item.name as string])),
+    workspaces: new Map((workspaces.data ?? []).map((item) => [item.id as string, item.name as string])),
+  };
+
+  const entries: AdminAuditEntry[] = rows.slice(0, AUDIT_CAP).map((row) => {
+    const { sentence, topic, details } = describeChange(row, lookups);
+    return {
+      id: row.id,
+      at: row.created_at,
+      topic,
+      sentence,
+      details,
+      actorId: row.actor_clerk_user_id,
+      actor: row.actor_clerk_user_id ? names.get(row.actor_clerk_user_id) ?? "Unbekannt" : "System",
+      reason: row.reason,
+    };
+  });
 
   return { ok: true as const, entries, capped: rows.length > AUDIT_CAP };
 }

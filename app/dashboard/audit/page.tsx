@@ -1,80 +1,64 @@
-import { Card, List, Metric, Metrics, Row, Status } from "@/components/kit";
+import { ClipboardCheck } from "lucide-react";
+import { AuditChecks, AuditVerdict } from "@/components/audit/AuditAnswer";
 import { AuditError } from "@/components/audit/AuditError";
 import { AuditPage } from "@/components/audit/AuditPage";
 import { AuditPrintSheet } from "@/components/audit/AuditPrintSheet";
-import { getAuditOverview, listAuditCashCounts } from "@/features/audit/actions";
-import { buildAuditChecklist } from "@/features/audit/checklist";
-import { formatAuditDate, formatAuditMoney } from "@/features/audit/format";
-import { getOverdueMonthCount } from "@/features/audit/overdue";
-import { getReceiptThreshold } from "@/features/audit/threshold";
+import { ButtonLink, Card, EmptyState, List, Metric, Metrics, Row, Section } from "@/components/kit";
+import { listAuditLog } from "@/features/audit/actions";
+import { formatAuditDate } from "@/features/audit/format";
+import { describeLogEntry } from "@/features/audit/log-text";
+import { loadAuditSummary } from "@/features/audit/summary";
 
-const number = (value: number) => value.toLocaleString("de-DE");
+const DESCRIPTION = "Hier siehst du, ob bei eurer Kasse alles passt. Du kannst alles ansehen, aber nichts ändern.";
 
 export default async function AuditOverviewPage() {
-  const [overviewResult, cashResult, receiptThreshold, overdueMonths] = await Promise.all([
-    getAuditOverview(),
-    listAuditCashCounts(),
-    getReceiptThreshold(),
-    getOverdueMonthCount(),
-  ]);
-  const description = "Nur lesen. Bankverbindungen, Kontostände und unbestätigte Importe erscheinen hier nicht.";
+  const [summary, log] = await Promise.all([loadAuditSummary(), listAuditLog({ limit: 5 })]);
 
-  if (!overviewResult.ok) {
-    return <AuditPage description={description}><AuditError>Die Prüfdaten konnten nicht geladen werden.</AuditError></AuditPage>;
+  if (!summary.ok) {
+    return <AuditPage description={DESCRIPTION}><AuditError>Die Prüfung konnte nicht geladen werden. Versuche es gleich noch einmal.</AuditError></AuditPage>;
   }
-
-  const overview = overviewResult.item;
-  const checks = buildAuditChecklist(overview, { receiptThreshold, overdueMonths });
-  const unsettled = checks.filter((check) => check.state !== "clear").length;
-  const figures = [
-    { label: "Buchungen", value: number(overview.bookingsCount) },
-    { label: "Einnahmen", value: formatAuditMoney(overview.incomeTotalMinor) },
-    { label: "Ausgaben", value: formatAuditMoney(overview.expenseTotalMinor) },
-    { label: "Belege freigegeben", value: number(overview.approvedReceiptsCount), detail: `${number(overview.rejectedReceiptsCount)} abgelehnt` },
-    { label: "Kassenstürze", value: number(overview.cashCountsCount) },
-    { label: "Monate abgeschlossen", value: number(overview.lockedPeriodsCount), detail: `von ${number(overview.lockedPeriodsCount + overview.openPeriodsCount)}` },
-  ];
-  const differences = cashResult.ok
-    ? cashResult.items.filter((item) => BigInt(item.differenceMinor) !== BigInt(0)).map((item) => ({
-        id: item.id,
-        when: formatAuditDate(item.countedAt, true),
-        wallet: item.walletName,
-        difference: formatAuditMoney(item.differenceMinor),
-        person: item.countedByName,
-      }))
-    : [];
 
   return (
     <AuditPage
-      description={description}
+      description={DESCRIPTION}
       actions={
-        <AuditPrintSheet
-          createdOn={formatAuditDate(new Date().toISOString(), true)}
-          figures={figures.map(({ label, value, detail }) => ({ label, value: detail ? `${value} (${detail})` : value }))}
-          checks={checks}
-          differences={differences}
-        />
+        <>
+          <ButtonLink href="/dashboard/audit/kassenpruefung" variant="primary">
+            <ClipboardCheck aria-hidden="true" /> Kassenprüfung starten
+          </ButtonLink>
+          <AuditPrintSheet
+            createdOn={summary.createdOn}
+            headline={summary.answer.headline}
+            figures={summary.printFigures}
+            checks={summary.checks}
+            differences={summary.differences}
+          />
+        </>
       }
     >
-      <Card title="Prüfpunkte" count={unsettled ? `${unsettled} offen` : "alle in Ordnung"} flush clip>
-        <List>
-          {checks.map((check) => (
-            <Row
-              key={check.id}
-              className="ui-row-wrap audit-check"
-              href={check.href}
-              title={check.title}
-              subtitle={check.detail}
-              trailing={check.state === "clear" ? <span className="ui-label-muted">{check.result}</span> : <Status tone="warning">{check.result}</Status>}
-            />
-          ))}
-        </List>
-      </Card>
+      <AuditVerdict answer={summary.answer} />
+      <AuditChecks checks={summary.checks} />
+      {!summary.cashLoaded ? <AuditError>Die Kassenzählungen konnten nicht geladen werden. Der Punkt zur Kasse fehlt deshalb.</AuditError> : null}
 
-      <Metrics aria-label="Prüfbestand">
-        {figures.map((figure) => <Metric key={figure.label} label={figure.label} value={figure.value} detail={figure.detail} />)}
-      </Metrics>
-      {!cashResult.ok ? <AuditError>Die Kassenstürze für die Prüfliste konnten nicht geladen werden.</AuditError> : null}
+      <Section title="Die Zahlen dahinter">
+        <Metrics aria-label="Zahlen im Überblick">
+          {summary.figures.map((figure) => <Metric key={figure.label} label={figure.label} value={figure.value} detail={figure.detail} />)}
+        </Metrics>
+      </Section>
+
+      <Section title="Zuletzt geändert" actions={<ButtonLink href="/dashboard/audit/log" variant="ghost" size="sm">Alle ansehen</ButtonLink>}>
+        <Card flush clip>
+          {!log.ok ? (
+            <p className="audit-hint">Der Änderungsverlauf konnte nicht geladen werden. Lade die Seite gleich noch einmal.</p>
+          ) : log.items.length ? (
+            <List>
+              {log.items.map((entry) => <Row key={entry.id} title={describeLogEntry(entry)} subtitle={`${formatAuditDate(entry.createdAt, true)} Uhr`} />)}
+            </List>
+          ) : (
+            <EmptyState title="Noch keine Änderungen" description="Sobald jemand etwas anlegt oder ändert, erscheint es hier." size="sm" />
+          )}
+        </Card>
+      </Section>
     </AuditPage>
   );
 }

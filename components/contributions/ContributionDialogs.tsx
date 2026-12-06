@@ -60,13 +60,13 @@ const ERROR_MESSAGES: Record<string, string> = {
   DUE_NOT_FOUND: "Dieser Beitrag ist nicht mehr verfügbar. Lade die Seite neu.",
   DUE_WAIVED: "Dieser Beitrag wurde erlassen und kann nicht als Zahlung erfasst werden.",
   DUE_ALREADY_WAIVED: "Dieser Beitrag wurde bereits erlassen.",
-  DUE_HAS_ACTIVE_PAYMENTS: "Storniere zuerst die erfassten Zahlungen, bevor du den Beitrag erlässt.",
+  DUE_HAS_ACTIVE_PAYMENTS: "Mache zuerst die erfassten Zahlungen rückgängig, bevor du den Beitrag erlässt.",
   DUE_REQUIRES_REASON: "Für einen geänderten Beitrag brauchst du einen Grund.",
   DUE_AMOUNT_BELOW_PAID: "Der neue Beitrag darf nicht unter dem bereits bezahlten Betrag liegen.",
   INVALID_DUE_AMOUNT: "Der neue Beitrag muss kleiner als der bisherige Betrag sein.",
   INVALID_PAYMENT: "Bitte prüfe Betrag, Datum und Zahlungsart.",
   PAYMENT_NOT_FOUND: "Diese Zahlung ist nicht mehr verfügbar. Lade die Seite neu.",
-  PAYMENT_ALREADY_VOIDED: "Diese Zahlung wurde bereits storniert.",
+  PAYMENT_ALREADY_VOIDED: "Diese Zahlung wurde schon rückgängig gemacht.",
   PAYMENT_EXCEEDS_OPEN: "Der Betrag ist höher als der noch offene Beitrag.",
   IDEMPOTENCY_CONFLICT: "Diese Zahlung wurde mit einem anderen Inhalt erneut gesendet. Ändere die Eingabe und versuche es erneut.",
   INVALID_REASON: "Bitte gib einen Grund an.",
@@ -89,7 +89,7 @@ function newIdempotencyKey() {
     : "00000000-0000-4000-8000-000000000000";
 }
 
-export function ContributionDialogs({ request, onClose, onSaved, onRequest, onOpenDue, onRemind }: {
+export function ContributionDialogs({ request, onClose, onSaved, onRequest, onOpenDue, onRemind, onStatement }: {
   request: ContributionDialogRequest | null;
   onClose: () => void;
   onSaved: (createdPlanId?: string) => void;
@@ -97,6 +97,8 @@ export function ContributionDialogs({ request, onClose, onSaved, onRequest, onOp
   onRequest: (request: ContributionDialogRequest) => void;
   onOpenDue: (due: ContributionDue) => void;
   onRemind: (dues: ContributionDue[]) => void;
+  /** Opens the text with everything one person has paid and still owes. */
+  onStatement: (clerkUserId: string) => void;
 }) {
   if (!request) return null;
   switch (request.kind) {
@@ -107,15 +109,15 @@ export function ContributionDialogs({ request, onClose, onSaved, onRequest, onOp
     case "record-payment":
       return <RecordPaymentDialog due={request.due} onClose={onClose} onSaved={onSaved} />;
     case "details":
-      return <DueDialog due={request.due} payments={request.payments} onClose={onClose} onRequest={onRequest} onRemind={onRemind} />;
+      return <DueDialog due={request.due} payments={request.payments} onClose={onClose} onRequest={onRequest} onRemind={onRemind} onStatement={onStatement} />;
     case "person":
-      return <PersonDialog person={request.person} onClose={onClose} onOpenDue={onOpenDue} onRemind={onRemind} />;
+      return <PersonDialog person={request.person} onClose={onClose} onOpenDue={onOpenDue} onRemind={onRemind} onStatement={onStatement} />;
     case "void-payment":
       return <ReasonDialog
-        label="Zahlung stornieren"
-        title="Zahlung stornieren"
-        description="Die Zahlung bleibt in der Historie sichtbar. Gib an, warum sie storniert wird."
-        confirmLabel="Zahlung stornieren"
+        label="Zahlung rückgängig machen"
+        title="Zahlung rückgängig machen"
+        description="Die Zahlung bleibt im Verlauf sichtbar, wird aber nicht mehr mitgezählt. Schreibe kurz dazu, warum."
+        confirmLabel="Zahlung rückgängig machen"
         onClose={onClose}
         onSaved={onSaved}
         onSubmit={(reason) => voidContributionPayment({ paymentId: request.payment.id, reason })}
@@ -492,12 +494,13 @@ function ArchivePlanDialog({ plan, onClose, onSaved }: { plan: ContributionPlan;
 }
 
 /** Everything about one person's due: the figures, the payments and what can be done next. */
-function DueDialog({ due, payments, onClose, onRequest, onRemind }: {
+function DueDialog({ due, payments, onClose, onRequest, onRemind, onStatement }: {
   due: ContributionDue;
   payments: ContributionPayment[];
   onClose: () => void;
   onRequest: (request: ContributionDialogRequest) => void;
   onRemind: (dues: ContributionDue[]) => void;
+  onStatement: (clerkUserId: string) => void;
 }) {
   const open = due.openAmountMinor > 0;
   const canChange = due.status !== "bezahlt" && due.status !== "erlassen" && due.dueAmountMinor > 0;
@@ -528,12 +531,12 @@ function DueDialog({ due, payments, onClose, onRequest, onRemind }: {
                     <b>{contributionEuro(payment.amountMinor)}</b>
                     <span>{contributionDate(payment.paidOn)} · {paymentMethodLabel(payment.method)}</span>
                     {payment.note ? <span>{payment.note}</span> : null}
-                    {payment.voidedAt ? <span>Storniert: {payment.voidReason}</span> : null}
+                    {payment.voidedAt ? <span>Rückgängig gemacht: {payment.voidReason}</span> : null}
                   </div>
                   {payment.voidedAt ? (
-                    <Status>Storniert</Status>
+                    <Status>Rückgängig</Status>
                   ) : (
-                    <Button size="sm" variant="danger" onClick={() => onRequest({ kind: "void-payment", payment })}>Stornieren</Button>
+                    <Button size="sm" variant="danger" onClick={() => onRequest({ kind: "void-payment", payment })}>Rückgängig machen</Button>
                   )}
                 </li>
               ))}
@@ -549,6 +552,7 @@ function DueDialog({ due, payments, onClose, onRequest, onRemind }: {
       </ModalBody>
       <ModalFooter>
         <ModalCancel>Schließen</ModalCancel>
+        <Button variant="ghost" onClick={() => onStatement(due.clerkUserId)}>Übersicht teilen</Button>
         {open ? (
           <>
             <Button onClick={() => onRemind([due])}>Erinnerung</Button>
@@ -561,11 +565,12 @@ function DueDialog({ due, payments, onClose, onRequest, onRemind }: {
 }
 
 /** All open dues of one person across the plans. */
-function PersonDialog({ person, onClose, onOpenDue, onRemind }: {
+function PersonDialog({ person, onClose, onOpenDue, onRemind, onStatement }: {
   person: PersonBalance;
   onClose: () => void;
   onOpenDue: (due: ContributionDue) => void;
   onRemind: (dues: ContributionDue[]) => void;
+  onStatement: (clerkUserId: string) => void;
 }) {
   return (
     <Dialog label={`Offene Beiträge von ${person.personName}`} onClose={onClose}>
@@ -584,6 +589,7 @@ function PersonDialog({ person, onClose, onOpenDue, onRemind }: {
       </ModalBody>
       <ModalFooter>
         <ModalCancel>Schließen</ModalCancel>
+        <Button variant="ghost" onClick={() => onStatement(person.clerkUserId)}>Übersicht teilen</Button>
         <Button variant="primary" onClick={() => onRemind(person.dues)}>Erinnerung</Button>
       </ModalFooter>
     </Dialog>

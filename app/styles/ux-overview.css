@@ -50,3 +50,13 @@
     display: none;
   }
 }
+
+/* No register yet: one plain line under "Keine Kasse" instead of empty figures. */
+.overview-hero-note {
+  margin: 0;
+  max-width: 44ch;
+  font-size: var(--fs-callout);
+  line-height: 1.375rem;
+  color: var(--hero-muted);
+  text-wrap: pretty;
+}

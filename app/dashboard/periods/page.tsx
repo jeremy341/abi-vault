@@ -15,6 +15,8 @@ import type { PeriodCloseCheck } from "@/features/finance/schemas/period-close";
 
 type View = "due" | "all" | "locked";
 
+const monthName = new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric" });
+
 export default function PeriodsPage() {
   const [periods, setPeriods] = useState<AccountingPeriodListItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -32,13 +34,13 @@ export default function PeriodsPage() {
       .then((result) => {
         if (!active) return;
         if (!result.ok) {
-          setError("Die Buchungszeiträume konnten nicht geladen werden.");
+          setError("Die Monate konnten nicht geladen werden. Versuche es noch einmal.");
           return;
         }
         setPeriods(result.items);
       })
       .catch(() => {
-        if (active) setError("Die Buchungszeiträume konnten nicht geladen werden.");
+        if (active) setError("Die Monate konnten nicht geladen werden. Versuche es noch einmal.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -92,7 +94,7 @@ export default function PeriodsPage() {
       }
       setChecks(new Map(found));
     }
-    if (failures) setCheckError(`${failures} von ${due.length} Monaten konnten nicht geprüft werden.`);
+    if (failures) setCheckError(`${failures} von ${due.length} Monaten konnten nicht geprüft werden. Versuche es noch einmal.`);
     setChecking(false);
   }
 
@@ -107,16 +109,16 @@ export default function PeriodsPage() {
   return (
     <Page
       title="Zeiträume"
-      description="In gesperrten Monaten lassen sich gebuchte Transaktionen nicht mehr ändern."
+      description="Hier schließt ihr Monat für Monat ab, wenn alles stimmt. Danach kann niemand mehr etwas in einem abgeschlossenen Monat ändern."
       width="narrow"
       aria-busy={loading}
       actions={due.length ? (
         <Button variant="primary" onClick={() => { void checkAllDue(); }} disabled={checking} aria-busy={checking}>
-          <ListChecks aria-hidden="true" /> {checking ? `Prüft ${checked.length} von ${due.length}` : "Fällige Monate prüfen"}
+          <ListChecks aria-hidden="true" /> {checking ? `Prüft ${checked.length} von ${due.length}` : "Alle fälligen Monate prüfen"}
         </Button>
       ) : undefined}
     >
-      <LoadingStatus loading={loading} label="Buchungszeiträume werden geladen…" />
+      <LoadingStatus loading={loading} label="Monate werden geladen…" />
       {error ? (
         <Alert
           tone="danger"
@@ -132,10 +134,20 @@ export default function PeriodsPage() {
       ) : null}
 
       {loading && !periods.length ? (
-        <Card flush><SkeletonRows rows={6} label="Buchungszeiträume werden geladen" /></Card>
+        <Card flush><SkeletonRows rows={6} label="Monate werden geladen" /></Card>
       ) : null}
       {!loading && !error && !periods.length ? (
-        <Card><EmptyState icon={<LockOpen />} title="Keine Buchungszeiträume gefunden" /></Card>
+        <Card><EmptyState icon={<LockOpen />} title="Noch keine Monate vorhanden" description="Sobald ihr die erste Buchung anlegt, erscheint hier der Monat." /></Card>
+      ) : null}
+
+      {due.length && view === "due" ? (
+        <Card title="So schließt ihr einen Monat ab" description={`Als Nächstes dran: ${monthName.format(new Date(due[0].year, due[0].month - 1, 1))}. Fangt mit dem ältesten Monat an.`}>
+          <ol className="period-guide">
+            <li><b>Prüfen:</b> Öffne den Monat. Die Liste zeigt, was noch fehlt, zum Beispiel Belege oder Bankvorschläge.</li>
+            <li><b>Erledigen:</b> Jede offene Zeile hat eine Taste, die dich zur richtigen Seite bringt. Komm danach hierher zurück.</li>
+            <li><b>Abschließen:</b> Ist alles erledigt, tippst du auf „Monat abschließen“. Danach ist der Monat zu. Nur ein Administrator kann ihn mit Begründung wieder öffnen.</li>
+          </ol>
+        </Card>
       ) : null}
 
       {periods.length ? (
@@ -144,8 +156,8 @@ export default function PeriodsPage() {
           value={view}
           onChange={setView}
           items={[
-            { value: "due", label: "Fällig", count: due.length },
-            { value: "locked", label: "Gesperrt", count: locked.length },
+            { value: "due", label: "Zum Abschließen", count: due.length },
+            { value: "locked", label: "Abgeschlossen", count: locked.length },
             { value: "all", label: "Alle" },
           ]}
         />
@@ -153,7 +165,8 @@ export default function PeriodsPage() {
 
       {periods.length && !listed.length ? (
         <Card>
-          <EmptyState size="sm" title={view === "due" ? "Kein Monat wartet auf den Abschluss" : "Noch kein Monat gesperrt"} />
+          <EmptyState size="sm" title={view === "due" ? "Kein Monat wartet auf den Abschluss" : "Noch kein Monat ist abgeschlossen"}
+            description={view === "due" ? "Ein Monat taucht hier auf, sobald er zu Ende ist." : "Abgeschlossene Monate findest du hier."} />
         </Card>
       ) : null}
 
@@ -166,6 +179,7 @@ export default function PeriodsPage() {
                   key={period.id}
                   period={period}
                   summary={checks.get(period.id)}
+                  defaultExpanded={view === "due" && period.id === due[0]?.id}
                   onPeriodChanged={onPeriodChanged}
                   onNotice={setNotice}
                 />

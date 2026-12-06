@@ -29,6 +29,9 @@ const analysis: ReportAnalysis = {
     { monthKey: "2026-12", name: "Material", amountMinor: "15800" },
   ],
   allTimeCategories: [{ name: "Saal", amountMinor: "40000" }],
+  incomeCategories: [],
+  allTimeIncomeCategories: [],
+  goals: [],
 };
 
 describe("report months", () => {

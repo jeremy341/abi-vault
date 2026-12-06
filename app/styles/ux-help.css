@@ -1,0 +1,157 @@
+/* Hilfe page and inline hints. Owned by one agent; see the brief. Use tokens from tokens.css and the kit classes. */
+
+/* ------------------------------------------------------------ Money flow */
+.help-flow { margin: 0; }
+.help-flow-steps {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.help-flow-node {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 1rem 0.5rem;
+  border-radius: calc(var(--r-card) * var(--corner-scale));
+  corner-shape: var(--corner);
+  text-align: center;
+}
+.help-flow-node strong { font-size: var(--fs-headline); font-weight: var(--w-semibold); }
+.help-flow-node span { font-size: var(--fs-callout); color: var(--text-muted); text-wrap: balance; }
+.help-flow-art { color: var(--text); }
+.help-flow-link { display: flex; flex: 0 0 auto; align-items: center; justify-content: center; color: var(--text-muted); }
+.help-flow-plus { font-size: 1.5rem; font-weight: var(--w-medium); }
+.help-flow-arrow { width: 1.5rem; height: auto; }
+
+/* Phone: one under the other, the arrows point down. */
+@media (max-width: 47.99rem) {
+  .help-flow-steps { flex-direction: column; align-items: stretch; gap: 0; }
+  .help-flow-node {
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr);
+    column-gap: 0.875rem;
+    row-gap: 0.0625rem;
+    align-items: center;
+    padding: 0.75rem 1rem;
+    text-align: left;
+  }
+  .help-flow-node > svg { grid-row: span 2; width: 2.75rem; height: 2.75rem; }
+  .help-flow-node > strong { align-self: end; }
+  .help-flow-node > span { align-self: start; }
+  .help-flow-link { padding-block: 0.25rem; }
+  .help-flow-arrow { transform: rotate(90deg); }
+}
+
+/* --------------------------------------------------------------- Search */
+.help-toolbar { margin-top: 0.25rem; }
+.help-toolbar > .ui-input-wrap { flex: 1 1 100%; }
+.help-count { min-height: 1.25rem; margin: -0.5rem 0 0; font-size: var(--fs-callout); color: var(--text-muted); }
+.help-count:empty { display: none; }
+
+/* --------------------------------------------------------------- Topics */
+.help-topic { scroll-margin-top: 1rem; }
+.help-topic-heading { margin: 0; font: inherit; }
+.help-topic-head { min-height: 4.5rem; cursor: pointer; align-items: center; }
+.help-topic-head .ui-row-title,
+.help-topic-head .ui-row-sub { white-space: normal; overflow: visible; display: block; -webkit-line-clamp: unset; line-clamp: unset; }
+.help-topic-head .ui-row-sub { text-wrap: pretty; }
+.help-chevron { flex: none; width: 1.125rem; height: 1.125rem; color: var(--text-muted); transition: transform var(--t-snap) var(--ease-snap); }
+.help-topic[data-open] .help-chevron { transform: rotate(180deg); }
+.help-topic[data-open] .help-topic-head .ui-row-title { font-weight: var(--w-semibold); }
+
+.help-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  min-width: 0;
+  padding: 0.25rem var(--card-pad, 1.5rem) 1.5rem calc(var(--card-pad, 1.5rem) + 2.5rem + 0.875rem);
+}
+.help-panel[hidden] { display: none; }
+.help-panel > p, .help-panel li, .help-panel dd { max-width: 62ch; line-height: 1.55; text-wrap: pretty; }
+.help-panel > h3, .help-terms > h3 { margin: 0.5rem 0 0; font-size: var(--fs-callout); font-weight: var(--w-semibold); color: var(--text-muted); letter-spacing: 0.01em; }
+.help-note { padding: 0.75rem 1rem; border-radius: calc(var(--r-tile) * var(--corner-scale)); corner-shape: var(--corner); background: var(--fill); }
+.help-steps { display: flex; flex-direction: column; gap: 0.5rem; margin: 0; padding: 0; list-style: none; counter-reset: help-step; }
+.help-steps > li { position: relative; padding-left: 2.25rem; counter-increment: help-step; }
+.help-steps > li::before {
+  content: counter(help-step);
+  position: absolute;
+  top: 0.0625rem;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--r-pill);
+  background: var(--fill-active);
+  font-size: var(--fs-callout);
+  font-weight: var(--w-semibold);
+}
+.help-terms { display: flex; flex-direction: column; gap: 0.5rem; }
+.help-terms > dl, .help-qa { display: flex; flex-direction: column; gap: 0.75rem; margin: 0; }
+.help-terms dl > div, .help-qa > div { display: flex; flex-direction: column; gap: 0.125rem; }
+.help-terms dt, .help-qa dt { font-weight: var(--w-semibold); }
+.help-terms dd, .help-qa dd { margin: 0; color: var(--text-muted); }
+.help-links { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.help-links > .ui-btn { max-width: 100%; }
+
+/* ---------------------------------------------------------- Role table */
+.help-roles { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+.help-roles table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-callout); }
+.help-roles th, .help-roles td { padding: 0.5rem 0.25rem; border-top: 1px solid var(--rule); text-align: center; vertical-align: middle; }
+.help-roles thead th { border-top: 0; padding-top: 0; font-weight: var(--w-semibold); }
+.help-roles thead th > svg { display: block; margin: 0 auto 0.125rem; }
+.help-roles thead th > span { display: block; overflow-wrap: anywhere; hyphens: auto; }
+.help-roles tbody th { width: 40%; text-align: left; font-weight: var(--w-regular); overflow-wrap: anywhere; }
+.help-roles td svg { display: inline-block; vertical-align: middle; color: var(--text-faint); }
+.help-roles td[data-allowed] svg { color: var(--success); }
+.help-roles-note { margin: 0; font-size: var(--fs-callout); color: var(--text-muted); }
+
+/* ----------------------------------------------------------- Inline hint */
+.help-hint {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--text-muted);
+  vertical-align: middle;
+  cursor: pointer;
+  transition: color var(--t-fast) ease, background-color var(--t-fast) ease;
+}
+.help-hint > svg { width: 1.125rem; height: 1.125rem; }
+.help-hint:hover, .help-hint[aria-expanded="true"] { background: var(--fill); color: var(--text); }
+/* A bigger invisible target than the drawing. */
+.help-hint::after { content: ""; position: absolute; inset: -0.25rem; }
+@media (pointer: coarse) {
+  .help-hint::after { inset: -0.625rem; }
+}
+.help-popover { width: min(20rem, calc(100vw - 1rem)); gap: 0.5rem; padding: 0.875rem 1rem; }
+.help-popover-title { font-size: var(--fs-body); font-weight: var(--w-semibold); }
+.help-hint-text { margin: 0; font-size: var(--fs-body); line-height: 1.5; color: var(--text); text-wrap: pretty; }
+.help-popover-link { align-self: flex-start; display: inline-flex; align-items: center; min-height: 2.25rem; }
+@media (pointer: coarse) {
+  .help-popover-link { min-height: 2.75rem; }
+}
+
+/* ---------------------------------------------------------------- Phone */
+@media (max-width: 47.99rem) {
+  .help-panel { padding-left: var(--card-pad, 1.5rem); }
+  .help-topic-head { min-height: 4.5rem; }
+  .help-roles table { font-size: 0.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .help-chevron { transition: none; }
+}

@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { hasPermission, permissionsForAccess, type AppRole, type Permission } from "@/features/auth/permissions";
 import { WORKSPACE_KEYS, workspacePermissionsOf } from "@/features/workspaces/registry";
-import { createNavigationPrefetcher, currentOf, dockSections, locate, visibleSections, workspaceNavigation, workspaceOfPath } from "./navigation";
+import { createNavigationPrefetcher, currentOf, dockSections, helpEntry, isHelpPath, locate, visibleSections, workspaceNavigation, workspaceOfPath } from "./navigation";
 
 const viewer = (role: AppRole, { auditor = false, showReimbursements = true } = {}) => {
   const allowed = new Set<Permission>([...permissionsForAccess(role, auditor), ...workspacePermissionsOf("viewer")]);
@@ -124,6 +124,28 @@ describe("where a route belongs", () => {
     expect(currentOf("/dashboard/audit", "/dashboard/audit", true)).toBe("page");
     expect(currentOf("/dashboard/audit", "/dashboard/audit/log", true)).toBe("location");
     expect(currentOf("/dashboard/audit", "/dashboard/goals", false)).toBeUndefined();
+  });
+});
+
+describe("Hilfe", () => {
+  it("is one fixed route that no section, tab or dock slot owns", () => {
+    expect(helpEntry).toMatchObject({ label: "Hilfe", href: "/dashboard/help" });
+    const hrefs = WORKSPACE_KEYS.flatMap((key) => workspaceNavigation[key].sections.flatMap((section) => section.tabs.map((tab) => tab.href)));
+    expect(hrefs).not.toContain(helpEntry.href);
+  });
+
+  it("is active on its own page and below it, and nowhere else", () => {
+    expect(isHelpPath("/dashboard/help")).toBe(true);
+    expect(isHelpPath("/dashboard/help/begriffe")).toBe(true);
+    expect(isHelpPath("/dashboard/helpful")).toBe(false);
+    expect(isHelpPath("/dashboard")).toBe(false);
+  });
+
+  it("belongs to no section of any role, so no tab bar and no dock slot appear for it", () => {
+    for (const role of ["admin", "supervisor", "student"] as const) {
+      const finance = visibleSections("finance", viewer(role));
+      expect(locate(finance, "/dashboard", helpEntry.href)).toBeUndefined();
+    }
   });
 });
 

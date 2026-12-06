@@ -44,7 +44,7 @@ const isPledgeStatus = (status: SponsorStatus) => status === "pledged" || status
 function moveError(error: string) {
   if (error === "FORBIDDEN") return "Du darfst den Sponsoring-Status nicht ändern.";
   if (error === "PLEDGE_REQUIRED") return "Für eine Zusage oder Zahlung fehlt der zugesagte Betrag.";
-  if (error === "COMPANY_NOT_FOUND") return "Diese Firma ist nicht mehr verfügbar. Lade die Pipeline neu.";
+  if (error === "COMPANY_NOT_FOUND") return "Diese Firma ist nicht mehr verfügbar. Lade die Seite neu.";
   return "Der Status konnte nicht gespeichert werden. Bitte versuche es erneut.";
 }
 
@@ -245,7 +245,7 @@ export function PipelineBoard({ companies, canEdit, onOpenDetail, onReload }: Pi
   }));
 
   return (
-    <section className="pipeline-shell" aria-label="Sponsoring-Pipeline">
+    <section className="pipeline-shell" aria-label="Firmen nach Stand">
       {saveError ? <Alert tone="danger">{saveError}</Alert> : null}
       {lastMove ? (
         <Alert tone="success" action={(
@@ -259,7 +259,7 @@ export function PipelineBoard({ companies, canEdit, onOpenDetail, onReload }: Pi
       ) : null}
 
       <div className="pipeline-status-switcher">
-        <Tabs label="Pipeline-Stufe auswählen" items={tabItems} value={activeStatus} onChange={chooseStage} />
+        <Tabs label="Stand auswählen" items={tabItems} value={activeStatus} onChange={chooseStage} />
       </div>
 
       <div className="pipeline-board">

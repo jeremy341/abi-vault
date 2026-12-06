@@ -46,18 +46,18 @@ export function TransactionPicker({ value, onChange }: { value: TransactionChoic
 
   return (
     <div className="ui-field">
-      <span className="ui-label">Transaktion zuordnen</span>
+      <span className="ui-label">Buchung zuordnen</span>
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger render={<button type="button" className="ui-input ui-combobox-trigger" aria-expanded={open} aria-label="Transaktion auswählen" />}>
+        <PopoverTrigger render={<button type="button" className="ui-input ui-combobox-trigger" aria-expanded={open} aria-label="Buchung auswählen" />}>
           <span>{value?.label ?? "Ohne Zuordnung"}</span>
           <ChevronsUpDown aria-hidden="true" />
         </PopoverTrigger>
-        <PopoverContent align="start" side="bottom" sideOffset={6} collisionAvoidance={{ side: "shift", align: "shift", fallbackAxisSide: "none" }} className="ui-combobox finance-transaction-picker" aria-label="Transaktion auswählen" initialFocus={searchInput}>
+        <PopoverContent align="start" side="bottom" sideOffset={6} collisionAvoidance={{ side: "shift", align: "shift", fallbackAxisSide: "none" }} className="ui-combobox finance-transaction-picker" aria-label="Buchung auswählen" initialFocus={searchInput}>
           <label className="ui-input-wrap">
             <Search aria-hidden="true" />
-            <input ref={searchInput} className="ui-input" aria-label="Transaktionen durchsuchen" placeholder="Name, Datum oder Betrag suchen …" value={search} onChange={(event) => setSearch(event.target.value)} />
+            <input ref={searchInput} className="ui-input" aria-label="Buchungen durchsuchen" placeholder="Name, Datum oder Betrag suchen …" value={search} onChange={(event) => setSearch(event.target.value)} />
           </label>
-          <div className="ui-combobox-list" role="listbox" aria-label="Verfügbare Transaktionen">
+          <div className="ui-combobox-list" role="listbox" aria-label="Verfügbare Buchungen">
             <button type="button" role="option" aria-selected={!value} className="ui-menu-item ui-combobox-option" onClick={() => choose(null)}>
               <span className="ui-row-text"><span className="ui-row-title">Ohne Zuordnung</span><span className="ui-row-sub">Beleg später zuordnen</span></span>
               {!value ? <Check aria-hidden="true" /> : null}
@@ -72,9 +72,9 @@ export function TransactionPicker({ value, onChange }: { value: TransactionChoic
                 {item.id === value?.id ? <Check aria-hidden="true" /> : null}
               </button>
             ))}
-            {failed === search ? <p className="ui-combobox-empty" role="alert">Die Transaktionen konnten nicht geladen werden.</p>
+            {failed === search ? <p className="ui-combobox-empty" role="alert">Die Buchungen konnten nicht geladen werden.</p>
               : searching ? <p className="ui-combobox-empty" role="status">Wird gesucht …</p>
-                : result && !result.items.length ? <p className="ui-combobox-empty">Keine passende Transaktion gefunden.</p>
+                : result && !result.items.length ? <p className="ui-combobox-empty">Keine passende Buchung gefunden.</p>
                   : result && result.total > result.items.length ? <p className="ui-combobox-empty">{result.total - result.items.length} weitere. Suche genauer.</p> : null}
           </div>
         </PopoverContent>

@@ -1,0 +1,164 @@
+/* The welcome tour ("Willkommens-Rundgang"): components/onboarding. Tokens from tokens.css, kit classes where there are any.
+   A modal on iPad and desktop, a bottom sheet on phone (the dialog decides). Black and white; rounded; nothing but
+   the picture and the text moves, and only when the person has not asked for less motion. */
+
+.ui-dialog-panel.onb-dialog { width: min(32rem, 100%); }
+.ui-dialog-panel.onb-dialog[data-variant="sheet"] { width: 100%; }
+
+.onb { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.onb-closing { display: contents; }
+
+.onb-top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-shrink: 0; padding: 0.5rem 0.75rem 0 var(--card-pad); }
+.onb-position { margin: 0; font-size: var(--fs-caption); color: var(--text-muted); }
+
+.ui-modal-body.onb-body { display: flex; flex-direction: column; gap: 1.125rem; padding-top: 0.5rem; }
+.onb-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+.onb-title { margin: 0; font-size: var(--fs-title-2); line-height: 1.75rem; font-weight: var(--w-semibold); letter-spacing: -0.014em; text-wrap: balance; overflow-wrap: anywhere; }
+.onb-text { margin: 0; font-size: var(--fs-body); line-height: 1.5rem; color: var(--text-muted); text-wrap: pretty; overflow-wrap: anywhere; }
+.onb-show { margin-top: 0.375rem; }
+/* Heard by screen readers only: the new step is announced while the buttons keep focus. */
+.onb-live { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.ui-modal-foot.onb-foot { flex-wrap: wrap; justify-content: space-between; gap: 0.75rem; }
+.onb-dots { display: flex; align-items: center; gap: 0.375rem; margin: 0; padding: 0; list-style: none; }
+.onb-dots li { width: 0.5rem; height: 0.5rem; border-radius: var(--r-pill); background: var(--border-strong); transition: width var(--t-fast) var(--ease-snap), background-color var(--t-fast) ease; }
+.onb-dots li[data-state="done"] { background: var(--text-faint); }
+.onb-dots li[data-state="now"] { width: 1.5rem; background: var(--accent); }
+.onb-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+.onb-actions .ui-btn svg { width: 1rem; height: 1rem; }
+
+/* ------------------------------------------------------------- Pictures */
+.onb-picture {
+  display: grid;
+  place-items: center;
+  min-height: 9.5rem;
+  padding: 1.125rem 1rem;
+  border-radius: calc(var(--r-panel) * var(--corner-scale));
+  corner-shape: var(--corner);
+  background: var(--fill);
+  color: var(--text);
+  overflow: hidden;
+  container-type: inline-size;
+}
+.onb-picture svg { flex-shrink: 0; stroke-width: 1.75; }
+.onb-caption { display: flex; align-items: center; gap: 0.375rem; margin: 0 0 0.5rem; font-size: var(--fs-caption); font-weight: var(--w-medium); color: var(--text-muted); }
+.onb-caption svg { width: 0.875rem; height: 0.875rem; }
+
+.onb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1875rem 0.5rem;
+  border-radius: var(--r-pill);
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  font-size: var(--fs-caption);
+  font-weight: var(--w-medium);
+  color: var(--text);
+  white-space: nowrap;
+}
+.onb-chip svg { width: 0.75rem; height: 0.75rem; }
+.onb-chip[data-solid] { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+
+/* Einnahmen -> Kasse -> Ausgaben, and "Foto -> Beleg -> Ausgabe". */
+.onb-flow { display: flex; flex-direction: column; align-items: center; gap: 0.875rem; width: 100%; }
+.onb-flow-line { display: flex; align-items: center; justify-content: center; gap: 0.25rem; width: 100%; }
+.onb-node {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  max-width: 6.5rem;
+  padding: 0.75rem 0.25rem;
+  border-radius: calc(var(--r-card) * var(--corner-scale));
+  corner-shape: var(--corner);
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  font-size: var(--fs-callout);
+  font-weight: var(--w-medium);
+}
+.onb-node svg { width: 1.375rem; height: 1.375rem; }
+.onb-node[data-strong] { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.onb-arrow { width: 1.125rem; height: 1.125rem; color: var(--text-faint); }
+.onb-flow-receipt { display: flex; align-items: center; gap: 0.5rem; }
+.onb-flow-note { font-size: var(--fs-caption); color: var(--text-muted); }
+
+/* Example rows: a booking, a role, a goal. */
+.onb-example { width: 100%; }
+.onb-rows { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; margin: 0; padding: 0; list-style: none; }
+.onb-row, .onb-goal { display: flex; align-items: center; gap: 0.75rem; min-width: 0; padding: 0.5rem 0.75rem; border-radius: calc(var(--r-card) * var(--corner-scale)); corner-shape: var(--corner); background: var(--bg-raised); box-shadow: inset 0 0 0 1px var(--border); }
+.onb-row[data-you] { box-shadow: inset 0 0 0 2px var(--accent); }
+.onb-dot { display: grid; place-items: center; flex-shrink: 0; width: 2rem; height: 2rem; border-radius: var(--r-pill); background: var(--fill); color: var(--text-muted); }
+.onb-dot svg { width: 1rem; height: 1rem; }
+.onb-dot[data-kind="in"] { background: var(--success-bg); color: var(--success); }
+.onb-row-text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; line-height: 1.3; }
+.onb-row-text b { font-size: var(--fs-callout); font-weight: var(--w-semibold); }
+.onb-row-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-caption); color: var(--text-muted); }
+.onb-bar { flex-shrink: 0; width: 3.25rem; height: 0.625rem; border-radius: var(--r-pill); background: var(--border-strong); }
+.onb-goal { background: none; box-shadow: none; padding-inline: 0; }
+.onb-meter { height: 0.625rem; margin: 0.25rem 0 0.5rem; border-radius: var(--r-pill); background: var(--border-strong); overflow: hidden; }
+.onb-meter span { display: block; width: 60%; height: 100%; border-radius: inherit; background: var(--accent); }
+
+/* What a student sees, and what stays with the finance team. */
+.onb-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem; width: 100%; }
+.onb-pane { padding: 0.75rem; border-radius: calc(var(--r-card) * var(--corner-scale)); corner-shape: var(--corner); background: var(--bg-raised); box-shadow: inset 0 0 0 1px var(--border); }
+.onb-pane ul { display: flex; flex-direction: column; gap: 0.375rem; margin: 0; padding: 0; list-style: none; font-size: var(--fs-callout); }
+.onb-pane li { display: flex; align-items: center; gap: 0.5rem; }
+.onb-pane li svg { width: 0.9375rem; height: 0.9375rem; color: var(--text-muted); }
+.onb-pane[data-muted] { background: none; box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--text-muted); }
+
+/* Sponsoring: what the person may do, as three steps. */
+.onb-ladder { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.onb-ladder li { display: flex; flex-direction: column; align-items: center; gap: 0.375rem; padding: 0.75rem 0.25rem; border-radius: calc(var(--r-card) * var(--corner-scale)); corner-shape: var(--corner); background: none; box-shadow: inset 0 0 0 1px var(--border-strong); font-size: var(--fs-callout); color: var(--text-muted); }
+.onb-ladder li svg { width: 1.125rem; height: 1.125rem; }
+.onb-ladder li[data-reached] { background: var(--bg-raised); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.onb-ladder li[data-here] { background: var(--accent); color: var(--on-accent); box-shadow: none; font-weight: var(--w-semibold); }
+
+/* "Wo finde ich was": a small drawing of the sidebar and a page. */
+.onb-where { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: 0.625rem; width: 100%; max-width: 20rem; }
+.onb-where-side, .onb-where-page { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.625rem; border-radius: calc(var(--r-card) * var(--corner-scale)); corner-shape: var(--corner); background: var(--bg-raised); box-shadow: inset 0 0 0 1px var(--border); }
+.onb-where-mark { width: 1.5rem; height: 1.5rem; }
+.onb-where-search, .onb-where-help { display: flex; align-items: center; gap: 0.375rem; padding: 0.3125rem 0.5rem; border-radius: var(--r-control); background: var(--fill); font-size: var(--fs-caption); color: var(--text-muted); white-space: nowrap; }
+.onb-where-help { margin-top: auto; background: var(--accent); color: var(--on-accent); }
+.onb-where-search svg, .onb-where-help svg { width: 0.8125rem; height: 0.8125rem; }
+.onb-where-line, .onb-where-title, .onb-where-block { display: block; height: 0.5rem; border-radius: var(--r-pill); background: var(--border-strong); }
+.onb-where-line[data-short], .onb-where-block[data-short] { width: 60%; }
+.onb-where-title { width: 55%; height: 0.75rem; background: var(--text-faint); }
+.onb-where-block { height: 1.25rem; border-radius: var(--r-tile); background: var(--fill); }
+.onb-where-people { display: grid; place-items: center; margin-top: auto; color: var(--text-faint); }
+.onb-where-people svg { width: 1.125rem; height: 1.125rem; }
+@container (max-width: 17rem) {
+  .onb-where { grid-template-columns: minmax(0, 1fr); }
+  .onb-where-page { display: none; }
+}
+
+/* ------------------------------------------------------------- Phone sheet */
+@media (max-width: 767px), (max-width: 950px) and (max-height: 600px) {
+  .onb-top { padding-inline: var(--card-pad) 0.5rem; }
+  .ui-modal-foot.onb-foot { flex-direction: column-reverse; align-items: stretch; }
+  .onb-dots { justify-content: center; }
+  .onb-actions { flex-wrap: nowrap; }
+  .onb-actions > .ui-btn[data-variant="primary"], .onb-actions > .onb-closing:last-child > .ui-btn { flex: 1 1 auto; }
+  .onb-picture { min-height: 8rem; padding-block: 0.875rem; }
+}
+@media (max-height: 640px) {
+  .onb-picture { display: none; }
+}
+
+/* ------------------------------------------------------------- Motion */
+@media (prefers-reduced-motion: no-preference) {
+  .onb-copy { animation: onb-in 260ms var(--ease-snap) both; }
+  .onb-picture > * { animation: onb-in 320ms var(--ease-snap) both; }
+}
+@keyframes onb-in { from { opacity: 0; transform: translateY(0.375rem); } to { opacity: 1; transform: none; } }
+
+@media (prefers-contrast: more) {
+  .onb-picture, .onb-pane, .onb-row, .onb-node, .onb-where-side, .onb-where-page { box-shadow: inset 0 0 0 1px var(--text-muted); }
+}
+
+/* Never in print. */
+@media print {
+  .onb-overlay { display: none !important; }
+}

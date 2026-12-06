@@ -1,12 +1,12 @@
 "use client";
 
 import { Button } from "@/components/kit";
-import { todayIso } from "@/lib/ui/calendar";
+import { berlinDay } from "@/features/sponsoring/berlin";
 import { FOLLOW_UPS, followUpDay } from "./follow-up";
 
 /* Sits beside a date field, never inside its Field: a label around buttons presses the first one. */
 export function FollowUpChips({ value, onChange }: { value: string; onChange: (day: string) => void }) {
-  const today = todayIso();
+  const today = berlinDay();
   return (
     <div className="sponsor-follow-ups" role="group" aria-label="Termin schnell wählen">
       {FOLLOW_UPS.map((option) => {

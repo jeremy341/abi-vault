@@ -8,12 +8,12 @@ import { LOCK_DURATIONS, type LockDuration } from "@/features/admin/schemas/rest
 import { ROLE_NAMES, restrictionLabel, shortDay } from "./format";
 
 const ERRORS: Record<string, string> = {
-  FORBIDDEN: "Nur Administratoren dürfen das.",
+  FORBIDDEN: "Nur Admins dürfen das.",
   SELF_RESTRICTION_NOT_ALLOWED: "Dich selbst kannst du nicht sperren.",
-  LAST_ADMIN_REQUIRED: "Mindestens ein Administrator muss handlungsfähig bleiben.",
+  LAST_ADMIN_REQUIRED: "Es muss immer mindestens ein Admin ohne Sperre übrig bleiben.",
   MEMBERSHIP_NOT_FOUND: "Diese Person ist nicht mehr Mitglied.",
-  RESTRICTION_NOT_FOUND: "Die Einschränkung wurde bereits aufgehoben.",
-  INVALID_RESTRICTION: "Bitte prüfe deine Eingaben.",
+  RESTRICTION_NOT_FOUND: "Die Sperre wurde schon aufgehoben.",
+  INVALID_RESTRICTION: "Das hat nicht geklappt. Prüfe den Grund und versuche es noch einmal.",
 };
 
 /** One member: what they recorded, past measures, and locking, banning or unlocking them. */
@@ -45,7 +45,7 @@ export function MemberDialog({ member, onClose, onDone }: { member: AdminMember;
     event.preventDefault();
     if (saving) return;
     if (!reason.trim()) {
-      setError("Bitte gib einen Grund an.");
+      setError("Schreib bitte kurz einen Grund auf. Er steht später im Änderungsverlauf.");
       return;
     }
     if (current) {
@@ -61,7 +61,7 @@ export function MemberDialog({ member, onClose, onDone }: { member: AdminMember;
       () => restrictMember(kind === "locked"
         ? { kind, clerkUserId: member.id, reason: reason.trim(), duration }
         : { kind, clerkUserId: member.id, reason: reason.trim() }),
-      kind === "banned" ? `${member.name} wurde gebannt.` : `${member.name} wurde gesperrt.`,
+      kind === "banned" ? `${member.name} ist jetzt für immer gesperrt.` : `${member.name} wurde gesperrt.`,
     );
   }
 
@@ -73,52 +73,52 @@ export function MemberDialog({ member, onClose, onDone }: { member: AdminMember;
           <Facts items={[
             { label: "Rolle", value: ROLE_NAMES[member.role] },
             { label: "Dabei seit", value: shortDay(member.since) },
-            { label: "Buchungen erfasst", value: member.bookings },
-            { label: "Belege hochgeladen", value: member.receipts },
-            { label: "Kassenstürze", value: member.cashCounts },
-            { label: "Zuletzt etwas erfasst", value: member.lastActivity ? shortDay(member.lastActivity) : "Noch nie" },
+            { label: "Buchungen eingetragen", value: member.bookings.toLocaleString("de-DE") },
+            { label: "Belege hochgeladen", value: member.receipts.toLocaleString("de-DE") },
+            { label: "Kassenstürze", value: member.cashCounts.toLocaleString("de-DE") },
+            { label: "Zuletzt etwas eingetragen", value: member.lastActivity ? shortDay(member.lastActivity) : "Noch nie" },
           ]} />
 
           {current ? (
-            <section className="ui-admin-measure" aria-label="Aktuelle Einschränkung">
+            <section className="ui-admin-measure" aria-label="Aktuelle Sperre">
               <Alert tone={current.kind === "banned" ? "danger" : "warning"}>
                 <b>{restrictionLabel(current)}.</b> {current.reason} (von {current.createdBy} am {shortDay(current.createdAt)})
               </Alert>
-              <Field label="Grund fürs Aufheben">
+              <Field label="Warum wird die Sperre aufgehoben?" hint="Danach hat die Person sofort wieder Zugang wie vorher.">
                 <input className="ui-input" maxLength={500} value={reason} onChange={(event) => { setReason(event.target.value); setError(""); }} placeholder="z. B. Mit der Person geklärt" />
               </Field>
             </section>
           ) : member.isSelf ? (
-            <p className="ui-muted">Dich selbst kannst du nicht sperren oder bannen.</p>
+            <p className="ui-muted">Dich selbst kannst du nicht sperren.</p>
           ) : (
-            <section className="ui-admin-measure" aria-label="Zugang einschränken">
-              <h3>Zugang einschränken</h3>
-              <Tabs label="Maßnahme" value={kind} onChange={(value) => { setKind(value); setConfirming(false); }} items={[{ value: "locked", label: "Sperren" }, { value: "banned", label: "Bannen" }]} />
-              <p className="ui-muted">
+            <section className="ui-admin-measure" aria-label="Zugang sperren">
+              <h3>Zugang sperren</h3>
+              <Tabs label="Wie lange?" value={kind} onChange={(value) => { setKind(value); setConfirming(false); }} items={[{ value: "locked", label: "Für eine Zeit" }, { value: "banned", label: "Für immer" }]} />
+              <Alert tone={kind === "banned" ? "danger" : "warning"}>
                 {kind === "locked"
-                  ? "Eine Sperre ist vorübergehend. Solange sie gilt, kann die Person nichts sehen und nichts ändern."
-                  : "Ein Bann gilt, bis ein Admin ihn aufhebt, auch wenn die Person über einen Einladungslink zurückkommt. Wer sich mit einem neuen Konto anmeldet, ist nicht erfasst. Widerrufe deshalb auch offene Einladungslinks."}
-              </p>
+                  ? `Das passiert, wenn du auf „Sperren“ tippst: ${member.name} kann sofort nichts mehr ansehen und nichts ändern, bis die gewählte Dauer vorbei ist. Du kannst die Sperre jederzeit vorher aufheben.`
+                  : `Das passiert, wenn du auf „Für immer sperren“ tippst: ${member.name} kommt nicht mehr rein, bis ein Admin die Sperre aufhebt. Auch ein alter Einladungslink hilft dann nicht. Mit einem neuen Konto könnte die Person sich aber wieder anmelden, widerrufe darum auch offene Einladungslinks.`}
+              </Alert>
               {kind === "locked" ? (
                 <Field label="Dauer">
                   <Select aria-label="Dauer" value={duration} onChange={setDuration} options={LOCK_DURATIONS.map(({ value, label }) => ({ value, label }))} />
                 </Field>
               ) : null}
-              <Field label="Grund" hint="Die Person sieht diesen Grund. Er steht auch im Protokoll.">
+              <Field label="Grund" hint="Die gesperrte Person sieht diesen Grund. Er steht auch im Änderungsverlauf.">
                 <textarea className="ui-input" rows={3} maxLength={500} value={reason} onChange={(event) => { setReason(event.target.value); setError(""); setConfirming(false); }} />
               </Field>
             </section>
           )}
 
           {past.length ? (
-            <section className="ui-admin-measure" aria-label="Frühere Maßnahmen">
-              <h3>Früher</h3>
+            <section className="ui-admin-measure" aria-label="Frühere Sperren">
+              <h3>Früher gesperrt</h3>
               <List>
                 {past.map((item) => (
                   <Row
                     key={item.id}
-                    title={`${item.kind === "banned" ? "Bann" : "Sperre"} vom ${shortDay(item.createdAt)}`}
-                    subtitle={`${item.reason} · ${item.liftedAt ? `aufgehoben von ${item.liftedBy ?? "Unbekannt"}${item.liftReason ? `: ${item.liftReason}` : ""}` : "abgelaufen"}`}
+                    title={`${item.kind === "banned" ? "Dauerhafte Sperre" : "Sperre"} vom ${shortDay(item.createdAt)}`}
+                    subtitle={`${item.reason} · ${item.liftedAt ? `aufgehoben von ${item.liftedBy ?? "Unbekannt"}${item.liftReason ? `: ${item.liftReason}` : ""}` : "von selbst abgelaufen"}`}
                   />
                 ))}
               </List>
@@ -130,10 +130,10 @@ export function MemberDialog({ member, onClose, onDone }: { member: AdminMember;
         <ModalFooter>
           <ModalCancel disabled={saving}>Schließen</ModalCancel>
           {current ? (
-            <Button type="submit" variant="primary" disabled={saving} aria-busy={saving}>{saving ? "Bitte warten …" : "Wieder freischalten"}</Button>
+            <Button type="submit" variant="primary" disabled={saving} aria-busy={saving}>{saving ? "Bitte warten …" : "Sperre aufheben"}</Button>
           ) : member.isSelf ? null : (
             <Button type="submit" variant="danger" disabled={saving} aria-busy={saving}>
-              {saving ? "Bitte warten …" : kind === "locked" ? "Sperren" : confirming ? "Wirklich bannen?" : "Bannen"}
+              {saving ? "Bitte warten …" : kind === "locked" ? "Sperren" : confirming ? "Ja, für immer sperren" : "Für immer sperren"}
             </Button>
           )}
         </ModalFooter>

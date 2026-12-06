@@ -6,7 +6,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { bookSponsorPayment, listBookingOptions } from "@/features/sponsoring/actions/ledger";
 import type { SponsorCompany } from "@/features/sponsoring/actions/sponsoring";
 import { minorFromText, textFromMinor } from "@/components/sponsoring/shared";
-import { todayIso } from "@/lib/ui/calendar";
+import { berlinDay } from "@/features/sponsoring/berlin";
 
 type BookingOptions = {
   wallets: { id: string; name: string }[];
@@ -36,7 +36,7 @@ export function BookPaymentDialog({ company, onClose, onBooked }: {
   onBooked: () => void;
 }) {
   const [amount, setAmount] = useState(textFromMinor(company.pledgedMinor));
-  const [bookedAt, setBookedAt] = useState(todayIso());
+  const [bookedAt, setBookedAt] = useState(berlinDay());
   const [walletId, setWalletId] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [options, setOptions] = useState<BookingOptions | null>(null);

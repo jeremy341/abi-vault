@@ -130,6 +130,7 @@ export function TemplatesManager({
     <Page
       title="Angebote"
       eyebrow="Sponsoring"
+      description="Fertige Texte für Anfrage, Nachfassen und Danke. Du füllst sie mit einer Firma aus und kopierst sie oder öffnest dein E-Mail-Programm. Abi Vault verschickt nichts selbst."
       aria-busy={loading}
       actions={mayEdit && templates?.length ? <Button variant="primary" onClick={() => openEditor(null)}><Plus aria-hidden="true" /> Vorlage erstellen</Button> : undefined}
       className="sponsor-templates-page"

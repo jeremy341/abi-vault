@@ -6,6 +6,7 @@ import { Alert, Button, Card, EmptyState, List, Page, Row, Select, SkeletonRows,
 import { useAccess } from "@/components/auth/AccessProvider";
 import { CompanyFilterBar, useCompanyFilters } from "@/components/sponsoring/companies/CompanyFilterBar";
 import { StatusBadge, daysUntil, dateOrDash, euroOrDash, isOpen, useSponsoring } from "@/components/sponsoring/shared";
+import { StatusLegend } from "@/components/sponsoring/StatusLegend";
 import { useSponsorDialogs } from "@/components/sponsoring/useDialogs";
 import { exportCompaniesCsv } from "@/features/sponsoring/actions/export";
 import type { SponsorCompany } from "@/features/sponsoring/actions/sponsoring";
@@ -143,6 +144,7 @@ export default function SponsoringCompaniesPage({ initialData }: { initialData: 
       className="sponsor-companies-page"
       title="Firmen"
       eyebrow="Sponsoring"
+      description="Alle Firmen, die ihr als Sponsor anfragen wollt. Tippe eine Firma an, um Kontakte, nächsten Schritt und Verlauf zu sehen."
       aria-busy={loading}
       actions={companies.length ? (
         <>
@@ -182,6 +184,7 @@ export default function SponsoringCompaniesPage({ initialData }: { initialData: 
               { value: "declined", label: "Abgesagt", count: counts.declined },
             ]}
           />
+          <StatusLegend />
           {narrowed ? (
             <p className="sponsor-filter-note" role="status">
               {visible.length} von {companies.length} {companies.length === 1 ? "Firma" : "Firmen"}

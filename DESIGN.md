@@ -162,6 +162,22 @@ tabs. A new route is a tab of an existing section, not a new sidebar entry.
   showing the screen around. It works on the rendered text (`components/shell/money-mask.ts`), so
   screens need nothing. Chart bars and lines stay visible, and printing and exports keep real figures.
 
+## Onboarding and Hilfe
+
+- **Welcome tour:** one kit `Dialog` (`components/onboarding/OnboardingTour.tsx`), a bottom sheet on the
+  phone and a 32rem panel on iPad and desktop. Four to six steps, each with one quiet black-and-white
+  picture (`TourPicture`, inline SVG and kit shapes, never a screenshot), a headline and two short
+  sentences. "Überspringen" is always on top, "Später", progress dots, "Zurück" and "Weiter" below; every
+  target is 44px under coarse pointers. Focus rests on the main button, Tab stays inside, Escape closes,
+  arrow keys change step, focus returns to what opened it. Motion is the dialog's own and collapses under
+  `prefers-reduced-motion`.
+- **First render:** the tour renders nothing on the server and on the first client render; an effect after
+  mount reads `localStorage` and decides. It never opens in print, over another dialog or on sign-in pages.
+- **Wording:** "du" for the reader, "ihr" for the class, short sentences, example text clearly marked as an
+  example. The steps come from permissions, so nobody is shown a page they cannot open.
+- **Hilfe:** `/dashboard/help` is not a section or a tab. Its entry, "Hilfe und Rundgang", lives in the sidebar
+  foot, the "Mehr" sheet and quick search; the tour can be restarted from all three.
+
 ## Motion
 
 Named curves in `tokens.css`. Press scales controls, dialogs pop or slide, menus drop in.

@@ -1,14 +1,22 @@
 "use client";
 
-import { Badge, Card, EmptyState, Hero } from "@/components/kit";
+import { CalendarPlus, Share2 } from "lucide-react";
+import { useState } from "react";
+import { Badge, Button, Card, EmptyState, Hero } from "@/components/kit";
 import type { ContributionDue, ContributionPayment } from "@/features/contributions/actions/contributions";
+import { studentDueEvents } from "@/features/contributions/calendar";
 import { filterDues, summarizeDues } from "@/features/contributions/overview";
+import { personStatement } from "@/features/contributions/statement";
+import { berlinTodayIso } from "@/features/contributions/status";
+import { CalendarExportDialog } from "./CalendarExportDialog";
+import { ShareTextDialog } from "./ShareTextDialog";
 import { contributionDate, contributionEuro, ContributionStatusBadge, paymentMethodLabel } from "./shared";
 
 export function StudentContributions({ dues, payments }: {
   dues: ReadonlyArray<ContributionDue>;
   payments: ReadonlyArray<ContributionPayment>;
 }) {
+  const [dialog, setDialog] = useState<"calendar" | "statement" | null>(null);
   const summary = summarizeDues(dues);
   const sorted = filterDues(dues, "all");
   const next = dues.filter((due) => due.openAmountMinor > 0).sort((left, right) => left.dueOn.localeCompare(right.dueOn))[0];
@@ -25,7 +33,17 @@ export function StudentContributions({ dues, payments }: {
           ]}
         />
       ) : null}
-      <Card title="Deine Beiträge" count={dues.length} flush>
+      <Card
+        title="Deine Beiträge"
+        count={dues.length}
+        actions={dues.length ? (
+          <>
+            {summary.openCount ? <Button size="sm" onClick={() => setDialog("calendar")}><CalendarPlus aria-hidden="true" /> In den Kalender</Button> : null}
+            <Button size="sm" onClick={() => setDialog("statement")}><Share2 aria-hidden="true" /> Übersicht teilen</Button>
+          </>
+        ) : undefined}
+        flush
+      >
         {dues.length === 0 ? (
           <EmptyState
             size="sm"
@@ -73,7 +91,7 @@ export function StudentContributions({ dues, payments }: {
                             </span>
                             {payment.voidedAt ? (
                               <span className="contribution-payment-void">
-                                <Badge>Storniert</Badge>
+                                <Badge>Rückgängig</Badge>
                                 <span>{payment.voidReason}</span>
                               </span>
                             ) : null}
@@ -88,6 +106,24 @@ export function StudentContributions({ dues, payments }: {
           </ul>
         )}
       </Card>
+      {dialog === "calendar" ? (
+        <CalendarExportDialog
+          title="Deine Fälligkeiten in den Kalender"
+          description="Für jeden Beitrag, bei dem du noch etwas zahlen musst."
+          events={studentDueEvents(dues, berlinTodayIso())}
+          fileName="meine-beitraege.ics"
+          calendarName="Abi Vault: Meine Beiträge"
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog === "statement" ? (
+        <ShareTextDialog
+          title="Deine Beitragsübersicht"
+          description="Zum Beispiel für deine Eltern: was du bezahlt hast und was noch offen ist."
+          variants={[{ value: "statement", label: "Übersicht", text: personStatement({ dues, payments, today: berlinTodayIso() }) }]}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
     </>
   );
 }

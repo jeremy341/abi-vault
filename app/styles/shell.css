@@ -76,6 +76,10 @@
   .shell-privacy[aria-pressed="true"] .shell-row-state { color: inherit; }
   /* The sidebar is 15rem wide: the label needs the room, and the filled row already says "on". */
   .shell-side .shell-privacy .shell-row-state { display: none; }
+  /* "Hilfe und Rundgang": on the help page the row is marked like the current page, and while its menu is open. */
+  .shell-help[data-active], .shell-help[data-popup-open] { background: var(--bg-surface); color: var(--text); font-weight: var(--w-semibold); }
+  .shell-switch-menu.shell-help-menu .ui-menu-item { justify-content: flex-start; gap: 0.625rem; }
+  :root.dark .shell-help[data-active], :root.dark .shell-help[data-popup-open] { background: var(--bg-raised); }
   .shell-side-nav-region { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; width: 100%; min-width: 0; min-height: 0; }
   .shell-side-scroll {
     display: flex;
@@ -324,6 +328,8 @@
 .shell-sheet .shell-link { min-height: 2.875rem; font-size: var(--fs-callout); color: var(--text); }
 .shell-sheet-links .shell-link { gap: 0.625rem; min-width: 0; background: var(--fill); }
 .shell-sheet-links .shell-link > span { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+/* "Rundgang starten" is a button that looks like its link neighbours. */
+.shell-sheet-links button.shell-link { width: 100%; border: 0; font: inherit; font-size: var(--fs-callout); text-align: left; cursor: pointer; }
 .shell-sheet .shell-link[aria-current] { background: var(--accent); color: var(--on-accent); }
 .shell-sheet-end { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.875rem; padding-top: 0.625rem; border-top: 1px solid var(--border); }
 .shell-sheet .shell-privacy { min-height: 2.875rem; font-size: var(--fs-callout); }

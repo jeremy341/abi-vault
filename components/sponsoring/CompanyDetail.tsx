@@ -2,7 +2,7 @@
 
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
-import { Alert, Button, Facts, List, ModalBody, ModalFooter, ModalHeader, Row } from "@/components/kit";
+import { Alert, Button, Facts, List, ModalBody, ModalFooter, ModalHeader, Row, Section } from "@/components/kit";
 import { useAccess } from "@/components/auth/AccessProvider";
 import { Dialog } from "@/components/ui/dialog";
 import { deleteActivity, type SponsorActivity, type SponsorCompany } from "@/features/sponsoring/actions/sponsoring";
@@ -15,13 +15,14 @@ import { StatusBadge, dateOrDash, euroOrDash, isOpen } from "./shared";
 import type { ActivityPreset } from "./follow-up";
 
 /** One company with everything known about it and every contact so far. */
-export function CompanyDetail({ company, activities, onClose, onEdit, onLog, onPlan, onChanged }: {
+export function CompanyDetail({ company, activities, onClose, onEdit, onLog, onPlan, onOffer, onChanged }: {
   company: SponsorCompany;
   activities: SponsorActivity[];
   onClose: () => void;
   onEdit: () => void;
   onLog: (preset?: ActivityPreset) => void;
   onPlan: () => void;
+  onOffer: () => void;
   onChanged: () => void;
 }) {
   const { can } = useAccess();
@@ -66,6 +67,11 @@ export function CompanyDetail({ company, activities, onClose, onEdit, onLog, onP
         <ContactsSection company={company} onChanged={onChanged} />
         <FinanceSection company={company} onChanged={onChanged} />
         <TemplatesSection company={company} onLog={onLog} />
+        {can("sponsoring:edit") && isOpen(company) ? (
+          <Section title="Angebot" actions={<Button size="sm" onClick={onOffer}>Angebot erstellen</Button>}>
+            <p className="ui-muted">Eine Seite mit Paket, Betrag und Leistungen. Du druckst sie aus oder speicherst sie als PDF.</p>
+          </Section>
+        ) : null}
         <DocumentsSection company={company} onChanged={onChanged} />
 
         <section aria-label="Verlauf">

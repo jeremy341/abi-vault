@@ -3,6 +3,7 @@ import {
   BarChart3,
   Building2,
   CalendarClock,
+  CircleHelp,
   FileText,
   HandCoins,
   History,
@@ -184,6 +185,22 @@ export const workspaceNavigation: Record<WorkspaceKey, WorkspaceNav> = {
     ],
   },
 };
+
+/*
+ * "Hilfe" is not a section and not a tab: every person may open it, it belongs to no workspace,
+ * and it has its own place in the sidebar foot and in the "Mehr" sheet (next to the tour).
+ * The page is /dashboard/help; quick search finds it as "Hilfe öffnen".
+ */
+export const helpEntry = {
+  label: "Hilfe",
+  href: "/dashboard/help",
+  icon: CircleHelp,
+  keywords: "hilfe fragen erklärung anleitung glossar wörter support",
+} as const;
+
+export function isHelpPath(pathname: string) {
+  return pathname === helpEntry.href || pathname.startsWith(`${helpEntry.href}/`);
+}
 
 export type VisibleSection = NavSection & {
   /** The first tab the viewer may open; the section links there. */

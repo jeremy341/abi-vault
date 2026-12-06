@@ -8,7 +8,8 @@ import type { SponsorCompany, SponsoringData } from "@/features/sponsoring/types
 import type { CompanyInput } from "@/features/sponsoring/schemas/sponsoring";
 import { parseEuroToMinor } from "@/lib/finance/money";
 import { formatEuro } from "@/lib/ledger/format";
-import { formatGermanDate, todayIso } from "@/lib/ui/calendar";
+import { berlinDay } from "@/features/sponsoring/berlin";
+import { formatGermanDate } from "@/lib/ui/calendar";
 
 export type { SponsoringData };
 
@@ -67,7 +68,7 @@ export const dateOrDash = (iso: string | null) => (iso ? formatGermanDate(iso) :
 export function daysUntil(iso: string) {
   const [year, month, day] = iso.split("-").map(Number);
   const target = new Date(year, month - 1, day).getTime();
-  const [ty, tm, td] = todayIso().split("-").map(Number);
+  const [ty, tm, td] = berlinDay().split("-").map(Number);
   return Math.round((target - new Date(ty, tm - 1, td).getTime()) / 86_400_000);
 }
 

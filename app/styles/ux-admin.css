@@ -16,3 +16,40 @@
   .admin-control-value { max-width: none; }
   .admin-controls > .ui-form-actions > .ui-btn { width: 100%; }
 }
+
+/* Zugänge: the change log as sentences, grouped by day */
+.admin-log-toolbar > .ui-input-wrap { flex: 1 1 14rem; }
+.admin-log-chips button { display: inline-flex; align-items: center; gap: 0.375rem; border: 0; min-height: 2.75rem; padding: 0 0.875rem; }
+.admin-log-chips .admin-log-more { background: transparent; box-shadow: inset 0 0 0 1px var(--border); }
+.admin-log-chips .admin-log-more[aria-expanded="true"] { background: var(--fill); color: var(--text); }
+.admin-log-filters { display: none; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: 0.75rem; min-width: 0; }
+.admin-log-filters[data-open] { display: grid; }
+.admin-log-filters .ui-field, .admin-log-filters .ui-input { min-width: 0; }
+.admin-log-result { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.75rem; min-height: 2.75rem; }
+.admin-log-result > p { margin: 0; font-variant-numeric: tabular-nums; }
+.admin-log-hint { margin: 0; padding: 0.875rem var(--card-pad, 1.5rem) 0; color: var(--text-muted); font-size: var(--fs-caption); }
+.admin-log-day + .admin-log-day { border-top: 1px solid var(--rule); }
+.admin-log-day-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 0; padding: 0.875rem var(--card-pad, 1.5rem) 0.375rem; font-size: var(--fs-callout); font-weight: 600; color: var(--text); }
+.admin-log-day-head > span:last-child { color: var(--text-muted); font-weight: 400; font-size: var(--fs-caption); font-variant-numeric: tabular-nums; }
+.admin-log-item { min-width: 0; }
+.admin-log-item > .ui-row { width: 100%; }
+.admin-log-item .ui-row-title { white-space: normal; overflow-wrap: anywhere; }
+.admin-log-item .ui-row-sub { white-space: normal; }
+.admin-log-more-text { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--text-muted); font-size: var(--fs-caption); white-space: nowrap; }
+.admin-log-more-text > span { display: none; }
+@media (min-width: 768px) { .admin-log-more-text > span { display: inline; } }
+.admin-log-chevron { flex: none; }
+.admin-log-item > [aria-expanded="true"] .admin-log-chevron { transform: rotate(180deg); }
+.admin-log-details { padding: 0.25rem var(--card-pad, 1.5rem) 0.875rem; }
+.admin-log-details dd { min-width: 0; overflow-wrap: anywhere; }
+
+/* Personen: groups by role, invitation text */
+.people-group-note { margin: 0; padding: 0.75rem var(--card-pad, 1.5rem) 0.25rem; color: var(--text-muted); font-size: var(--fs-callout); }
+.people-invite-text { font-family: inherit; line-height: 1.5; resize: vertical; min-height: 11rem; }
+.people-effect { margin: 0; padding-left: 1.25rem; list-style: disc; display: flex; flex-direction: column; gap: 0.25rem; }
+.people-effect-title { margin: 0 0 0.25rem; font-weight: 600; font-size: var(--fs-callout); }
+
+@media (max-width: 767px) {
+  .admin-log-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-log-toolbar > .ui-input-wrap { flex-basis: 100%; }
+}

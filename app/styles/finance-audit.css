@@ -26,16 +26,44 @@
 .audit-tab[aria-current="page"] { border-bottom-color: var(--ink); color: var(--text); }
 .audit-tab:focus-visible { outline-offset: -2px; }
 
-.audit-toolbar > .ui-input-wrap { flex: 1 1 12rem; }
-.audit-filter-toggle { display: none; }
+/* The two plain views inside "Buchungen und Belege" and "Kasse und Änderungen". */
+.audit-parts { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.audit-part {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--h-control-sm);
+  padding: 0 0.875rem;
+  border-radius: var(--r-pill);
+  background: var(--fill);
+  color: var(--text-muted);
+  font-size: var(--fs-callout);
+  font-weight: var(--w-medium);
+  text-decoration: none;
+}
+.audit-part:hover { background: var(--fill-active); color: var(--text); }
+.audit-part[aria-current="page"] { background: var(--accent); color: var(--on-accent); }
 
-.audit-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: 0.75rem; min-width: 0; }
+.audit-toolbar > .ui-input-wrap { flex: 1 1 12rem; }
+
+.audit-quick .ui-chips { align-items: center; }
+.audit-quick .ui-chips button { display: inline-flex; align-items: center; gap: 0.375rem; border: 0; min-height: 2.75rem; padding: 0 0.875rem; }
+.audit-quick .ui-chips svg { width: 1rem; height: 1rem; flex: none; }
+.audit-quick .audit-more-toggle { background: transparent; box-shadow: inset 0 0 0 1px var(--border); }
+.audit-quick .audit-more-toggle[aria-expanded="true"] { background: var(--fill); color: var(--text); }
+
+.audit-filters { display: none; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: 0.75rem; min-width: 0; }
+.audit-filters[data-open] { display: grid; }
 .audit-filters[data-columns="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .audit-filters .ui-field { min-width: 0; }
 .audit-filters .ui-input { min-width: 0; }
 
 .audit-result { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.75rem; min-height: 2.75rem; }
 .audit-result-count { margin: 0; color: var(--text-muted); font-size: var(--fs-callout); font-variant-numeric: tabular-nums; }
+.audit-view-toggle { display: none; margin-left: auto; gap: 0.25rem; }
+.audit-view-toggle button { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2.75rem; padding: 0 0.75rem; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--text-muted); font: inherit; font-size: var(--fs-callout); cursor: pointer; }
+.audit-view-toggle button[aria-pressed="true"] { background: var(--fill); color: var(--text); }
+.audit-view-toggle svg { width: 1rem; height: 1rem; }
+.audit-hint { margin: 0; padding: 0.875rem var(--card-pad, 1.5rem) 0; color: var(--text-muted); font-size: var(--fs-caption); }
 .audit-finding-chip {
   display: inline-flex;
   align-items: center;
@@ -70,12 +98,65 @@
 .audit-item > .ui-row { width: 100%; }
 .audit-item > .ui-row .ui-row-trail { flex-direction: row; align-items: center; gap: 0.75rem; }
 .audit-item-figures { display: flex; flex-direction: column; align-items: flex-end; gap: 0.125rem; }
+.audit-item-more { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--text-muted); font-size: var(--fs-caption); }
+.audit-item-more-text { display: none; }
+@media (min-width: 768px) { .audit-item-more-text { display: inline; } }
 .audit-item-chevron { flex: none; color: var(--text-muted); }
 .audit-item > [aria-expanded="true"] .audit-item-chevron { transform: rotate(180deg); }
 .audit-item-details { padding: 0.25rem var(--card-pad, 1.5rem) 0.875rem; }
 .audit-item-details dd { min-width: 0; overflow-wrap: anywhere; }
 
-.audit-check .ui-row-sub { white-space: normal; }
+/* The answer and the checklist */
+.ui-hero[data-level] .ui-hero-value { white-space: normal; text-wrap: balance; font-size: clamp(1.75rem, 7cqi, 2.75rem); letter-spacing: -0.03em; }
+.audit-verdict-note { margin: 0; max-width: 40rem; color: var(--hero-muted); font-size: var(--fs-callout); text-wrap: pretty; }
+
+.audit-checks { margin: 0; padding: 0; list-style: none; }
+.audit-checks > li + li { border-top: 1px solid var(--rule); }
+.audit-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+  min-height: 2.75rem;
+  padding: 1rem var(--card-pad, 1.5rem);
+  color: inherit;
+  text-decoration: none;
+}
+.audit-check:hover { background: var(--hover); }
+.audit-check:focus-visible { outline-offset: -2px; }
+.audit-check-icon { display: inline-flex; flex: none; margin-top: 0.125rem; color: var(--text-muted); }
+.audit-check[data-level="ok"] .audit-check-icon { color: var(--success); }
+.audit-check[data-level="look"] .audit-check-icon { color: var(--warning); }
+.audit-check[data-level="problem"] .audit-check-icon { color: var(--danger); }
+.audit-check-text { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.audit-check-level { font-size: var(--fs-caption); font-weight: var(--w-semibold); letter-spacing: 0.02em; text-transform: none; color: var(--text-muted); }
+.audit-check[data-level="look"] .audit-check-level { color: var(--warning); }
+.audit-check[data-level="problem"] .audit-check-level { color: var(--danger); }
+.audit-check[data-level="ok"] .audit-check-level { color: var(--success); }
+.audit-check-headline { font-size: var(--fs-body); font-weight: var(--w-semibold); text-wrap: pretty; overflow-wrap: anywhere; }
+.audit-check-explain { color: var(--text-muted); font-size: var(--fs-callout); text-wrap: pretty; }
+.audit-check-link { display: inline-flex; align-items: center; gap: 0.375rem; margin-top: 0.25rem; color: var(--text); font-size: var(--fs-callout); font-weight: var(--w-medium); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+
+/* Kassenprüfung in 5 Schritten */
+.audit-guide { max-width: 44rem; }
+.audit-guide-body { display: flex; flex-direction: column; gap: 1.125rem; }
+.audit-guide-steps { display: flex; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
+.audit-guide-steps li { flex: 1 1 0; min-width: 0; }
+.audit-guide-steps button { display: flex; flex-direction: column; align-items: center; gap: 0.125rem; width: 100%; min-height: 2.75rem; padding: 0.25rem; border: 0; border-radius: var(--r-control, 0.75rem); background: transparent; color: var(--text-muted); font: inherit; font-size: var(--fs-caption); cursor: pointer; }
+.audit-guide-steps button > span:first-child { display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--fill); font-weight: var(--w-semibold); font-variant-numeric: tabular-nums; }
+.audit-guide-steps [aria-current="step"] button { color: var(--text); font-weight: var(--w-semibold); }
+.audit-guide-steps [aria-current="step"] button > span:first-child { background: var(--accent); color: var(--on-accent); }
+.audit-guide-steps [data-done] button > span:first-child { background: var(--success-bg); color: var(--success); }
+.audit-guide-lead { margin: 0; font-size: var(--fs-body); text-wrap: pretty; }
+.audit-guide-lead a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.audit-guide-aside { margin: 0; color: var(--text-muted); font-size: var(--fs-callout); text-wrap: pretty; }
+.audit-guide-error { margin: 0; color: var(--danger); font-size: var(--fs-callout); }
+.audit-guide-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.audit-guide-links { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.audit-guide-checks { margin-inline: calc(var(--card-pad, 1.5rem) * -1); }
+.audit-guide-summary { display: flex; flex-direction: column; gap: 0.75rem; margin: 0; }
+.audit-guide-summary dt { color: var(--text-muted); font-size: var(--fs-callout); }
+.audit-guide-summary dd { margin: 0.125rem 0 0; font-weight: var(--w-semibold); overflow-wrap: anywhere; }
+.audit-guide-nav { display: flex; justify-content: space-between; gap: 0.75rem; }
 
 .audit-print-sheet { display: none; }
 
@@ -85,16 +166,20 @@
 }
 
 @media (max-width: 767px) {
-  .audit-tabs { gap: 0; justify-content: space-between; align-self: stretch; }
-  .audit-tab { padding-inline: 0.125rem; }
+  .audit-tabs { gap: 0.5rem; align-self: stretch; }
+  .audit-tab { flex: 1 1 0; justify-content: center; padding: 0.375rem 0.125rem; text-align: center; white-space: normal; line-height: 1.2; font-size: var(--fs-callout); }
+  .audit-guide-fields { grid-template-columns: minmax(0, 1fr); }
+  .audit-guide-nav .ui-btn { flex: 1 1 0; }
+  .audit-guide-steps .audit-guide-step-name { display: none; }
   .audit-toolbar > .ui-input-wrap { flex-basis: 100%; }
   .audit-toolbar > .ui-btn { flex: 1 1 0; }
-  .audit-filter-toggle { display: inline-flex; }
   .audit-filters,
   .audit-filters[data-columns="5"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .audit-filters:not([data-open]) { display: none; }
   .audit-day-head,
+  .audit-hint,
+  .audit-check,
   .audit-item-details { padding-inline: var(--card-pad, 1.125rem); }
+  .audit-guide-checks { margin-inline: calc(var(--card-pad, 1.125rem) * -1); }
 }
 
 @media print {
@@ -102,6 +187,7 @@
   body:has(> .audit-print-sheet) > :not(.audit-print-sheet) { display: none !important; }
   body > .audit-print-sheet { display: block; color: #000; background: #fff; font-size: 10pt; line-height: 1.4; }
   .audit-print-sheet h1 { font-size: 18pt; margin: 0 0 2pt; }
+  .audit-print-answer { margin: 8pt 0 0; font-size: 11pt; }
   .audit-print-sheet h2 { font-size: 12pt; margin: 14pt 0 6pt; break-after: avoid; }
   .audit-print-sheet table { width: 100%; border-collapse: collapse; }
   .audit-print-sheet th,
@@ -113,10 +199,11 @@
   .audit-print-signatures span { flex: 1; padding-top: 3pt; border-top: 0.75pt solid #000; font-size: 8.5pt; }
 }
 
-/* Wide screens get the whole Prüfung as a table, as before; iPad and phone keep the expandable list. */
+/* Everyone starts with the plain list. Wide screens can switch to the whole table. */
 .audit-table-desktop { display: none; }
 @media (min-width: 1200px) {
-  .audit-list-view { display: none; }
-  .audit-table-desktop { display: block; }
+  .audit-view-toggle { display: inline-flex; }
+  .audit-views[data-view="table"] .audit-list-view { display: none; }
+  .audit-views[data-view="table"] .audit-table-desktop { display: block; }
   .audit-table td { white-space: normal; overflow-wrap: anywhere; }
 }

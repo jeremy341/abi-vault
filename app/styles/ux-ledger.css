@@ -52,6 +52,27 @@
 .receipt-capture { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; }
 .receipt-capture > .ui-dropzone { justify-content: center; min-height: 5.5rem; padding: 1rem 0.75rem; text-align: center; }
 
+/* A tall form scrolls instead of squeezing its fields. */
+.finance-dialog .ui-modal-body.ui-form > * { flex-shrink: 0; }
+
+/* Wie letztes Mal: earlier bookings to repeat with one tap. */
+.booking-quick { display: flex; flex-wrap: wrap; gap: 0.5rem; min-width: 0; }
+.booking-quick > button { display: inline-flex; align-items: center; flex-shrink: 0; gap: 0.5rem; padding-block: 0.25rem; min-width: 0; max-width: 100%; min-height: var(--h-control); padding: 0 0.875rem; border: 0; border-radius: var(--r-pill); background: var(--fill); color: var(--text); font: inherit; font-size: var(--fs-callout); text-align: left; cursor: pointer; transition: background-color var(--t-fast) ease; }
+.booking-quick > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.booking-quick > button > small { flex-shrink: 0; font-size: var(--fs-caption); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.booking-quick > button > small[data-tone="in"] { color: var(--success); }
+.booking-quick > button:hover { background: var(--fill-active); }
+.booking-quick > button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.booking-quick > button[aria-pressed="true"] > small { color: inherit; opacity: 0.8; }
+.booking-quick > button:disabled { opacity: 0.5; cursor: default; }
+.booking-quick > button:focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 2px; }
+
+/* Belege nachreichen: one booking at a time. */
+.receipt-walk-booking { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; min-width: 0; font-size: var(--fs-title-3); }
+.receipt-walk-booking > b { min-width: 0; overflow-wrap: anywhere; font-weight: var(--w-semibold); }
+.receipt-walk-booking > .ui-amount { font-weight: var(--w-semibold); white-space: nowrap; }
+.receipt-walk-done { margin: 0; color: var(--success); }
+
 /* Belege: the views, then one line of filters. */
 .receipts-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) repeat(2, minmax(10rem, 13rem)); gap: 0.625rem; min-width: 0; }
 .receipts-toolbar .ui-input { height: var(--h-control); }

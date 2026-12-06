@@ -15,6 +15,7 @@ import type { SponsoringData } from "@/features/sponsoring/types";
 import { PackageCard } from "./PackageCard";
 import { PackageDialog } from "./PackageDialog";
 import { useSponsoring } from "../shared";
+import { useSponsorDialogs } from "../useDialogs";
 
 const ERRORS: Record<string, string> = {
   FORBIDDEN: "Dafür fehlt dir die Berechtigung.",
@@ -52,6 +53,8 @@ export function SponsoringPackagesPage({ initialData }: { initialData: Sponsorin
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogPackage, setDialogPackage] = useState<SponsorPackage | null>(null);
   const canManage = can("sponsoring:manage");
+  const canOffer = can("sponsoring:edit");
+  const { openOffer, dialogs } = useSponsorDialogs(data, reloadCompanies);
 
   const loadPackages = useCallback(async () => {
     setPackagesLoading(true);
@@ -130,6 +133,7 @@ export function SponsoringPackagesPage({ initialData }: { initialData: Sponsorin
     <Page
       title="Angebote"
       eyebrow="Sponsoring"
+      description="Das sind die Pakete, die ihr Firmen anbietet. Zu jedem Paket gehört ein Preis und eine Liste von Gegenleistungen."
       aria-busy={packagesLoading || companiesLoading}
       actions={canManage && packages?.length ? <Button variant="primary" onClick={openCreate}>Paket anlegen</Button> : undefined}
       className="sponsor-packages"
@@ -182,6 +186,7 @@ export function SponsoringPackagesPage({ initialData }: { initialData: Sponsorin
                       position={index}
                       totalActive={activePackages.length}
                       pending={pendingId === packageItem.id}
+                      onOffer={canOffer && data ? () => openOffer(undefined, packageItem.id) : undefined}
                       onEdit={() => openEdit(packageItem)}
                       onMove={(direction) => { void move(packageItem, direction); }}
                       onArchive={() => { void archive(packageItem); }}
@@ -226,6 +231,7 @@ export function SponsoringPackagesPage({ initialData }: { initialData: Sponsorin
         </>
       ) : null}
 
+      {dialogs}
       {dialogOpen ? (
         <PackageDialog
           packageItem={dialogPackage}

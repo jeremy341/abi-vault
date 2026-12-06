@@ -65,3 +65,28 @@
   .sponsor-template-row .ui-row-actions > .ui-btn[data-icon] { min-width: 44px; }
   .sponsor-companies-grid .ui-table th .ui-btn { min-height: 44px; }
 }
+
+/* Folded explanations ("Was bedeuten die Stände?", "Text anpassen") */
+.sponsor-fold { border: 1px solid var(--border); border-radius: var(--radius-md, 0.75rem); background: var(--surface); }
+.sponsor-fold > summary { display: flex; align-items: center; min-height: 2.75rem; padding: 0.5rem 0.875rem; cursor: pointer; font-weight: var(--w-medium); list-style: none; }
+.sponsor-fold > summary::-webkit-details-marker { display: none; }
+.sponsor-fold > summary::after { content: "+"; margin-inline-start: auto; color: var(--text-muted); font-size: 1.25rem; line-height: 1; }
+.sponsor-fold[open] > summary::after { content: "–"; }
+.sponsor-fold > summary:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; border-radius: var(--radius-md, 0.75rem); }
+.sponsor-fold > :not(summary) { margin: 0 0.875rem 0.875rem; }
+.sponsor-legend dl { display: grid; gap: 0.5rem; margin-block: 0; }
+.sponsor-legend dl > div { display: grid; grid-template-columns: minmax(7.5rem, 9rem) minmax(0, 1fr); gap: 0.25rem 0.75rem; }
+.sponsor-legend dt { font-weight: var(--w-medium); }
+.sponsor-legend dd { margin: 0; color: var(--text-muted); overflow-wrap: anywhere; }
+.sponsor-section-note { margin: 0.5rem 0 0; font-size: var(--fs-callout); }
+
+/* Angebot zum Drucken: a white sheet of paper in both themes */
+.sponsor-offer-frame { display: block; width: 100%; height: min(32rem, 60dvh); border: 1px solid var(--border); border-radius: var(--radius-md, 0.75rem); background: #fff; }
+
+@media (max-width: 520px) {
+  .sponsor-legend dl > div { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (pointer: coarse) {
+  .sponsor-fold > summary { min-height: 44px; }
+}

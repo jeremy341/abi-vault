@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Button, DateField, Field, FormError, ModalBody, ModalCancel, ModalFooter, ModalHeader } from "@/components/kit";
 import { Dialog } from "@/components/ui/dialog";
 import { saveCompany, type SponsorCompany } from "@/features/sponsoring/actions/sponsoring";
-import { todayIso } from "@/lib/ui/calendar";
+import { berlinDay } from "@/features/sponsoring/berlin";
 import { FOLLOW_UPS, followUpDay } from "./follow-up";
 import { FollowUpChips } from "./FollowUpChips";
 import { companyInput } from "./shared";
@@ -12,7 +12,7 @@ import { companyInput } from "./shared";
 /** Plans the next step with a company without having to log a contact first. */
 export function PlanStepDialog({ company, onClose, onChanged }: { company: SponsorCompany; onClose: () => void; onChanged: () => void }) {
   const [nextStep, setNextStep] = useState(company.nextStep || "Nachfassen");
-  const [nextStepOn, setNextStepOn] = useState(company.nextStepOn || followUpDay(todayIso(), FOLLOW_UPS[1].days));
+  const [nextStepOn, setNextStepOn] = useState(company.nextStepOn || followUpDay(berlinDay(), FOLLOW_UPS[1].days));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 

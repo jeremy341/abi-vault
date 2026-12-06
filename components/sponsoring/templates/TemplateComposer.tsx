@@ -5,8 +5,9 @@ import { Alert, Button, Field, Select } from "@/components/kit";
 import { listContacts, type SponsorContact } from "@/features/sponsoring/actions/contacts";
 import type { SponsorTemplate } from "@/features/sponsoring/actions/templates";
 import { buildMailto, fillTemplate, missingPlaceholders } from "@/features/sponsoring/templates/fill";
+import type { MessagePurpose } from "@/features/sponsoring/thanks";
 import type { SponsorCompany } from "@/features/sponsoring/types";
-import { todayIso } from "@/lib/ui/calendar";
+import { berlinDay } from "@/features/sponsoring/berlin";
 import { FOLLOW_UPS, followUpDay, type ActivityPreset } from "../follow-up";
 
 /* Longer mail links are cut off or ignored by some mail programs. */
@@ -16,11 +17,13 @@ const MAX_MAILTO_LENGTH = 1800;
  * One template filled in for one company. The text can still be changed, then copied or handed
  * to the person's mail program. Nothing is sent or stored from here.
  */
-export function TemplateComposer({ company, templates, senderName, initialTemplateId, onLog }: {
+export function TemplateComposer({ company, templates, senderName, initialTemplateId, purpose, onLog }: {
   company: SponsorCompany;
   templates: SponsorTemplate[];
   senderName: string;
   initialTemplateId?: string;
+  /** "thanks" writes a thank-you entry and plans no follow-up; the default plans one for next week. */
+  purpose?: MessagePurpose;
   /** Opens the contact dialog, ready to write down that this went out. */
   onLog: (preset: ActivityPreset) => void;
 }) {
@@ -71,13 +74,14 @@ export function TemplateComposer({ company, templates, senderName, initialTempla
         missing={missingPlaceholders(`${template.subject}\n${template.body}`, values)}
         email={(person ? person.email : company.contactEmail).trim()}
         companyStatus={company.status}
+        purpose={purpose}
         onLog={onLog}
       />
     </div>
   );
 }
 
-function FilledText({ kind, templateName, subject: filledSubject, body: filledBody, missing, email, companyStatus, onLog }: {
+function FilledText({ kind, templateName, subject: filledSubject, body: filledBody, missing, email, companyStatus, purpose, onLog }: {
   kind: SponsorTemplate["kind"];
   templateName: string;
   subject: string;
@@ -85,6 +89,7 @@ function FilledText({ kind, templateName, subject: filledSubject, body: filledBo
   missing: string[];
   email: string;
   companyStatus: SponsorCompany["status"];
+  purpose?: MessagePurpose;
   onLog: (preset: ActivityPreset) => void;
 }) {
   /* Null follows the template, so late data such as the contact still arrives. */
@@ -110,13 +115,18 @@ function FilledText({ kind, templateName, subject: filledSubject, body: filledBo
   }
 
   function log() {
+    if (purpose === "thanks") {
+      /* A thank-you ends the conversation: no follow-up, and the entry starts with "Danke" so the list knows. */
+      onLog({ title: "Danke als verschickt eintragen", kind, summary: `Danke-Nachricht „${templateName}“ verschickt.`, nextStep: "", nextStepOn: "" });
+      return;
+    }
     onLog({
       title: "Als verschickt eintragen",
       kind,
       summary: `Vorlage „${templateName}“ verschickt.`,
       ...(companyStatus === "idea" ? { newStatus: "contacted" as const } : {}),
       nextStep: "Nachfassen",
-      nextStepOn: followUpDay(todayIso(), FOLLOW_UPS[1].days),
+      nextStepOn: followUpDay(berlinDay(), FOLLOW_UPS[1].days),
     });
   }
 

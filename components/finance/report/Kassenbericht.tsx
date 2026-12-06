@@ -17,8 +17,8 @@ const dateTimeFormatter = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium"
 const errorText = {
   FORBIDDEN: "Für diesen Bericht fehlt die Berechtigung.",
   DATABASE_ERROR: "Der Kassenbericht konnte nicht geladen werden.",
-  INVALID_PERIOD: "Bitte wähle einen gültigen Zeitraum aus.",
-  PERIOD_NOT_FOUND: "Der ausgewählte Zeitraum ist nicht verfügbar.",
+  INVALID_PERIOD: "Bitte wähle einen gültigen Monat aus.",
+  PERIOD_NOT_FOUND: "Dieser Monat ist nicht verfügbar.",
 } as const;
 
 function monthName(month: number) {
@@ -190,7 +190,7 @@ export function Kassenbericht({ initialResult }: { initialResult: KassenberichtR
   return (
     <Page
       title="Kassenbericht"
-      description="Druckfertig für Schule und Kassenprüfung."
+      description="Der Monatsbericht aller Kassen. Du kannst ihn drucken oder als PDF speichern, für die Schule und die Kassenprüfung."
       className="kassenbericht"
       aria-busy={loading || csvLoading}
       actions={(
@@ -212,7 +212,7 @@ export function Kassenbericht({ initialResult }: { initialResult: KassenberichtR
       ) : null}
       {csvError ? <Alert tone="danger">{csvError}</Alert> : null}
 
-      <div className="kassenbericht__period" role="group" aria-label="Zeitraum">
+      <div className="kassenbericht__period" role="group" aria-label="Monat">
         <div className="kassenbericht__stepper">
           <Button iconOnly aria-label="Voriger Monat" onClick={() => { void show(shiftMonth(selected, -1)); }}><ChevronLeft aria-hidden="true" /></Button>
           <div className="kassenbericht__month">
@@ -240,11 +240,11 @@ export function Kassenbericht({ initialResult }: { initialResult: KassenberichtR
 
           {report.period.status === "open" ? (
             <Alert tone="warning" className="ui-alert kassenbericht__period-status">
-              <strong>Vorläufig, Zeitraum noch offen.</strong> Dieser Bericht ist eine Momentaufnahme und kann sich bis zum Sperren des Zeitraums ändern.
+              <strong>Vorläufig: Der Monat ist noch nicht abgeschlossen.</strong> Der Bericht zeigt den Stand von jetzt. Er kann sich noch ändern, bis der Monat abgeschlossen wird.
             </Alert>
           ) : (
             <Alert className="ui-alert kassenbericht__period-status">
-              <strong>Zeitraum gesperrt.</strong> {report.period.lockedBy ? `Gesperrt von ${report.period.lockedBy}` : "Keine sperrende Person hinterlegt"} · {formatDateTime(report.period.lockedAt)}
+              <strong>Monat abgeschlossen.</strong> {report.period.lockedBy ? `Abgeschlossen von ${report.period.lockedBy}` : "Es ist keine Person hinterlegt, die abgeschlossen hat"} · {formatDateTime(report.period.lockedAt)}
               {report.period.lockReason ? ` · ${report.period.lockReason}` : ""}
             </Alert>
           )}
@@ -328,20 +328,20 @@ export function Kassenbericht({ initialResult }: { initialResult: KassenberichtR
             {report.cashCounts.length ? (
               <div className="kassenbericht__table-wrap">
                 <table className="kassenbericht__table kassenbericht__counts-table">
-                  <caption className="sr-only">Gezählter Bestand, Buchbestand und Differenz der Kassenstürze</caption>
-                  <thead><tr><th scope="col">Zeitpunkt</th><th scope="col">Kasse</th><th scope="col" data-align="end">Gezählt</th><th scope="col" data-align="end">Buch</th><th scope="col" data-align="end">Differenz</th><th scope="col">Erfasst von</th><th scope="col">Bestätigung</th></tr></thead>
+                  <caption className="sr-only">Gezähltes Bargeld, Betrag laut Buchungen und Differenz der Kassenstürze</caption>
+                  <thead><tr><th scope="col">Zeitpunkt</th><th scope="col">Kasse</th><th scope="col" data-align="end">Gezählt</th><th scope="col" data-align="end">Laut Buchung</th><th scope="col" data-align="end">Differenz</th><th scope="col">Erfasst von</th><th scope="col">Bestätigung</th></tr></thead>
                   <tbody>{report.cashCounts.map((count) => <tr key={count.id}>
                     <td data-label="Zeitpunkt">{formatDateTime(count.createdAt)}</td>
                     <th scope="row" data-label="Kasse">{count.register}</th>
                     <td data-label="Gezählt" data-align="end">{formatEuro(count.countedMinor)}</td>
-                    <td data-label="Buch" data-align="end">{formatEuro(count.bookMinor)}</td>
+                    <td data-label="Laut Buchung" data-align="end">{formatEuro(count.bookMinor)}</td>
                     <td data-label="Differenz" data-align="end"><strong>{formatEuro(count.differenceMinor)}</strong></td>
                     <td data-label="Erfasst von">{count.countedBy}</td>
                     <td data-label="Bestätigung">{report.cashCountConfirmationAvailable ? count.confirmedBy ? `Bestätigt von ${count.confirmedBy}` : "Noch nicht bestätigt" : "Nicht verfügbar"}</td>
                   </tr>)}</tbody>
                 </table>
               </div>
-            ) : <EmptyState size="sm" title="Keine Kassenstürze in diesem Zeitraum" description="Zählt eine Kasse unter Kassen, dann steht der Kassensturz im Bericht." action={<ButtonLink size="sm" href="/dashboard/funds">Zu den Kassen</ButtonLink>} />}
+            ) : <EmptyState size="sm" title="Keine Kassenstürze in diesem Zeitraum" description="Beim Kassensturz zählt ihr das Bargeld in der Kasse nach. Zählt eine Kasse unter Kassen, dann steht das Ergebnis hier." action={<ButtonLink size="sm" href="/dashboard/funds">Zu den Kassen</ButtonLink>} />}
           </ReportSection>
 
           <ReportSection id="open" title="Offene Punkte" count={report.openItems.length} open={openSections.open} onToggle={() => toggle("open")}>

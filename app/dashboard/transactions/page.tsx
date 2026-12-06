@@ -13,7 +13,7 @@ async function Transactions() {
 
 export default function TransactionsPage() {
   return (
-    <Suspense fallback={<Page title="Transaktionen" aria-busy="true"><Card flush><SkeletonRows rows={6} label="Transaktionen werden geladen…" /></Card></Page>}>
+    <Suspense fallback={<Page title="Buchungen" aria-busy="true"><Card flush><SkeletonRows rows={6} label="Buchungen werden geladen…" /></Card></Page>}>
       <Transactions />
     </Suspense>
   );

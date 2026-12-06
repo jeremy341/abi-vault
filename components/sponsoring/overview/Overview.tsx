@@ -5,11 +5,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Bars, Button, Card, EmptyState, GoalLine, Hero, List, Metric, Metrics, Page, Ratio, Row, SkeletonRows, Tile, type Tone } from "@/components/kit";
 import { useAccess } from "@/components/auth/AccessProvider";
 import { GoalDialog } from "@/components/sponsoring/GoalDialog";
+import { StatusLegend } from "@/components/sponsoring/StatusLegend";
 import { StatusBadge, daysUntil, euroOrDash, useSponsoring } from "@/components/sponsoring/shared";
 import { useSponsorDialogs } from "@/components/sponsoring/useDialogs";
 import { ACTIVITY_LABELS, SPONSOR_STATUSES, SPONSOR_STATUS_LABELS } from "@/features/sponsoring/schemas/sponsoring";
 import { formatEuro } from "@/lib/ledger/format";
-import { formatGermanDate, todayIso } from "@/lib/ui/calendar";
+import { berlinDay } from "@/features/sponsoring/berlin";
+import { formatGermanDate } from "@/lib/ui/calendar";
 import { getSponsoringGoal } from "@/features/sponsoring/actions/goal";
 import type { SponsoringGoal } from "@/features/sponsoring/schemas/goal";
 import type { SponsoringData } from "@/features/sponsoring/types";
@@ -56,7 +58,7 @@ export function SponsoringOverview({ initialData, initialGoal, templateCount }: 
     return () => { active = false; };
   }, [goalRound]);
 
-  const today = todayIso();
+  const today = berlinDay();
   const figures = useMemo(() => {
     const companies = data?.companies ?? [];
     const sum = (statuses: string[], field: "pledgedMinor" | "askedMinor" = "pledgedMinor") => companies
@@ -143,6 +145,7 @@ export function SponsoringOverview({ initialData, initialGoal, templateCount }: 
       className="sponsoring-overview-page"
       title="Übersicht"
       eyebrow="Sponsoring"
+      description="Hier seht ihr, wie viel Geld Firmen euch zugesagt haben, was als Nächstes zu tun ist und wer sich worum kümmert."
       aria-busy={loading || goalState.status === "loading"}
       actions={mayEdit && started ? (
         <>
@@ -270,15 +273,16 @@ export function SponsoringOverview({ initialData, initialGoal, templateCount }: 
                 <Metrics className="sponsoring-overview-rates">
                   <Metric label="Antwortquote" value={`${figures.rates.answerRatePercent} %`} detail={`${figures.rates.repliedCount} Antworten`} />
                   <Metric label="Erfolgsquote" value={`${figures.rates.successRatePercent} %`} detail={`${figures.rates.successfulCount} Zusagen`} />
-                  <Metric label="Ø Zusage" value={figures.rates.averagePledgeMinor === null ? "–" : formatEuro(figures.rates.averagePledgeMinor)} />
+                  <Metric label="Durchschnitt je Zusage" value={figures.rates.averagePledgeMinor === null ? "–" : formatEuro(figures.rates.averagePledgeMinor)} />
                 </Metrics>
               </Card>
             ) : null}
-            <Card title="Zusagen pro Monat" description="Nach letztem Aktualisierungsmonat der Firma">
+            <Card title="Zusagen pro Monat" description="Gezählt nach dem Monat, in dem die Firma zuletzt geändert wurde">
               <Bars label="Zugesagte Beträge pro Monat" items={monthlyBars} />
             </Card>
             <Card title="Stand der Firmen" description={`${figures.total} ${figures.total === 1 ? "Firma" : "Firmen"}`}>
               <Bars label="Firmen nach Stand" items={pipeline} />
+              <StatusLegend />
             </Card>
             {figures.largest.length ? (
               <Card title="Größte Zusagen" flush clip>

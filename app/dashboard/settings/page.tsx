@@ -11,9 +11,9 @@ import { FinanceControlsCard } from "@/components/finance/controls/FinanceContro
 type Notifications = { receipts: boolean; payments: boolean; goals: boolean };
 
 const NOTIFICATIONS = [
-  { key: "receipts", label: "Neue Belege", description: "Uploads und offene Prüfungen" },
-  { key: "payments", label: "Fehlende Zahlungen", description: "Offene Bargeld- oder Kontozahlungen" },
-  { key: "goals", label: "Ziel-Fortschritt", description: "Wichtige Fortschrittsmarken" },
+  { key: "receipts", label: "Neue Belege", description: "Wenn jemand einen Beleg hochlädt oder ein Beleg geprüft werden muss." },
+  { key: "payments", label: "Fehlende Zahlungen", description: "Wenn jemand noch nicht bar oder per Überweisung bezahlt hat." },
+  { key: "goals", label: "Ziel-Fortschritt", description: "Wenn ihr einem Sparziel ein großes Stück näher kommt." },
 ] as const;
 
 export default function SettingsPage() {
@@ -36,7 +36,7 @@ export default function SettingsPage() {
       .then((result) => {
         if (!active) return;
         if (!result.ok) {
-          setLoadError("Die Einstellungen konnten nicht geladen werden.");
+          setLoadError("Die Einstellungen konnten nicht geladen werden. Lade die Seite neu oder versuche es gleich noch einmal.");
           return;
         }
         // A workspace without a settings row yet keeps the defaults; that is not an error.
@@ -53,7 +53,7 @@ export default function SettingsPage() {
         }
       })
       .catch(() => {
-        if (active) setLoadError("Die Einstellungen konnten nicht geladen werden.");
+        if (active) setLoadError("Die Einstellungen konnten nicht geladen werden. Lade die Seite neu oder versuche es gleich noch einmal.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -67,24 +67,31 @@ export default function SettingsPage() {
     if (saving || !editable) return;
     const year = Number(graduationYear.trim());
     if (!Number.isInteger(year) || year < 2000 || year > 2200) {
-      setStatusMessage("Bitte ein Abiturjahr zwischen 2000 und 2200 eingeben.");
+      setStatusMessage("Bitte gib ein Abiturjahr zwischen 2000 und 2200 ein, zum Beispiel 2028.");
       return;
     }
     setSaving(true);
     try {
       const result = await updateCommitteeSettings({ schoolName: school, graduationYear: year, notifications });
-      setStatusMessage(result.ok ? "Änderungen gespeichert." : "Änderungen konnten nicht gespeichert werden.");
+      setStatusMessage(result.ok ? "Gespeichert." : "Das Speichern hat nicht geklappt. Versuche es gleich noch einmal.");
     } catch {
-      setStatusMessage("Änderungen konnten nicht gespeichert werden.");
+      setStatusMessage("Das Speichern hat nicht geklappt. Prüfe deine Verbindung und versuche es noch einmal.");
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <Page title="Einstellungen" width="narrow" aria-busy={loading}>
+    <Page
+      title="Einstellungen"
+      description="Hier legt ihr die Regeln für euer Geld fest und tragt die Angaben zu eurer Klasse ein. Die empfohlenen Werte passen für die meisten Klassen."
+      width="narrow"
+      aria-busy={loading}
+    >
       <LoadingStatus loading={loading} label="Einstellungen werden geladen…" />
       {loadError ? <Alert tone="danger">{loadError}</Alert> : null}
+
+      {can("viewOperationalTransactions") ? <FinanceControlsCard /> : null}
 
       {editable ? (
         <form
@@ -94,12 +101,12 @@ export default function SettingsPage() {
             void saveSettings();
           }}
         >
-          <Card title="Klasse" description="Schule und Jahrgang dieses Arbeitsbereichs.">
+          <Card title="Eure Klasse" description="Diese Angaben stehen in Berichten und im Arbeitsbereich. Sie ändern keine Regeln und kein Geld.">
             <div className="ui-field-grid admin-class-fields">
-              <Field label="Schule">
+              <Field label="Wie heißt eure Schule?" hint="Zum Beispiel: Gymnasium am Park">
                 <input className="ui-input ui-input-on-card" name="school" autoComplete="organization" maxLength={60} value={school} disabled={loading} onChange={(event) => { setSchool(event.target.value); setStatusMessage(""); }} />
               </Field>
-              <Field label="Abiturjahr">
+              <Field label="In welchem Jahr macht ihr Abitur?" hint="Vier Ziffern, zum Beispiel 2028">
                 <input className="ui-input ui-input-on-card" name="graduationYear" inputMode="numeric" autoComplete="off" maxLength={4} value={graduationYear} disabled={loading} onChange={(event) => { setGraduationYear(event.target.value); setStatusMessage(""); }} />
               </Field>
             </div>
@@ -107,7 +114,7 @@ export default function SettingsPage() {
 
           <Card
             title="Benachrichtigungen"
-            description="Die Auswahl wird gespeichert. Abi Vault verschickt noch keine Benachrichtigungen."
+            description="Hier wählst du, worüber du informiert werden möchtest. Abi Vault verschickt noch keine Nachrichten. Deine Auswahl wird gespeichert und gilt, sobald es so weit ist."
           >
             <div className="ui-settings">
               {NOTIFICATIONS.map((item) => (
@@ -132,20 +139,18 @@ export default function SettingsPage() {
           <div className="ui-form-actions">
             <span className="ui-card-foot-hint" role="status" aria-live="polite">{statusMessage}</span>
             <Button type="submit" variant="primary" disabled={loading || saving || Boolean(loadError)} aria-busy={saving}>
-              {saving ? "Wird gespeichert …" : "Änderungen speichern"}
+              {saving ? "Wird gespeichert …" : "Klassenangaben speichern"}
             </Button>
           </div>
         </form>
       ) : (
-        <Card title="Klasse" description="Nur Administratoren ändern diese Angaben.">
+        <Card title="Eure Klasse" description="Nur Administratoren können diese Angaben ändern.">
           <Facts items={[
             { label: "Schule", value: loading ? "…" : school || "Nicht eingetragen" },
             { label: "Abiturjahr", value: loading ? "…" : graduationYear || "Nicht eingetragen" },
           ]} />
         </Card>
       )}
-
-      {can("viewOperationalTransactions") ? <FinanceControlsCard /> : null}
     </Page>
   );
 }

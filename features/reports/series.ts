@@ -46,7 +46,14 @@ export type ReportAnalysis = {
   /** Expenses of the loaded months. */
   categories: CategoryRow[];
   allTimeCategories: Array<{ name: string; amountMinor: string }>;
+  /** Income of the loaded months by category: where the money came from. */
+  incomeCategories: CategoryRow[];
+  allTimeIncomeCategories: Array<{ name: string; amountMinor: string }>;
+  /** Only goals the students may see, for every role, so a presentation never shows more than the class may. */
+  goals: GoalProgress[];
 };
+
+export type GoalProgress = { id: string; name: string; savedMinor: string; targetMinor: string };
 
 const ZERO = BigInt(0);
 const HUNDRED = BigInt(100);
@@ -74,6 +81,34 @@ export function fillMonths(
     incomeMinor: byKey.get(key)?.incomeMinor ?? "0",
     expenseMinor: byKey.get(key)?.expenseMinor ?? "0",
   }));
+}
+
+/**
+ * Income bookings, added up per category: once for each loaded month and once for everything.
+ * A booking without a date or outside the loaded months only counts for "everything".
+ */
+export function incomeFromRows(
+  rows: ReadonlyArray<{ date: string | null; name: string; amountMinor: string }>,
+  keys: ReadonlyArray<string>,
+) {
+  const loaded = new Set(keys);
+  const months = new Map<string, bigint>();
+  const allTime = new Map<string, bigint>();
+  for (const row of rows) {
+    const amount = BigInt(row.amountMinor);
+    allTime.set(row.name, (allTime.get(row.name) ?? ZERO) + amount);
+    const month = row.date?.slice(0, 7);
+    if (!month || !loaded.has(month)) continue;
+    const key = `${month}\u0000${row.name}`;
+    months.set(key, (months.get(key) ?? ZERO) + amount);
+  }
+  return {
+    months: [...months].map(([key, amount]) => {
+      const [monthKey, name] = key.split("\u0000");
+      return { monthKey, name, amountMinor: amount.toString() };
+    }),
+    allTime: [...allTime].map(([name, amount]) => ({ name, amountMinor: amount.toString() })),
+  };
 }
 
 export function monthShort(key: string) {
@@ -147,21 +182,58 @@ export function balanceSeries(openingMinor: string, months: ReadonlyArray<MonthA
   });
 }
 
-export function periodCategories(analysis: ReportAnalysis, period: PeriodKey) {
+export type CategoryShare = { name: string; amountMinor: bigint; share: number };
+
+/**
+ * Whole percent for every amount, and they add up to exactly 100 (largest remainder). Plain rounding
+ * can give 99 or 101 for three equal thirds. Money is never turned into a float here.
+ */
+export function wholePercents(amounts: ReadonlyArray<bigint>): number[] {
+  const all = amounts.reduce((total, amount) => total + amount, ZERO);
+  if (all <= ZERO) return amounts.map(() => 0);
+  const base = amounts.map((amount) => (amount > ZERO ? (amount * HUNDRED) / all : ZERO));
+  const rest = amounts.map((amount) => (amount > ZERO ? (amount * HUNDRED) % all : ZERO));
+  let missing = 100 - base.reduce((total, value) => total + Number(value), 0);
+  const order = amounts
+    .map((amount, index) => ({ index, rest: rest[index], amount }))
+    .sort((left, right) => (left.rest === right.rest
+      ? (left.amount === right.amount ? left.index - right.index : left.amount > right.amount ? -1 : 1)
+      : left.rest > right.rest ? -1 : 1));
+  const percents = base.map(Number);
+  for (const { index } of order) {
+    if (missing <= 0) break;
+    percents[index] += 1;
+    missing -= 1;
+  }
+  return percents;
+}
+
+/** Adds the rows up by name, biggest first. The shares are whole percent and add up to 100. */
+function rankCategories(rows: ReadonlyArray<{ name: string; amountMinor: string }>): CategoryShare[] {
   const totals = new Map<string, bigint>();
-  const keys = period === "all" ? null : new Set(analysis.months.slice(-Number(period)).map((month) => month.key));
-  const rows = keys ? analysis.categories.filter((row) => keys.has(row.monthKey.slice(0, 7))) : analysis.allTimeCategories;
   for (const row of rows) totals.set(row.name, (totals.get(row.name) ?? ZERO) + BigInt(row.amountMinor));
-  const all = [...totals.values()].reduce((total, amount) => total + amount, ZERO);
-  return [...totals]
-    .map(([name, amountMinor]) => ({
-      name,
-      amountMinor,
-      share: all ? Number((amountMinor * HUNDRED + all / BigInt(2)) / all) : 0,
-    }))
+  const ranked = [...totals]
+    .map(([name, amountMinor]) => ({ name, amountMinor }))
     .sort((left, right) => (left.amountMinor === right.amountMinor
       ? left.name.localeCompare(right.name, "de")
       : left.amountMinor > right.amountMinor ? -1 : 1));
+  const shares = wholePercents(ranked.map((item) => item.amountMinor));
+  return ranked.map((item, index) => ({ ...item, share: shares[index] }));
+}
+
+function inPeriod(rows: ReadonlyArray<CategoryRow>, analysis: ReportAnalysis, period: PeriodKey) {
+  const keys = new Set(analysis.months.slice(-Number(period)).map((month) => month.key));
+  return rows.filter((row) => keys.has(row.monthKey.slice(0, 7)));
+}
+
+/** Expenses of the chosen period by category. */
+export function periodCategories(analysis: ReportAnalysis, period: PeriodKey) {
+  return rankCategories(period === "all" ? analysis.allTimeCategories : inPeriod(analysis.categories, analysis, period));
+}
+
+/** Income of the chosen period by category: where the money came from. */
+export function periodIncomeCategories(analysis: ReportAnalysis, period: PeriodKey) {
+  return rankCategories(period === "all" ? analysis.allTimeIncomeCategories : inPeriod(analysis.incomeCategories, analysis, period));
 }
 
 /** A short German summary to paste into a chat. Totals and category names only, never bookings or people. */

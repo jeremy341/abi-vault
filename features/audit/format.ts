@@ -47,8 +47,8 @@ export function formatAuditTableName(tableName: string) {
   switch (tableName) {
     case "transactions": return "Buchungen";
     case "receipts": return "Belege";
-    case "cash_counts": return "Kassenstürze";
-    case "accounting_periods": return "Zeiträume";
+    case "cash_counts": return "Kassenzählungen";
+    case "accounting_periods": return "Monate";
     case "finance_auditors": return "Kassenprüfer";
     case "finance_controls": return "Finanzregeln";
     case "committee_memberships": return "Mitgliedschaften";

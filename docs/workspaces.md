@@ -36,6 +36,30 @@ and Berichte (Auswertung; a student auditor also Prüfung). Kassen, Bankverbindu
 and Verwaltung do not appear for them. The phone dock holds a person's first four
 sections; the rest is under "Mehr".
 
+### Hilfe and the welcome tour
+
+"Hilfe" (`/dashboard/help`, `helpEntry` in `navigation.ts`) is open to every signed-in person. It
+belongs to no workspace, section or tab, so it adds no tab bar and no dock slot. It sits in the
+sidebar foot as "Hilfe und Rundgang" (a small menu: "Hilfe öffnen", "Rundgang starten"), in the
+"Mehr" sheet, and in quick search ("Hilfe öffnen", "Rundgang starten"). On the help page the
+menu stays the one the person came from.
+
+The welcome tour ("Willkommens-Rundgang", `components/onboarding/`, steps in `features/onboarding/tour.ts`)
+opens by itself the first time the dashboard is open on a device, 4 to 6 steps, plain German.
+`tourSteps()` picks the steps from what the person may do, not from a guess about their job:
+
+| Who | Steps |
+| --- | --- |
+| Admin | Willkommen, Buchungen, Belege, Wer darf was (can set up access and close months), Sponsoring (if allowed), Hilfe |
+| Supervisor | The same, "Wer darf was" says "Finanzteam: du buchst und lädst Belege hoch" |
+| Student | Willkommen (read-only), Das siehst du und das nicht (and why), Buchungen, Ziele (if allowed), Sponsoring (if allowed), Hilfe |
+| Sponsoring lead / member / viewer | The Sponsoring step says what that level may do (Ziel, Pakete, Team / Firmen und Kontakte / ansehen) |
+
+"Zeig mir" appears only for a page the person may open. "gesehen" is kept in `localStorage` per device
+and per `TOUR_VERSION` (`features/onboarding/progress.ts`); "Später", Escape and the close button hide it
+for the visit and count, and after two of them it stops opening by itself. No database change. It never
+opens on sign-in pages, in print, over another dialog, or for automated browsers (`?rundgang=1` starts it).
+
 ## Two kinds of role
 
 - **Class role** (`committee_memberships.role`): decides everything in Finanzen.

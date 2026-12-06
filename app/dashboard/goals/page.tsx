@@ -1,25 +1,28 @@
 "use client";
 
-import { Plus, Target } from "lucide-react";
+import { CalendarPlus, Plus, Target } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { Alert, Button, Card, EmptyState, Hero, Meter, Page, SkeletonRows, type HeroFact } from "@/components/kit";
 import { useAccess } from "@/components/auth/AccessProvider";
 import { GoalDialog } from "@/components/goals/GoalDialog";
+import { CalendarExportDialog } from "@/components/contributions/CalendarExportDialog";
 import { GoalList, type GoalItem } from "@/components/goals/GoalList";
+import { WhatIfCard } from "@/components/goals/WhatIfCard";
 import { LoadingStatus } from "@/components/ui/loading-state";
 import { getDashboardSnapshot } from "@/features/finance/actions/queries";
+import { berlinTodayIso } from "@/features/contributions/status";
 import { getGoalInsights, type GoalInsight } from "@/features/goals/actions/insights";
+import { goalDeadlineEvents } from "@/features/goals/calendar";
 import { cachedFinanceQuery, getFinanceCacheState, invalidateFinanceQuery } from "@/lib/finance/client-cache";
 import { planGoal } from "@/lib/finance/goal-plan";
 import { formatEuro } from "@/lib/ledger/format";
-import { todayIso } from "@/lib/ui/calendar";
 
 type DashboardResult = Awaited<ReturnType<typeof getDashboardSnapshot>>;
 
 function toGoals(result: DashboardResult | undefined): GoalItem[] {
   if (!result?.ok) return [];
-  const today = todayIso();
+  const today = berlinTodayIso();
   return result.goals
     .map((goal) => {
       const targetMinor = Number(goal.target_amount_minor);
@@ -65,6 +68,7 @@ export default function GoalsPage() {
   const [loadError, setLoadError] = useState("");
   /* Null: closed. "new" or a goal id: the dialog is open for it. */
   const [open, setOpen] = useState<string | null>(null);
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -100,7 +104,7 @@ export default function GoalsPage() {
     void loadInsights();
   }
 
-  const today = todayIso();
+  const today = berlinTodayIso();
   const totalTarget = useMemo(() => goals.reduce((sum, goal) => sum + goal.targetMinor, 0), [goals]);
   const totalSaved = useMemo(() => goals.reduce((sum, goal) => sum + goal.savedMinor, 0), [goals]);
   const overall = totalTarget ? Math.min(100, Math.floor((totalSaved / totalTarget) * 100)) : 0;
@@ -109,16 +113,29 @@ export default function GoalsPage() {
   const editing = goals.find((goal) => goal.id === open) ?? null;
   const pending = loading && !goals.length;
   const onOpen = mayManage ? setOpen : undefined;
+  /* Goals that still miss money, for the what-if card. */
+  const missing = running.filter((goal) => goal.plan.remainingMinor > 0);
+  const hasCalendar = goals.some((goal) => goal.plan.state === "open");
 
   return (
     <Page
       title="Ziele"
+      description={mayManage
+        ? "Hier legt ihr fest, wofür ihr sammelt, wie viel und bis wann. Ihr seht, wie weit ihr seid und was pro Woche noch nötig ist."
+        : "Hier siehst du, wofür die Klasse sammelt, wie weit ihr seid und bis wann das Geld da sein soll."}
       aria-busy={loading}
-      actions={mayManage ? (
-        <Button variant="primary" onClick={() => setOpen("new")} disabled={loading}>
-          <Plus aria-hidden="true" /> Ziel hinzufügen
-        </Button>
-      ) : undefined}
+      actions={(
+        <>
+          {hasCalendar ? (
+            <Button onClick={() => setCalendarOpen(true)}><CalendarPlus aria-hidden="true" /> In den Kalender</Button>
+          ) : null}
+          {mayManage ? (
+            <Button variant="primary" onClick={() => setOpen("new")} disabled={loading}>
+              <Plus aria-hidden="true" /> Ziel hinzufügen
+            </Button>
+          ) : null}
+        </>
+      )}
     >
       <LoadingStatus loading={loading} label="Ziele werden geladen…" />
       {loadError ? <Alert tone="danger" action={<Button size="sm" onClick={reload}>Erneut laden</Button>}>{loadError}</Alert> : null}
@@ -147,8 +164,20 @@ export default function GoalsPage() {
 
           {running.length ? <GoalList title={reached.length ? "Laufend" : undefined} goals={running} insights={insights} today={today} onOpen={onOpen} /> : null}
           {reached.length ? <GoalList title="Erreicht" goals={reached} insights={insights} today={today} onOpen={onOpen} /> : null}
+          {missing.length ? <WhatIfCard goals={missing} insights={insights} today={today} /> : null}
         </>
       )}
+
+      {calendarOpen ? (
+        <CalendarExportDialog
+          title="Fristen in den Kalender"
+          description="Die Frist jedes Ziels, das noch läuft."
+          events={goalDeadlineEvents(goals, berlinTodayIso())}
+          fileName="ziele.ics"
+          calendarName="Abi Vault: Ziele"
+          onClose={() => setCalendarOpen(false)}
+        />
+      ) : null}
 
       {open === "new" || editing ? (
         <GoalDialog

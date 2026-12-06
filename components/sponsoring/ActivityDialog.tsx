@@ -5,7 +5,7 @@ import { Button, DateField, Field, FormError, ModalBody, ModalCancel, ModalFoote
 import { Dialog } from "@/components/ui/dialog";
 import { addActivity, type SponsorCompany } from "@/features/sponsoring/actions/sponsoring";
 import { ACTIVITY_KINDS, ACTIVITY_LABELS, SPONSOR_STATUS_LABELS, type ActivityKind } from "@/features/sponsoring/schemas/sponsoring";
-import { todayIso } from "@/lib/ui/calendar";
+import { berlinDay } from "@/features/sponsoring/berlin";
 import { FollowUpChips } from "./FollowUpChips";
 import type { ActivityPreset } from "./follow-up";
 
@@ -24,7 +24,7 @@ export function ActivityDialog({ companies, companyId, preset, onClose, onChange
   const [chosen, setChosen] = useState(companyId ?? "");
   const company = companies.find((item) => item.id === chosen) ?? null;
   const [kind, setKind] = useState<ActivityKind>(preset?.kind ?? "email");
-  const [occurredOn, setOccurredOn] = useState(todayIso());
+  const [occurredOn, setOccurredOn] = useState(berlinDay());
   const [summary, setSummary] = useState(preset?.summary ?? "");
   const [move, setMove] = useState<Move>(preset?.newStatus ?? "");
   const [nextStep, setNextStep] = useState(preset?.nextStep ?? company?.nextStep ?? "");
@@ -71,7 +71,7 @@ export function ActivityDialog({ companies, companyId, preset, onClose, onChange
           )}
           <div className="ui-field-grid">
             <Field label="Art"><Select value={kind} onChange={setKind} options={ACTIVITY_KINDS.map((value) => ({ value, label: ACTIVITY_LABELS[value] }))} /></Field>
-            <Field label="Datum"><DateField value={occurredOn} onChange={setOccurredOn} max={todayIso()} /></Field>
+            <Field label="Datum"><DateField value={occurredOn} onChange={setOccurredOn} max={berlinDay()} /></Field>
           </div>
           <Field label="Was ist passiert?">
             <textarea className="ui-input" rows={3} maxLength={2000} placeholder="z. B. Herr Müller hat Interesse, schickt uns bis Freitag eine Antwort." value={summary} onChange={(event) => { setSummary(event.target.value); setError(""); }} />

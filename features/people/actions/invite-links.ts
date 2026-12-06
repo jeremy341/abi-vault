@@ -6,12 +6,7 @@ import { auth } from "@clerk/nextjs/server";
 import { headers } from "next/headers";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { requirePermission } from "@/lib/auth/permissions-server";
-import { inviteLinkRoleSchema } from "@/features/people/schemas/invite-links";
-
-const ROLE_LIMITS = {
-  supervisor: { days: 30, uses: 30 },
-  admin: { days: 7, uses: 1 },
-} as const;
+import { INVITE_LINK_LIMITS, inviteLinkRoleSchema } from "@/features/people/schemas/invite-links";
 
 function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
@@ -35,7 +30,7 @@ export async function createRoleInviteLink(input: unknown) {
   const admin = createSupabaseAdminClient();
   const token = randomBytes(32).toString("base64url");
   const tokenHash = hashToken(token);
-  const limits = ROLE_LIMITS[parsed.data.role];
+  const limits = INVITE_LINK_LIMITS[parsed.data.role];
   const expiresAt = new Date(Date.now() + limits.days * 24 * 60 * 60 * 1000);
 
   const { data, error } = await admin
@@ -199,4 +194,53 @@ export async function acceptRoleInviteLink(token: string) {
     return { ok: false as const, error: "MEMBERSHIP_SYNC_FAILED" };
   }
   return { ok: true as const, organizationId: invite.organization_id, role: applicationRole };
+}
+
+export type OpenInviteLink = {
+  id: string;
+  role: "admin" | "supervisor";
+  expiresAt: string;
+  createdAt: string;
+  createdBy: string;
+  uses: number;
+  maxUses: number;
+};
+
+/**
+ * Links that still work: not revoked, not expired, not used up. The secret part of a link is never
+ * stored (only its hash), so this list can be revoked but the address cannot be shown again.
+ */
+export async function listOpenInviteLinks() {
+  const context = await requirePermission("manageMemberships");
+  const admin = createSupabaseAdminClient();
+  const { data, error } = await admin
+    .from("organization_invite_links")
+    .select("id, role, expires_at, created_at, created_by, uses, max_uses")
+    .eq("organization_id", context.organizationId)
+    .is("revoked_at", null)
+    .gt("expires_at", new Date().toISOString())
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) return { ok: false as const, error: "LINKS_LOAD_FAILED" };
+
+  const rows = (data ?? []).filter((row) => row.uses < row.max_uses && (row.role === "admin" || row.role === "supervisor"));
+  const creatorIds = [...new Set(rows.map((row) => row.created_by))];
+  const profiles = creatorIds.length
+    ? await admin.from("profiles").select("clerk_user_id, display_name, email").in("clerk_user_id", creatorIds)
+    : { data: [], error: null };
+  if (profiles.error) return { ok: false as const, error: "LINKS_LOAD_FAILED" };
+  const names = new Map((profiles.data ?? []).map((item) => [item.clerk_user_id, item.display_name || item.email || "Unbekannt"]));
+
+  return {
+    ok: true as const,
+    links: rows.map((row): OpenInviteLink => ({
+      id: row.id,
+      role: row.role as OpenInviteLink["role"],
+      expiresAt: row.expires_at,
+      createdAt: row.created_at,
+      createdBy: names.get(row.created_by) ?? "Unbekannt",
+      uses: row.uses,
+      maxUses: row.max_uses,
+    })),
+  };
 }

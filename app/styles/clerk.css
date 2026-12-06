@@ -1,3 +1,6 @@
+/* Clerk sets its own --accent on controls. Resolve the product token at the root. */
+:root { --av-clerk-accent: var(--accent); }
+
 @layer components {
   .av-clerk-root { width: 100% !important; max-width: 100% !important; color: var(--text); font-family: var(--font-ui); }
   .av-clerk-card-box { width: 100% !important; max-width: 100% !important; overflow: visible !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
@@ -53,7 +56,7 @@
   }
   .av-clerk-primary-button {
     border: 0 !important;
-    background: var(--accent) !important;
+    background: var(--av-clerk-accent) !important;
     box-shadow: none !important;
     color: var(--on-accent) !important;
   }
@@ -80,7 +83,7 @@
   .av-clerk-secondary-button:hover:not(:disabled) { background: var(--fill-active) !important; }
   /* A visible resting state for entry controls, even on touch screens. */
   .entry-panel .av-clerk-primary-button {
-    background-color: var(--accent) !important;
+    background-color: var(--av-clerk-accent) !important;
     color: var(--on-accent) !important;
   }
   .entry-panel .av-clerk-primary-button:hover:not(:disabled) {
@@ -101,7 +104,7 @@
     min-height: var(--h-control-lg);
     max-width: 100%;
     align-items: center;
-    color: var(--accent) !important;
+    color: var(--av-clerk-accent) !important;
     font-family: var(--font-ui);
     text-decoration: underline;
     text-underline-offset: 0.18em;
@@ -184,6 +187,7 @@
 
   .av-clerk-modal-backdrop { background: var(--scrim) !important; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
   .av-clerk-modal {
+    --av-clerk-scroll-max-height: min(38rem, calc(100dvh - 4rem));
     width: min(52rem, calc(100vw - 2rem));
     max-width: calc(100vw - 2rem);
     max-height: min(40rem, calc(100dvh - 2rem));
@@ -198,7 +202,13 @@
   .av-clerk-profile-page,
   .av-clerk-profile-page-content,
   .av-clerk-page { min-width: 0; background: transparent; color: var(--text); }
-  .av-clerk-profile-scroll { max-height: calc(100dvh - 3rem); overflow-y: auto; overscroll-behavior: contain; }
+  .av-clerk-profile-scroll {
+    min-height: 0;
+    max-height: var(--av-clerk-scroll-max-height, min(38rem, calc(100dvh - 4rem)));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
   .av-clerk-profile-navbar { border-color: var(--border); background: var(--bg-surface); }
   .av-clerk-profile-navbar-buttons { display: flex; flex-direction: column; gap: 0.125rem; }
   .av-clerk-profile-nav-button {
@@ -226,6 +236,20 @@
   .av-clerk-profile-content { min-width: 0; color: var(--text); }
   .av-clerk-profile-action-button { min-height: var(--h-control-lg) !important; border-radius: calc(var(--r-control) * var(--corner-scale)) !important; font-family: var(--font-ui) !important; font-weight: var(--w-medium) !important; }
   .av-clerk-button-group { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  /* AccountMenu adds an unlayered dialog wrapper and scroll body. Keep both
+     inside the same tablet-sized contract as the Clerk modal above. */
+  @media (min-width: 768px) {
+    .av-account-dialog.av-clerk-modal {
+      max-height: min(40rem, var(--account-max-height, calc(100dvh - 2rem))) !important;
+    }
+    .av-account-dialog .av-account-dialog-body {
+      min-height: 0;
+      max-height: var(--av-clerk-scroll-max-height, min(38rem, calc(100dvh - 4rem))) !important;
+      overflow-y: auto !important;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+  }
 }
 
 @media (max-width: 767px) {
@@ -235,7 +259,8 @@
     width: calc(100vw - 1rem);
     max-width: calc(100vw - 1rem);
     max-height: calc(100dvh - 1rem - env(safe-area-inset-top));
+    --av-clerk-scroll-max-height: calc(100dvh - 2rem - env(safe-area-inset-top));
     border-radius: calc(var(--r-panel) * var(--corner-scale));
   }
-  .av-clerk-profile-scroll { max-height: calc(100dvh - 2rem - env(safe-area-inset-top)); }
+  .av-clerk-profile-scroll { max-height: var(--av-clerk-scroll-max-height); }
 }

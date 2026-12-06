@@ -6,13 +6,13 @@ import { FinanceCacheLifecycle } from "@/components/finance-cache-lifecycle";
 import { AccessProvider } from "@/components/auth/AccessProvider";
 import { Page } from "@/components/kit";
 import { AuthFrame, WorkspaceOpening } from "@/components/auth/AuthFrame";
-import { ensureCurrentOrganizationData } from "@/lib/auth/bootstrap";
 import { reimbursementsAvailable } from "@/features/reimbursements/data/access";
 import { getAccess } from "@/lib/auth/access";
 import { isLocalMode } from "@/lib/auth/local";
-import { getMyRestriction } from "@/lib/auth/restriction";
+import { getRequestRestriction } from "@/lib/auth/request-cache";
 import { requireClerkContext } from "@/lib/auth/session";
 import { RestrictedScreen } from "@/components/admin/RestrictedScreen";
+import ClerkThemeProvider from "@/components/clerk-theme-provider";
 
 async function DashboardContent({ children }: Readonly<{ children: React.ReactNode }>) {
   const localMode = isLocalMode();
@@ -22,7 +22,7 @@ async function DashboardContent({ children }: Readonly<{ children: React.ReactNo
 
   if (localMode) {
     const { organizationId } = await requireClerkContext();
-    const { restriction } = await getMyRestriction(organizationId);
+    const { restriction } = await getRequestRestriction(organizationId);
     if (restriction) return <RestrictedScreen restriction={restriction} canSignOut={false} />;
     /* The local account's role is read from the database like any other, so each role can be tried. */
     const access = await getAccess();
@@ -36,9 +36,8 @@ async function DashboardContent({ children }: Readonly<{ children: React.ReactNo
     );
   }
 
-  if (orgId) await ensureCurrentOrganizationData();
   if (orgId) {
-    const { restriction } = await getMyRestriction(orgId);
+    const { restriction } = await getRequestRestriction(orgId);
     if (restriction) return <RestrictedScreen restriction={restriction} canSignOut />;
   }
   /* The role in the database decides; Clerk's role does not tell supervisors apart. */
@@ -58,8 +57,10 @@ async function DashboardContent({ children }: Readonly<{ children: React.ReactNo
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<AuthFrame><WorkspaceOpening /></AuthFrame>}>
-      <DashboardContent>{children}</DashboardContent>
-    </Suspense>
+    <ClerkThemeProvider>
+      <Suspense fallback={<AuthFrame><WorkspaceOpening /></AuthFrame>}>
+        <DashboardContent>{children}</DashboardContent>
+      </Suspense>
+    </ClerkThemeProvider>
   );
 }

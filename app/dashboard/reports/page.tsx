@@ -1,16 +1,13 @@
 "use client";
 
 import { Download, FileText } from "lucide-react";
-import { useEffect, useState } from "react";
-import { useAuth } from "@clerk/nextjs";
+import { useState } from "react";
 import { BalanceChart, CashflowChart } from "@/components/reports/MoneyCharts";
 import { useAccess } from "@/components/auth/AccessProvider";
 import { Alert, Bars, Button, ButtonLink, Card, EmptyState, Hero, Page, Section, Tabs } from "@/components/kit";
-import { getReportKpisForCurrentOrganization } from "@/features/finance/actions/queries";
 import { exportReport } from "@/features/reports/actions/export";
 import { useReportSnapshot } from "@/hooks/use-report-snapshot";
 import { LoadingStatus, LoadingText } from "@/components/ui/loading-state";
-import { cachedFinanceQuery } from "@/lib/finance/client-cache";
 import { formatEuro } from "@/lib/ledger/format";
 
 const money = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", minimumFractionDigits: 2 });
@@ -37,57 +34,25 @@ function ChartValues({ label, headers, rows }: { label: string; headers: string[
 }
 
 export default function ReportsPage() {
-  const { userId, orgId } = useAuth();
   const { can } = useAccess();
   const committee = can("viewOperationalTransactions");
-  const cacheScope = `${orgId ?? "no-org"}:${userId ?? "anonymous"}`;
   const [months, setMonths] = useState<"3" | "6">("6");
   const [exportMessage, setExportMessage] = useState("");
   const { snapshot: reportSnapshot, loading: snapshotLoading, error: snapshotError } = useReportSnapshot();
   const cashflow = (reportSnapshot?.cashflow ?? []).slice(-Number(months));
   const balance = (reportSnapshot?.analysisBalance ?? []).slice(-Number(months));
   const categories = [...(reportSnapshot?.categories ?? [])].sort((a, b) => b.amount - a.amount);
-  const [kpiLoading, setKpiLoading] = useState(true);
-  const [kpiError, setKpiError] = useState("");
-  const [reportKpis, setReportKpis] = useState({
-    income: "0,00 €",
-    incomeTotal: "0,00 €",
-    expenses: "0,00 €",
-    net: "0,00 €",
-    review: "0",
-    reconciliation: "Noch nicht geprüft",
-  });
-  const loading = snapshotLoading || kpiLoading;
-  const reportError = snapshotError ?? kpiError;
-
-  useEffect(() => {
-    let active = true;
-    cachedFinanceQuery("report-kpis", getReportKpisForCurrentOrganization, { scope: cacheScope })
-      .then((result) => {
-        if (!active) return;
-        if (!result.ok) {
-          setKpiError("Die Prüfungsdaten konnten nicht geladen werden.");
-          return;
-        }
-        setReportKpis({
-          income: formatEuro(result.liquidMinor),
-          incomeTotal: formatEuro(result.incomeMinor),
-          expenses: formatEuro(result.expenseMinor),
-          net: formatEuro(result.netMinor),
-          review: String(result.reviewCount),
-          reconciliation: result.reconciliationPercent === null ? "Noch nicht geprüft" : `${result.reconciliationPercent} %`,
-        });
-      })
-      .catch(() => {
-        if (active) setKpiError("Die Prüfungsdaten konnten nicht geladen werden.");
-      })
-      .finally(() => {
-        if (active) setKpiLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [cacheScope]);
+  const loading = snapshotLoading;
+  const reportError = snapshotError;
+  const kpis = reportSnapshot?.kpis;
+  const reportKpis = {
+    income: kpis ? formatEuro(kpis.liquidMinor) : loading ? "…" : "–",
+    incomeTotal: kpis ? formatEuro(kpis.incomeMinor) : loading ? "…" : "–",
+    expenses: kpis ? formatEuro(kpis.expenseMinor) : loading ? "…" : "–",
+    net: kpis ? formatEuro(kpis.netMinor) : loading ? "…" : "–",
+    review: kpis ? String(kpis.reviewCount) : loading ? "…" : "–",
+    reconciliation: !kpis ? loading ? "…" : "–" : kpis.reconciliationPercent === null ? "Noch nicht geprüft" : `${kpis.reconciliationPercent} %`,
+  };
 
   async function prepareExport(format: string) {
     const result = await exportReport(format === "Prüfprotokoll" ? "Prüfprotokoll" : "Excel");
@@ -105,10 +70,11 @@ export default function ReportsPage() {
     setExportMessage(`${format === "Excel" ? "CSV" : format}-Export wurde heruntergeladen.`);
   }
 
-  const unchecked = reportKpis.reconciliation === "Noch nicht geprüft";
+  const unchecked = !kpis || kpis.reconciliationPercent === null;
 
   return (
     <Page
+      className="finance-reports-page"
       title="Berichte"
       aria-busy={loading}
       actions={can("exportData") ? (
@@ -129,7 +95,17 @@ export default function ReportsPage() {
       {reportError ? <Alert tone="danger">{reportError}</Alert> : null}
       {exportMessage ? <Alert>{exportMessage}</Alert> : null}
 
-      {reportError && !loading ? null : (
+      {reportError && !loading ? null : !reportSnapshot ? (
+        loading ? (
+          <Section title="Verlauf">
+            <Card title="Einnahmen und Ausgaben">
+              <div className="finance-report-chart-skeleton" aria-hidden="true">
+                {Array.from({ length: 6 }, (_, index) => <span className="ui-skeleton" key={index} />)}
+              </div>
+            </Card>
+          </Section>
+        ) : null
+      ) : (
       <>
       <Hero
         label="Ergebnis aus Einnahmen und Ausgaben"

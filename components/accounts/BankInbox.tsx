@@ -4,6 +4,7 @@ import { Landmark, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, ButtonLink, Card, DateMark, List, Row } from "@/components/kit";
 import { findLikelyDuplicate } from "@/lib/ledger/duplicates";
+import { getBankDuplicateBookingsForCurrentOrganization } from "@/features/finance/actions/queries";
 import { AcceptSuggestionDialog } from "./AcceptSuggestionDialog";
 import { bankErrorText, bankMoney, emptyBankSnapshot, type BankSnapshot, type BankSuggestion } from "./bank-types";
 
@@ -20,13 +21,31 @@ export function BankInbox({ bookings, onBooked }: { bookings: ReadonlyArray<Book
   const [accepting, setAccepting] = useState<BankSuggestion | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [duplicateBookings, setDuplicateBookings] = useState<Map<string, Booking>>(new Map());
   const [message, setMessage] = useState<{ tone: "success" | "warning" | "danger"; text: string } | null>(null);
 
   const load = useCallback(async () => {
     const response = await fetch("/api/accounts", { cache: "no-store" });
     /* 403 and 404 mean this person or this installation has no bank area. */
     if (!response.ok) return;
-    setSnapshot({ ...emptyBankSnapshot, ...(await response.json() as Partial<BankSnapshot>) });
+    const nextSnapshot = { ...emptyBankSnapshot, ...(await response.json() as Partial<BankSnapshot>) };
+    setSnapshot(nextSnapshot);
+    if (!nextSnapshot.suggestions.length) {
+      setDuplicateBookings(new Map());
+      return;
+    }
+    setDuplicateBookings(new Map());
+    const result = await getBankDuplicateBookingsForCurrentOrganization(nextSnapshot.suggestions.map((suggestion) => ({
+      id: suggestion.id,
+      amountMinor: suggestion.amount_minor,
+      bookedAt: suggestion.booked_at,
+    })));
+    setDuplicateBookings(result.ok
+      ? new Map(result.items.map(({ suggestionId, booking }) => [suggestionId, {
+        ...booking,
+        amountMinor: Number(booking.amountMinor),
+      }]))
+      : new Map());
   }, []);
 
   useEffect(() => {
@@ -57,7 +76,9 @@ export function BankInbox({ bookings, onBooked }: { bookings: ReadonlyArray<Book
   }
 
   const duplicateOf = (suggestion: BankSuggestion) =>
-    findLikelyDuplicate({ amountMinor: Number(suggestion.amount_minor), date: suggestion.booked_at }, bookings)?.title ?? null;
+    duplicateBookings.get(suggestion.id)?.title
+      ?? findLikelyDuplicate({ amountMinor: Number(suggestion.amount_minor), date: suggestion.booked_at }, bookings)?.title
+      ?? null;
   const visible = showAll ? snapshot.suggestions : snapshot.suggestions.slice(0, SHOWN);
   const count = snapshot.suggestions.length;
 

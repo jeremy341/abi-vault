@@ -2,36 +2,42 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Status } from "@/components/kit";
-import { getSponsoringData, type SponsorActivity, type SponsorCompany } from "@/features/sponsoring/actions/sponsoring";
+import { getSponsoringData } from "@/features/sponsoring/actions/sponsoring";
 import { SPONSOR_STATUS_LABELS, type SponsorStatus } from "@/features/sponsoring/schemas/sponsoring";
+import type { SponsorCompany, SponsoringData } from "@/features/sponsoring/types";
 import { parseEuroToMinor } from "@/lib/finance/money";
 import { formatEuro } from "@/lib/ledger/format";
 import { formatGermanDate, todayIso } from "@/lib/ui/calendar";
 
-export type SponsoringData = { companies: SponsorCompany[]; activities: SponsorActivity[] };
+export type { SponsoringData };
 
-/** Loads everything the Sponsoring pages show. `reload` fetches again after a change. */
-export function useSponsoring() {
-  const [data, setData] = useState<SponsoringData | null>(null);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+/** Uses the server seed on first render; `reload` fetches fresh data after a change. */
+export function useSponsoring(initialData?: SponsoringData | null) {
+  const [data, setData] = useState<SponsoringData | null>(initialData ?? null);
+  const [error, setError] = useState(initialData === null ? "Die Sponsoring-Daten konnten nicht geladen werden." : "");
+  const [loading, setLoading] = useState(initialData === undefined);
   const [round, setRound] = useState(0);
+  const [loadInitially] = useState(initialData === undefined);
 
   useEffect(() => {
+    if (round === 0 && !loadInitially) return;
     let active = true;
     getSponsoringData()
       .then((result) => {
         if (!active) return;
         if (!result.ok) { setError("Die Sponsoring-Daten konnten nicht geladen werden."); return; }
-        setData({ companies: result.companies, activities: result.activities });
+        setData({ companies: result.companies, activities: result.activities, packages: result.packages });
         setError("");
       })
       .catch(() => { if (active) setError("Die Sponsoring-Daten konnten nicht geladen werden."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [round]);
+  }, [round, loadInitially]);
 
-  const reload = useCallback(() => setRound((value) => value + 1), []);
+  const reload = useCallback(() => {
+    setLoading(true);
+    setRound((value) => value + 1);
+  }, []);
   return { data, error, loading, reload };
 }
 

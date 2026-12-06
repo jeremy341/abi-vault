@@ -163,7 +163,7 @@
 .pipeline-next-step[data-overdue="true"] b { color: var(--danger); }
 .pipeline-next-step[data-overdue="true"] > span { font-weight: var(--w-semibold); }
 
-@media (max-width: 767px) {
+@media (max-width: 1100px) {
   .pipeline-status-switcher { display: block; }
   .pipeline-status-switcher .ui-tabs { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin; }
   .pipeline-status-switcher .ui-tab { flex: 0 0 auto; min-height: var(--h-control-lg); white-space: nowrap; }

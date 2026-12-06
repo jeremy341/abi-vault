@@ -25,6 +25,8 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 0.5rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .sponsor-package-price {
@@ -71,7 +73,7 @@
   }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 900px) {
   .sponsor-package-grid { grid-template-columns: minmax(0, 1fr); }
   .sponsor-package-actions { justify-content: flex-start; }
 }

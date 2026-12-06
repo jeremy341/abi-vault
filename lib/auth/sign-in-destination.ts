@@ -1,6 +1,8 @@
 const DEFAULT_DESTINATION = "/dashboard";
 const INTERNAL_ORIGIN = "https://abi-vault.invalid";
 
+export type AuthEntryMode = "sign-in" | "sign-up";
+
 export function signInDestination(value: string | string[] | undefined): string {
   if (
     typeof value !== "string" ||
@@ -23,6 +25,12 @@ export function signInDestination(value: string | string[] | undefined): string 
   } catch {
     return DEFAULT_DESTINATION;
   }
+}
+
+/** Build a same-origin Clerk cross-link while carrying only a safe return path. */
+export function authEntryHref(mode: AuthEntryMode, destination: string): string {
+  const query = new URLSearchParams({ redirect_url: signInDestination(destination) });
+  return `/${mode}?${query.toString()}`;
 }
 
 /** Only ordinary entry visits may skip the widget; Clerk owns all continuation steps. */

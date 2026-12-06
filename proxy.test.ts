@@ -22,13 +22,24 @@ describe("dashboard entry", () => {
     for (const path of ["/dashboard", "/dashboard/reimbursements"]) {
       const result = await visit(path);
       expect(result?.status).toBe(307);
-      expect(result?.headers.get("location")).toBe("https://example.test/sign-in");
+      expect(result?.headers.get("location")).toBe(`https://example.test/sign-in?redirect_url=${encodeURIComponent(path)}`);
     }
     getAuth.mockClear();
     for (const path of ["/dashboard-preview", "/join/token", "/sign-up/verify-email-address"]) {
       expect(await visit(path)).toBeUndefined();
     }
     expect(getAuth).not.toHaveBeenCalled();
+  });
+
+  it("keeps the requested dashboard path and query in a same-origin Clerk return URL", async () => {
+    getAuth.mockResolvedValue({ isAuthenticated: false });
+    const result = await visit("/dashboard/transactions?month=12&filter=cash%2Fcard");
+    const location = new URL(result?.headers.get("location") ?? "https://invalid.test");
+
+    expect(location.origin).toBe("https://example.test");
+    expect(location.pathname).toBe("/sign-in");
+    expect(location.searchParams.get("redirect_url"))
+      .toBe("/dashboard/transactions?month=12&filter=cash%2Fcard");
   });
 
   it("passes signed-in visits through for the existing server-side permission checks", async () => {

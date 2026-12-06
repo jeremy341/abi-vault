@@ -7,7 +7,7 @@ type ClerkAppearance = NonNullable<ComponentProps<typeof ClerkProvider>["appeara
 export function getClerkAppearance(): ClerkAppearance {
   return {
     variables: {
-      colorPrimary: "var(--accent)",
+      colorPrimary: "var(--av-clerk-accent)",
       colorPrimaryForeground: "var(--on-accent)",
       colorDanger: "var(--danger)",
       colorSuccess: "var(--success)",

@@ -26,6 +26,7 @@ import type { WorkspaceKey } from "@/features/workspaces/registry";
 export type NavItem = {
   label: string;
   shortLabel?: string;
+  compactLabel?: string;
   href: string;
   icon: LucideIcon;
   group: "main" | "administration" | "settings";
@@ -43,25 +44,37 @@ export type WorkspaceNav = {
   dock: string[];
 };
 
+/** Deduplicate responsive variants while the router cache is fresh; later intent can retry. */
+export function createNavigationPrefetcher(prefetch: (href: string) => void) {
+  const requested = new Map<string, number>();
+  return (href: string) => {
+    const now = Date.now();
+    const lastRequest = requested.get(href);
+    if (lastRequest !== undefined && now - lastRequest < 30_000) return;
+    requested.set(href, now);
+    prefetch(href);
+  };
+}
+
 export const workspaceNavigation: Record<WorkspaceKey, WorkspaceNav> = {
   finance: {
     home: "/dashboard",
     mainLabel: "Finanzen",
     items: [
-      { label: "Übersicht", href: "/dashboard", icon: LayoutDashboard, group: "main", permission: "viewTransparency" },
-      { label: "Transaktionen", shortLabel: "Buchungen", href: "/dashboard/transactions", icon: ReceiptText, group: "main", permission: "viewTransparency" },
-      { label: "Belege", href: "/dashboard/receipts", icon: FileText, group: "main", permission: "viewReceipts" },
-      { label: "Erstattungen", href: "/dashboard/reimbursements", icon: Banknote, group: "administration", permission: "viewReimbursements" },
-      { label: "Kassen", shortLabel: "Kasse", href: "/dashboard/funds", icon: WalletCards, group: "main", permission: "viewOperationalTransactions" },
-      { label: "Ziele", href: "/dashboard/goals", icon: Target, group: "administration", permission: "viewGoals" },
-      { label: "Beiträge", href: "/dashboard/contributions", icon: HandCoins, group: "administration", permission: "viewContributions" },
-      { label: "Berichte", href: "/dashboard/reports", icon: BarChart3, group: "administration", permission: "viewTransparency" },
-      { label: "Personen", href: "/dashboard/people", icon: Users, group: "administration", permission: "viewMembers" },
-      { label: "Zeiträume", href: "/dashboard/periods", icon: CalendarClock, group: "administration", permission: "lockPeriods" },
-      { label: "Prüfung", href: "/dashboard/audit", icon: SearchCheck, group: "administration", permission: "viewAuditArea" },
-      { label: "Bankverbindungen", href: "/dashboard/connections", icon: Landmark, group: "settings", permission: "manageWallets" },
-      { label: "Admin", href: "/dashboard/admin", icon: ShieldCheck, group: "settings", permission: "manageMemberships" },
-      { label: "Allgemein", href: "/dashboard/settings", icon: Settings, group: "settings", permission: "viewSettings" },
+      { label: "Übersicht", compactLabel: "Übers.", href: "/dashboard", icon: LayoutDashboard, group: "main", permission: "viewTransparency" },
+      { label: "Transaktionen", shortLabel: "Buchungen", compactLabel: "Buch.", href: "/dashboard/transactions", icon: ReceiptText, group: "main", permission: "viewTransparency" },
+      { label: "Belege", compactLabel: "Belege", href: "/dashboard/receipts", icon: FileText, group: "main", permission: "viewReceipts" },
+      { label: "Erstattungen", compactLabel: "Erstatt.", href: "/dashboard/reimbursements", icon: Banknote, group: "administration", permission: "viewReimbursements" },
+      { label: "Kassen", shortLabel: "Kasse", compactLabel: "Kasse", href: "/dashboard/funds", icon: WalletCards, group: "main", permission: "viewOperationalTransactions" },
+      { label: "Ziele", compactLabel: "Ziele", href: "/dashboard/goals", icon: Target, group: "administration", permission: "viewGoals" },
+      { label: "Beiträge", compactLabel: "Beitr.", href: "/dashboard/contributions", icon: HandCoins, group: "administration", permission: "viewContributions" },
+      { label: "Berichte", compactLabel: "Berichte", href: "/dashboard/reports", icon: BarChart3, group: "administration", permission: "viewTransparency" },
+      { label: "Personen", compactLabel: "Pers.", href: "/dashboard/people", icon: Users, group: "administration", permission: "viewMembers" },
+      { label: "Zeiträume", compactLabel: "Zeitr.", href: "/dashboard/periods", icon: CalendarClock, group: "administration", permission: "lockPeriods" },
+      { label: "Prüfung", compactLabel: "Prüfung", href: "/dashboard/audit", icon: SearchCheck, group: "administration", permission: "viewAuditArea" },
+      { label: "Bankverbindungen", compactLabel: "Bank", href: "/dashboard/connections", icon: Landmark, group: "settings", permission: "manageWallets" },
+      { label: "Admin", compactLabel: "Admin", href: "/dashboard/admin", icon: ShieldCheck, group: "settings", permission: "manageMemberships" },
+      { label: "Allgemein", compactLabel: "Allg.", href: "/dashboard/settings", icon: Settings, group: "settings", permission: "viewSettings" },
     ],
     dock: ["/dashboard", "/dashboard/transactions", "/dashboard/receipts", "/dashboard/funds"],
   },
@@ -69,14 +82,14 @@ export const workspaceNavigation: Record<WorkspaceKey, WorkspaceNav> = {
     home: "/dashboard/w/sponsoring",
     mainLabel: "Sponsoring",
     items: [
-      { label: "Übersicht", href: "/dashboard/w/sponsoring", icon: LayoutDashboard, group: "main", permission: "sponsoring:view" },
-      { label: "Firmen", href: "/dashboard/w/sponsoring/companies", icon: Building2, group: "main", permission: "sponsoring:view" },
-      { label: "Verlauf", href: "/dashboard/w/sponsoring/activity", icon: MessagesSquare, group: "main", permission: "sponsoring:view" },
-      { label: "Pipeline", href: "/dashboard/w/sponsoring/pipeline", icon: Kanban, group: "main", permission: "sponsoring:view" },
-      { label: "Aufgaben", href: "/dashboard/w/sponsoring/tasks", icon: ListChecks, group: "main", permission: "sponsoring:view" },
-      { label: "Pakete", href: "/dashboard/w/sponsoring/packages", icon: Package, group: "main", permission: "sponsoring:view" },
-      { label: "Vorlagen", href: "/dashboard/w/sponsoring/templates", icon: FileText, group: "main", permission: "sponsoring:view" },
-      { label: "Team", href: "/dashboard/w/sponsoring/team", icon: Users, group: "administration", permission: "sponsoring:view" },
+      { label: "Übersicht", compactLabel: "Übers.", href: "/dashboard/w/sponsoring", icon: LayoutDashboard, group: "main", permission: "sponsoring:view" },
+      { label: "Firmen", compactLabel: "Firmen", href: "/dashboard/w/sponsoring/companies", icon: Building2, group: "main", permission: "sponsoring:view" },
+      { label: "Verlauf", compactLabel: "Verlauf", href: "/dashboard/w/sponsoring/activity", icon: MessagesSquare, group: "main", permission: "sponsoring:view" },
+      { label: "Pipeline", compactLabel: "Pipel.", href: "/dashboard/w/sponsoring/pipeline", icon: Kanban, group: "main", permission: "sponsoring:view" },
+      { label: "Aufgaben", compactLabel: "Aufg.", href: "/dashboard/w/sponsoring/tasks", icon: ListChecks, group: "main", permission: "sponsoring:view" },
+      { label: "Pakete", compactLabel: "Pakete", href: "/dashboard/w/sponsoring/packages", icon: Package, group: "main", permission: "sponsoring:view" },
+      { label: "Vorlagen", compactLabel: "Vorl.", href: "/dashboard/w/sponsoring/templates", icon: FileText, group: "main", permission: "sponsoring:view" },
+      { label: "Team", compactLabel: "Team", href: "/dashboard/w/sponsoring/team", icon: Users, group: "administration", permission: "sponsoring:view" },
     ],
     dock: ["/dashboard/w/sponsoring", "/dashboard/w/sponsoring/companies", "/dashboard/w/sponsoring/activity", "/dashboard/w/sponsoring/tasks"],
   },

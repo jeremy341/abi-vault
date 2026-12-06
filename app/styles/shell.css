@@ -14,12 +14,37 @@
     display: flex;
     flex-direction: column;
     gap: 1.25rem;
+    min-height: 0;
     height: 100dvh;
     padding: 1.25rem 0.875rem 1rem;
-    overflow-y: auto;
-    scrollbar-width: none;
+    overflow: hidden;
     border-right: 1px solid var(--border);
   }
+  .shell-side-nav-region { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; width: 100%; min-width: 0; min-height: 0; }
+  .shell-side-scroll {
+    display: flex;
+    min-height: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 1.25rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 0.5rem;
+    scrollbar-width: none;
+  }
+  .shell-side-scroll::-webkit-scrollbar { display: none; }
+  .shell-scroll-cue {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    display: grid;
+    height: 1.5rem;
+    place-items: center;
+    color: var(--text-muted);
+    background: linear-gradient(to bottom, transparent, var(--bg-app));
+    pointer-events: none;
+  }
+  .shell-scroll-cue svg { width: 1rem; height: 1rem; }
 
   .shell-brand {
     display: flex;
@@ -52,7 +77,7 @@
   .shell-brand-text span { font-size: var(--fs-caption); color: var(--text-faint); }
 
   .shell-nav { display: flex; flex-direction: column; flex-shrink: 0; gap: 0.1875rem; }
-  .shell-side > .shell-nav + .shell-nav { padding-top: 1.25rem; border-top: 1px solid var(--border); }
+  .shell-side-scroll > .shell-nav + .shell-nav { padding-top: 1.25rem; border-top: 1px solid var(--border); }
   .shell-disclosure { flex-shrink: 0; }
   .shell-nav + .shell-disclosure { border-top: 1px solid var(--border); padding-top: 0.625rem; }
   .shell-disclosure + .shell-disclosure { margin-top: -1rem; }
@@ -73,7 +98,7 @@
   .shell-disclosure summary:hover { background: var(--hover); color: var(--text); }
   .shell-disclosure summary:focus-visible { outline-offset: -2px; }
   .shell-disclosure summary svg { width: 1rem; height: 1rem; }
-  .shell-disclosure[open] > summary svg { transform: rotate(90deg); }
+  .shell-disclosure[open] > summary .shell-disclosure-chevron { transform: rotate(90deg); }
   .shell-disclosure > .shell-nav { margin: 0.125rem 0 0.5rem 0.5rem; }
   .shell-link {
     display: flex;
@@ -96,13 +121,70 @@
   .shell-foot { display: flex; align-items: center; flex-shrink: 0; gap: 0.5rem; margin-top: auto; padding: 0.5rem 0.25rem 0; }
   .shell-account { display: flex; align-items: center; flex: 1; gap: 0.625rem; min-width: 0; font-size: var(--fs-callout); color: var(--text-muted); }
 
-  .shell[data-presentation="tablet"] .shell-side { align-items: center; padding-inline: 0.625rem; }
-  .shell[data-presentation="tablet"] .shell-brand { justify-content: center; min-width: var(--h-control-lg); padding: 0; }
+  .shell[data-presentation="tablet"] .shell-side { align-items: center; gap: 0.5rem; padding-block: 0.75rem 0.5rem; padding-inline: 0.625rem; }
+  .shell[data-presentation="tablet"] .shell-side-scroll { gap: 0.375rem; overflow-x: hidden; }
+  .shell[data-presentation="tablet"] .shell-brand { position: relative; justify-content: center; min-width: var(--h-control-lg); padding: 0; }
   .shell[data-presentation="tablet"] .shell-brand-text,
-  .shell[data-presentation="tablet"] .shell-link span,
   .shell[data-presentation="tablet"] .shell-account-label { display: none; }
-  .shell[data-presentation="tablet"] .shell-link { justify-content: center; width: 2.75rem; min-height: 2.75rem; padding: 0; }
-  .shell[data-presentation="tablet"] .shell-foot { flex-direction: column; }
+  .shell[data-presentation="tablet"] .shell-link {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.125rem;
+    width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+  }
+  .shell[data-presentation="tablet"] .shell-link > span {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 0.625rem;
+    line-height: 1;
+    text-overflow: clip;
+    white-space: nowrap;
+  }
+  .shell[data-presentation="tablet"] .shell-switch-icon {
+    position: absolute;
+    inset-inline-end: 0;
+    bottom: 0;
+    display: block;
+    box-sizing: border-box;
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    padding: 0.125rem;
+    border-radius: var(--r-pill);
+    color: var(--text);
+    background: var(--bg-raised);
+  }
+  .shell[data-presentation="tablet"] .shell-disclosure summary {
+    position: relative;
+    display: flex;
+    width: 2.75rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.125rem;
+    padding: 0.125rem;
+  }
+  .shell[data-presentation="tablet"] .shell-disclosure summary .shell-disclosure-icon { width: 0.875rem; height: 0.875rem; }
+  .shell[data-presentation="tablet"] .shell-disclosure summary .shell-disclosure-label {
+    font-size: 0.5625rem;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .shell[data-presentation="tablet"] .shell-disclosure summary .shell-disclosure-chevron {
+    position: absolute;
+    inset-block-start: 0.125rem;
+    inset-inline-end: 0.125rem;
+    width: 0.625rem;
+    height: 0.625rem;
+  }
+  .shell[data-presentation="tablet"] .shell-nav + .shell-disclosure { padding-top: 0.375rem; }
+  .shell[data-presentation="tablet"] .shell-disclosure + .shell-disclosure { margin-top: 0; }
+  .shell[data-presentation="tablet"] .shell-disclosure > .shell-nav { margin: 0.25rem 0; }
+  .shell[data-presentation="tablet"] .shell-foot { flex-direction: column; gap: 0.25rem; padding-top: 0.25rem; }
 
   .shell-main { min-width: 0; outline: none; }
   .shell-dock { display: none; }

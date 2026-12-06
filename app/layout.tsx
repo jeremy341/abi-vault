@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
-import ClerkThemeProvider from "@/components/clerk-theme-provider";
 
 // Orchard's type pairing, delivered through next/font (self-hosted at build).
 const geistSans = Plus_Jakarta_Sans({
@@ -53,9 +52,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
-          <ClerkThemeProvider>
-            {children}
-          </ClerkThemeProvider>
+          {children}
         </ThemeProvider>
       </body>
     </html>

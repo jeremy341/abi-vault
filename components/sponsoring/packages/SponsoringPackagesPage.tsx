@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Alert, Button, Card, EmptyState, Page, Section, SkeletonRows } from "@/components/kit";
 import { useAccess } from "@/components/auth/AccessProvider";
 import {
@@ -11,6 +11,7 @@ import {
   type SponsorPackage,
 } from "@/features/sponsoring/actions/packages";
 import type { SponsorCompany } from "@/features/sponsoring/actions/sponsoring";
+import type { SponsoringData } from "@/features/sponsoring/types";
 import { PackageCard } from "./PackageCard";
 import { PackageDialog } from "./PackageDialog";
 import { useSponsoring } from "../shared";
@@ -40,12 +41,12 @@ function packageStats(companies: SponsorCompany[] | null) {
   return stats;
 }
 
-export function SponsoringPackagesPage() {
+export function SponsoringPackagesPage({ initialData }: { initialData: SponsoringData | null }) {
   const { can } = useAccess();
-  const { data, error: companyError, loading: companiesLoading, reload: reloadCompanies } = useSponsoring();
-  const [packages, setPackages] = useState<SponsorPackage[] | null>(null);
-  const [packagesLoading, setPackagesLoading] = useState(true);
-  const [packagesError, setPackagesError] = useState("");
+  const { data, error: companyError, loading: companiesLoading, reload: reloadCompanies } = useSponsoring(initialData);
+  const [packages, setPackages] = useState<SponsorPackage[] | null>(initialData?.packages ?? null);
+  const [packagesLoading, setPackagesLoading] = useState(false);
+  const [packagesError, setPackagesError] = useState(initialData ? "" : "Die Pakete konnten nicht geladen werden.");
   const [pendingId, setPendingId] = useState("");
   const [creatingDefaults, setCreatingDefaults] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -63,30 +64,6 @@ export function SponsoringPackagesPage() {
       setPackages(result.packages);
     }
     setPackagesLoading(false);
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    listSponsorPackages()
-      .then((result) => {
-        if (!active) return;
-        if (!result.ok) {
-          setPackages(null);
-          setPackagesError(packageError(result.error));
-        } else {
-          setPackages(result.packages);
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setPackages(null);
-          setPackagesError("Die Pakete konnten nicht geladen werden.");
-        }
-      })
-      .finally(() => {
-        if (active) setPackagesLoading(false);
-      });
-    return () => { active = false; };
   }, []);
 
   const stats = useMemo(() => packageStats(data?.companies ?? null), [data]);

@@ -63,12 +63,19 @@
 }
 
 @media (max-width: 1100px) {
+  .sponsoring-overview-page .ui-page-head { align-items: stretch; flex-direction: column; }
+
   .sponsoring-overview-primary {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .sponsoring-overview-widgets,
+  .sponsoring-overview-lower {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 900px) {
   .sponsoring-overview-widgets,
   .sponsoring-overview-lower {
     grid-template-columns: minmax(0, 1fr);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { Filter, Plus, ReceiptText, Search } from "lucide-react";
 import {
@@ -34,10 +34,10 @@ import { AttachReceipt } from "@/components/receipts/AttachReceipt";
 import { Dialog } from "@/components/ui/dialog";
 import { Pagination } from "@/components/ui/pagination";
 import { LoadingStatus, LoadingText } from "@/components/ui/loading-state";
-import { getDashboardSnapshot } from "@/features/finance/actions/queries";
+import { getTransactionPageForCurrentOrganization } from "@/features/finance/actions/queries";
 import { createManualTransactionFromUi } from "@/features/finance/actions/manual-ui";
 import { archiveTransaction as archiveTransactionAction, correctTransactionFromUi } from "@/features/finance/actions/corrections";
-import { cachedFinanceQuery, getFinanceCacheState, invalidateFinanceQuery, subscribeFinanceQuery } from "@/lib/finance/client-cache";
+import { invalidateFinanceQuery } from "@/lib/finance/client-cache";
 import { RowActionMenu } from "@/components/ui/row-actions";
 import { createReceiptDownloadUrl, reviewReceipt } from "@/features/receipts/actions/receipts";
 import { ReceiptReviewDialog, type ReceiptReviewDecision, type ReceiptReviewDialogReceipt } from "@/features/receipts/components/ReceiptReviewDialog";
@@ -58,6 +58,7 @@ type Transaction = {
   category: Category;
   date: string;
   amount: number;
+  amountMinor: string;
   receipt?: string;
   receiptId: string | null;
   receiptType: string | null;
@@ -120,6 +121,7 @@ function mapTransaction(item: ServerTransaction): Transaction {
     category: item.category as Category,
     date: item.date ? displayDate(fromIso(item.date)) : displayDate(new Date()),
     amount: Number(item.amountMinor) / 100,
+    amountMinor: item.amountMinor,
     receipt: item.receiptFile ?? (item.receipt ? "receipt" : undefined),
     receiptId: item.receiptId,
     receiptType: item.receiptType,
@@ -159,7 +161,6 @@ const displayDate = (date: Date) =>
 const toCents = (amount: number) => Math.round(amount * 100);
 /* "26.11.2026" back to "2026-11-26". */
 const isoDay = (value: string) => value.split(".").reverse().join("-");
-const euro = (amount: number) => formatEuro(toCents(amount));
 const signedEuro = (amount: number) => formatEuro(toCents(amount), { sign: "always" });
 const reviewTone = (status: string): Tone => (status === "Geprüft" ? "success" : status === "Ungültig" ? "danger" : "warning");
 function receiptMissingLabel(transaction: Pick<Transaction, "receiptMissing" | "daysOpen" | "receiptReminderDays">) {
@@ -181,50 +182,22 @@ export default function TransactionsPage() {
   const committee = can("viewOperationalTransactions");
   const { userId, orgId } = useAuth();
   const cacheScope = `${orgId ?? "no-org"}:${userId ?? "anonymous"}`;
-  type DashboardResult = Awaited<ReturnType<typeof getDashboardSnapshot>>;
-  const initialSnapshot = getFinanceCacheState<DashboardResult>("dashboard-snapshot", cacheScope);
-  const [items, setItems] = useState<Transaction[]>(() => initialSnapshot.data?.ok ? initialSnapshot.data.transactions.map(mapTransaction) : []);
-  const [cashRegisters, setCashRegisters] = useState<Array<{ id: string; name: string }>>(() => initialSnapshot.data?.ok ? initialSnapshot.data.wallets.map((item) => ({ id: item.id, name: item.name })) : []);
-  const [selectedCashRegisterId, setSelectedCashRegisterId] = useState(() => initialSnapshot.data?.ok ? initialSnapshot.data.wallets[0]?.id ?? "" : "");
-  const [transactionsLoading, setTransactionsLoading] = useState(!initialSnapshot.data?.ok);
-  const [walletLoading, setWalletLoading] = useState(!initialSnapshot.data?.ok);
+  const [items, setItems] = useState<Transaction[]>([]);
+  const [cashRegisters, setCashRegisters] = useState<Array<{ id: string; name: string }>>([]);
+  const [selectedCashRegisterId, setSelectedCashRegisterId] = useState("");
+  const [transactionsLoading, setTransactionsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [refreshing, setRefreshing] = useState(Boolean(initialSnapshot.data?.ok && !initialSnapshot.fresh));
+  const [refreshing, setRefreshing] = useState(false);
+  const [totalCount, setTotalCount] = useState(0);
+  const [summary, setSummary] = useState({ incomeMinor: "0", expenseMinor: "0", netMinor: "0", transactionCount: 0, missingReceiptCount: 0 });
+  const [refreshToken, setRefreshToken] = useState(0);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const idempotencyKey = useRef<string | null>(null);
   const archiveIdempotencyKey = useRef<string | null>(null);
-  useEffect(() => {
-    let active = true;
-    const applyResult = (result: DashboardResult) => {
-      if (!active) return;
-      if (!result.ok) {
-        setLoadError("Die Transaktionen konnten nicht geladen werden.");
-        return;
-      }
-      setItems(result.transactions.map(mapTransaction));
-      const nextWallets = result.wallets.map((item) => ({ id: item.id, name: item.name }));
-      setCashRegisters(nextWallets);
-      setSelectedCashRegisterId((current: string) => current || nextWallets[0]?.id || "");
-      setLoadError("");
-      setTransactionsLoading(false);
-      setWalletLoading(false);
-    };
-    const unsubscribe = subscribeFinanceQuery("dashboard-snapshot", (value) => applyResult(value as DashboardResult), cacheScope);
-    cachedFinanceQuery("dashboard-snapshot", getDashboardSnapshot, { scope: cacheScope })
-      .then(applyResult)
-      .catch(() => {
-        if (active) setLoadError("Die Transaktionen konnten nicht geladen werden.");
-      })
-      .finally(() => {
-        if (active) { setTransactionsLoading(false); setWalletLoading(false); setRefreshing(false); }
-      });
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, [cacheScope]);
+  const hasLoadedTransactions = useRef(false);
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [category, setCategory] = useState<"Alle" | Category>("Alle");
   const [type, setType] = useState<"Alle" | "Einnahmen" | "Ausgaben">("Alle");
   const [start, setStart] = useState("");
@@ -267,68 +240,91 @@ export default function TransactionsPage() {
     return () => window.clearTimeout(timer);
   }, [committee]);
 
-  const results = useMemo(
-    () =>
-      items
-        .filter((item) => {
-          const search = query.trim().toLowerCase();
-          const date = parseDate(item.date);
-          return (
-            (!search ||
-              `${item.title} ${item.category} ${item.date}`
-                .toLowerCase()
-                .includes(search)) &&
-            (category === "Alle" || item.category === category) &&
-            (type === "Alle" ||
-              (type === "Einnahmen" ? item.amount >= 0 : item.amount < 0)) &&
-            (!start || date >= fromIso(start)) &&
-            (!end || date <= fromIso(end)) &&
-            (!minAmount ||
-              Math.abs(item.amount) >= Number(minAmount.replace(",", "."))) &&
-            (!maxAmount ||
-              Math.abs(item.amount) <= Number(maxAmount.replace(",", "."))) &&
-            (receiptFilter === "Alle" ||
-              (receiptFilter === "Vorhanden"
-                ? Boolean(item.receipt)
-                : !item.receipt)) &&
-            (reviewFilter === "Alle" || item.reviewStatus === reviewFilter)
-            && (receiptMissingFilter === "Alle" || Boolean(item.receiptMissing))
-          );
-        })
-        .sort(
-          (a, b) => parseDate(b.date).getTime() - parseDate(a.date).getTime(),
-        ),
-    [
-      category,
-      end,
-      items,
-      maxAmount,
-      minAmount,
-      query,
-      receiptFilter,
-      receiptMissingFilter,
-      reviewFilter,
-      start,
-      type,
-    ],
-  );
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(query);
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [query]);
 
-  const pages = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
+  useEffect(() => {
+    let active = true;
+    setTransactionsLoading(true);
+    setRefreshing(hasLoadedTransactions.current);
+    setLoadError("");
+    const invalidAmount = [minAmount, maxAmount].some((value) => value.trim() && !Number.isFinite(Number(value.replace(",", "."))));
+    const impossibleMaximum = maxAmount.trim() && Number(maxAmount.replace(",", ".")) < 0;
+    if (invalidAmount || impossibleMaximum) {
+      setItems([]);
+      setTotalCount(0);
+      setTransactionsLoading(false);
+      setRefreshing(false);
+      return () => { active = false; };
+    }
+
+    getTransactionPageForCurrentOrganization({
+      page,
+      pageSize: PAGE_SIZE,
+      query: debouncedQuery,
+      category,
+      direction: type,
+      startDate: start || undefined,
+      endDate: end || undefined,
+      minAmount: minAmount.trim() && Number(minAmount.replace(",", ".")) < 0 ? undefined : minAmount,
+      maxAmount,
+      receiptFilter,
+      missingReceiptOnly: receiptMissingFilter === "Beleg fehlt",
+      reviewFilter,
+    }).then((result) => {
+      if (!active) return;
+      if (!result.ok) {
+        setLoadError("Die Transaktionen konnten nicht geladen werden.");
+        return;
+      }
+      setItems(result.items.map(mapTransaction));
+      setTotalCount(result.totalCount);
+      setSummary(result.summary);
+      setCashRegisters(result.wallets);
+      setSelectedCashRegisterId((current) => result.wallets.some((wallet) => wallet.id === current) ? current : result.wallets[0]?.id ?? "");
+      setLoadError("");
+      hasLoadedTransactions.current = true;
+      const pageCount = Math.max(1, Math.ceil(result.totalCount / PAGE_SIZE));
+      if (page > pageCount) setPage(pageCount);
+    }).catch(() => {
+      if (active) setLoadError("Die Transaktionen konnten nicht geladen werden.");
+    }).finally(() => {
+      if (active) {
+        setTransactionsLoading(false);
+        setRefreshing(false);
+      }
+    });
+    return () => { active = false; };
+  }, [
+    cacheScope,
+    category,
+    debouncedQuery,
+    end,
+    maxAmount,
+    minAmount,
+    page,
+    receiptFilter,
+    receiptMissingFilter,
+    refreshToken,
+    reviewFilter,
+    start,
+    type,
+  ]);
+
+  const pages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
   const currentPage = Math.min(page, pages);
-  const visible = results.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE,
-  );
-  const rangeStart = results.length ? (currentPage - 1) * PAGE_SIZE + 1 : 0;
-  const rangeEnd = Math.min(currentPage * PAGE_SIZE, results.length);
-  const totalIncome = items
-    .filter((item) => item.amount >= 0)
-    .reduce((sum, item) => sum + item.amount, 0);
-  const totalExpense = items
-    .filter((item) => item.amount < 0)
-    .reduce((sum, item) => sum + Math.abs(item.amount), 0);
-  const netBalance = totalIncome - totalExpense;
-  const missingReceiptCount = items.filter((item) => item.receiptMissing).length;
+  const visible = items;
+  const rangeStart = totalCount ? (currentPage - 1) * PAGE_SIZE + 1 : 0;
+  const rangeEnd = Math.min(currentPage * PAGE_SIZE, totalCount);
+  const totalIncome = summary.incomeMinor;
+  const totalExpense = summary.expenseMinor;
+  const netBalance = summary.netMinor;
+  const missingReceiptCount = summary.missingReceiptCount;
   const activeFilterCount = [
     query.trim() ? 1 : 0,
     category !== "Alle" ? 1 : 0,
@@ -341,12 +337,13 @@ export default function TransactionsPage() {
   ].reduce((sum, value) => sum + value, 0);
   const dialogFilterCount = [category !== "Alle", start || end, minAmount || maxAmount, receiptFilter !== "Alle", reviewFilter !== "Alle"].filter(Boolean).length;
 
-  /* The cache subscription above puts the fresh list on screen. */
+  function invalidateTransactionData() {
+    invalidateFinanceQuery("transactions", "wallets", "dashboard-snapshot", "dashboard-overview-snapshot", "report-snapshot", "report-kpis", "receipts");
+    setRefreshToken((value) => value + 1);
+  }
+
   function reloadBookings() {
-    invalidateFinanceQuery("transactions", "wallets", "dashboard-snapshot", "report-snapshot", "report-kpis", "receipts");
-    void cachedFinanceQuery("dashboard-snapshot", getDashboardSnapshot, { scope: cacheScope }).catch(() => {
-      setLoadError("Die Transaktionen konnten nicht neu geladen werden.");
-    });
+    invalidateTransactionData();
   }
 
   function resetFilters() {
@@ -391,7 +388,7 @@ export default function TransactionsPage() {
     setFilterOpen(false);
   }
 
-  const loading = transactionsLoading || walletLoading;
+  const loading = transactionsLoading;
 
   async function addTransaction() {
     if (saving) return;
@@ -423,6 +420,7 @@ export default function TransactionsPage() {
           id: corrected.data.id,
           title: newTitle.trim(),
           amount: newType === "Ausgabe" ? -Math.abs(amount) : Math.abs(amount),
+          amountMinor: String(toCents(amount) * (newType === "Ausgabe" ? -1 : 1)),
           type: newType === "Einnahme" ? "income" : "expense",
           category: newCategory,
           canEdit: true,
@@ -430,7 +428,7 @@ export default function TransactionsPage() {
         setAddOpen(false);
         setEditing(null);
         setCorrectionReason("");
-        invalidateFinanceQuery("transactions", "wallets", "dashboard-snapshot", "report-snapshot", "report-kpis");
+        invalidateTransactionData();
         idempotencyKey.current = null;
         return;
       }
@@ -454,6 +452,7 @@ export default function TransactionsPage() {
         category: newCategory,
         date: displayDate(new Date()),
         amount: newType === "Ausgabe" ? -Math.abs(amount) : Math.abs(amount),
+        amountMinor: String(toCents(amount) * (newType === "Ausgabe" ? -1 : 1)),
         reviewStatus: "Zu prüfen",
         receiptId: null,
         receiptType: null,
@@ -474,7 +473,7 @@ export default function TransactionsPage() {
     setNewAmount("");
     setAddOpen(false);
     setPage(1);
-      invalidateFinanceQuery("transactions", "wallets", "dashboard-snapshot", "report-snapshot", "report-kpis");
+      invalidateTransactionData();
       idempotencyKey.current = null;
     } finally {
       setSaving(false);
@@ -557,7 +556,7 @@ export default function TransactionsPage() {
         ...(decision === "approved" ? { receiptMissing: false, daysOpen: null } : {}),
       } : item));
       setReceiptReviewTarget(null);
-      invalidateFinanceQuery("transactions", "receipts", "dashboard-snapshot", "report-snapshot", "report-kpis");
+      invalidateTransactionData();
     } finally {
       setSaving(false);
     }
@@ -581,7 +580,7 @@ export default function TransactionsPage() {
       setArchiveTarget(null);
       setArchiveReason("");
       archiveIdempotencyKey.current = null;
-      invalidateFinanceQuery("transactions", "wallets", "dashboard-snapshot", "report-snapshot", "report-kpis");
+      invalidateTransactionData();
     } finally {
       setSaving(false);
     }
@@ -591,10 +590,11 @@ export default function TransactionsPage() {
   const canCreate = !loading && Boolean(selectedCashRegisterId) && !loadError;
   const openCreate = () => { setEditing(null); setFormError(""); setNewTitle(""); setNewAmount(""); setAddOpen(true); };
   const unavailable = Boolean(loadError) && !items.length;
-  const total = (value: number) => (unavailable ? "–" : euro(value));
+  const total = (value: string) => (unavailable ? "–" : formatEuro(value));
 
   return (
     <Page
+      className="finance-transactions-page"
       title="Transaktionen"
       aria-busy={loading}
       actions={mayCreate ? (
@@ -620,7 +620,7 @@ export default function TransactionsPage() {
         />
       ) : null}
 
-      <div className="ui-toolbar">
+      <div className="ui-toolbar finance-transactions-toolbar">
         <label className="ui-input-wrap">
           <Search aria-hidden="true" />
           <input
@@ -629,8 +629,7 @@ export default function TransactionsPage() {
             aria-label="Transaktionen durchsuchen"
             placeholder="Suchen …"
             value={query}
-            disabled={loading}
-            onChange={(event) => { setQuery(event.target.value); setPage(1); }}
+            onChange={(event) => setQuery(event.target.value)}
           />
         </label>
         <Tabs
@@ -664,7 +663,7 @@ export default function TransactionsPage() {
         <Card flush><SkeletonRows rows={6} label="Transaktionen werden geladen…" /></Card>
       ) : unavailable ? null : !visible.length ? (
         <Card>
-          {items.length ? (
+          {summary.transactionCount > 0 ? (
             <EmptyState
               icon={<Search />}
               title="Keine Transaktionen gefunden"
@@ -700,7 +699,7 @@ export default function TransactionsPage() {
                     }
                     trailing={
                       <>
-                        <span className="ui-amount" data-tone={transaction.amount >= 0 ? "in" : undefined}>{signedEuro(transaction.amount)}</span>
+                        <span className="ui-amount" data-tone={transaction.amount >= 0 ? "in" : undefined}>{formatEuro(transaction.amountMinor, { sign: "always" })}</span>
                         <span className="finance-transaction-statuses">
                           {receiptMissingLabel(transaction) ? <Status tone={receiptReminderIsDue(transaction) ? "danger" : "warning"}>{receiptMissingLabel(transaction)}</Status> : null}
                           {transaction.receipt
@@ -730,9 +729,9 @@ export default function TransactionsPage() {
         ))
       )}
 
-      {results.length > PAGE_SIZE ? (
+      {totalCount > PAGE_SIZE ? (
         <div className="ui-pager">
-          <span>{rangeStart}–{rangeEnd} von {results.length}</span>
+          <span>{rangeStart}–{rangeEnd} von {totalCount}</span>
           <Pagination page={currentPage} pageCount={pages} onPageChange={(next) => { setPage(next); window.scrollTo({ top: 0 }); }} />
         </div>
       ) : null}

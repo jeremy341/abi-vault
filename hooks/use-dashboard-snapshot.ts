@@ -1,25 +1,28 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
-import { getDashboardSnapshot } from "@/features/finance/actions/queries";
+import { getFinanceOverviewSnapshot } from "@/features/finance/actions/queries";
 import {
   cachedFinanceQuery,
   getFinanceCacheState,
   subscribeFinanceQuery,
 } from "@/lib/finance/client-cache";
 
-export type DashboardSnapshot = Awaited<ReturnType<typeof getDashboardSnapshot>> & { ok: true };
+export type DashboardSnapshotResult = Awaited<ReturnType<typeof getFinanceOverviewSnapshot>>;
+export type DashboardSnapshot = Extract<DashboardSnapshotResult, { ok: true }>;
 
-export function useDashboardSnapshot() {
+export function useDashboardSnapshot(initialResult?: DashboardSnapshotResult) {
   const { userId, orgId } = useAuth();
   const scope = `${orgId ?? "no-org"}:${userId ?? "anonymous"}`;
-  const cached = getFinanceCacheState<DashboardSnapshot>("dashboard-snapshot", scope);
-  const [snapshot, setSnapshot] = useState<DashboardSnapshot | null>(cached.data ?? null);
-  const [loading, setLoading] = useState(!cached.data);
-  const [refreshing, setRefreshing] = useState(Boolean(cached.data && !cached.fresh));
-  const [error, setError] = useState<string | null>(null);
+  const cached = getFinanceCacheState<DashboardSnapshot>("dashboard-overview-snapshot", scope);
+  const initialSnapshot = initialResult?.ok ? initialResult : cached.data ?? null;
+  const [snapshot, setSnapshot] = useState<DashboardSnapshot | null>(initialSnapshot);
+  const [loading, setLoading] = useState(!initialSnapshot && !initialResult);
+  const [refreshing, setRefreshing] = useState(Boolean(!initialResult && cached.data && !cached.fresh));
+  const [error, setError] = useState<string | null>(initialResult && !initialResult.ok ? "Die Finanzübersicht konnte nicht geladen werden." : null);
   const [retryToken, setRetryToken] = useState(0);
+  const initialResultPending = useRef(Boolean(initialResult));
   const retry = () => {
     setLoading(true);
     setError(null);
@@ -27,7 +30,7 @@ export function useDashboardSnapshot() {
   };
   useEffect(() => {
     let active = true;
-    const applyResult = (result: Awaited<ReturnType<typeof getDashboardSnapshot>>) => {
+    const applyResult = (result: DashboardSnapshotResult) => {
       if (!active) return;
       if (result.ok) {
         setSnapshot(result);
@@ -36,8 +39,12 @@ export function useDashboardSnapshot() {
         setError("Die Finanzübersicht konnte nicht geladen werden.");
       }
     };
-    const unsubscribe = subscribeFinanceQuery("dashboard-snapshot", (value) => applyResult(value as Awaited<ReturnType<typeof getDashboardSnapshot>>), scope);
-    cachedFinanceQuery("dashboard-snapshot", getDashboardSnapshot, { scope }).then(applyResult).catch(() => {
+    const unsubscribe = subscribeFinanceQuery("dashboard-overview-snapshot", (value) => applyResult(value as DashboardSnapshotResult), scope);
+    if (initialResultPending.current) {
+      initialResultPending.current = false;
+      return () => { active = false; unsubscribe(); };
+    }
+    cachedFinanceQuery("dashboard-overview-snapshot", getFinanceOverviewSnapshot, { scope }).then(applyResult).catch(() => {
       if (active) setError("Die Finanzübersicht konnte nicht geladen werden.");
     }).finally(() => {
       if (active) {
@@ -46,6 +53,6 @@ export function useDashboardSnapshot() {
       }
     });
     return () => { active = false; unsubscribe(); };
-  }, [retryToken, scope]);
+  }, [retryToken, scope, initialResult]);
   return { snapshot, loading, refreshing, error, retry };
 }

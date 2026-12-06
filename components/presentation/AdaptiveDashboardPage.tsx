@@ -22,7 +22,7 @@ import {
   type HeroFact,
 } from "@/components/kit";
 import { useAccess } from "@/components/auth/AccessProvider";
-import { useDashboardSnapshot, type DashboardSnapshot } from "@/hooks/use-dashboard-snapshot";
+import { useDashboardSnapshot, type DashboardSnapshotResult } from "@/hooks/use-dashboard-snapshot";
 import { formatEuro } from "@/lib/ledger/format";
 import { balanceHistory } from "@/lib/ledger/history";
 import { todayIso } from "@/lib/ui/calendar";
@@ -36,34 +36,23 @@ function parseDay(date: string) {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-function fullDay(date: string) {
+function fullDay(date: string | null) {
+  if (!date) return "";
   return parseDay(date)?.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) ?? date;
 }
 
-/* Income and expenses of the register shown above them; transfers are neither. */
-function totals(snapshot: DashboardSnapshot | null, walletId: string | undefined) {
-  let income = 0;
-  let expenses = 0;
-  const all = snapshot?.transactions ?? [];
-  const scoped = walletId && all.some((item) => item.walletId) ? all.filter((item) => item.walletId === walletId) : all;
-  for (const item of scoped) {
-    if (item.type === "transfer") continue;
-    const amount = Number(item.amountMinor);
-    if (amount >= 0) income += amount;
-    else expenses += Math.abs(amount);
-  }
-  return { income, expenses };
-}
-
-export default function AdaptiveDashboardPage() {
-  const { snapshot, loading, error, retry } = useDashboardSnapshot();
+export default function AdaptiveDashboardPage({ initialResult }: { initialResult?: DashboardSnapshotResult }) {
+  const { snapshot: clientSnapshot, loading, error, retry } = useDashboardSnapshot(initialResult);
+  /* Do not hydrate server error markup with a browser-only cached snapshot. */
+  const snapshot = initialResult && !initialResult.ok && error ? null : clientSnapshot;
   const { can } = useAccess();
   /* Students see the public view: the result, public bookings and goals, not registers or receipt checks. */
   const committee = can("viewOperationalTransactions");
   const [selectedWalletId, setSelectedWalletId] = useState<string | null>(null);
 
   const transactions = snapshot?.transactions ?? [];
-  const missingReceiptCount = committee ? transactions.filter((item) => "receiptMissing" in item && item.receiptMissing).length : 0;
+  const transactionCount = snapshot?.transactionCount ?? 0;
+  const missingReceiptCount = committee ? snapshot?.missingReceiptCount ?? 0 : 0;
   const goals = (snapshot?.goals ?? []).map((goal) => {
     const target = Number(goal.target_amount_minor);
     const saved = Number(goal.saved_amount_minor);
@@ -76,10 +65,12 @@ export default function AdaptiveDashboardPage() {
     };
   });
   const categories = [...(snapshot?.categories ?? [])].sort((a, b) => Number(b.amountMinor) - Number(a.amountMinor));
-  const reviews = transactions.filter((item) => item.reviewStatus !== "Geprüft");
   const cashWallets = snapshot?.wallets.filter((wallet) => wallet.type === "cash") ?? [];
   const cashWallet = cashWallets.find((wallet) => wallet.id === selectedWalletId) ?? cashWallets[0] ?? null;
-  const { income, expenses } = totals(snapshot, cashWallet?.id);
+  const incomeMinor = committee ? cashWallet?.incomeMinor : snapshot?.incomeMinor;
+  const expenseMinor = committee ? cashWallet?.expenseMinor : snapshot?.expenseMinor;
+  const income = Number(incomeMinor ?? "0");
+  const expenses = Number(expenseMinor ?? "0");
   const hasCount = Boolean(cashWallet?.lastCountAt);
   const countMatches = hasCount && Math.abs(Number(cashWallet?.lastCountDifferenceMinor ?? 0)) < 0.01;
   const pending = loading && !snapshot;
@@ -97,13 +88,13 @@ export default function AdaptiveDashboardPage() {
     },
     {
       label: "Ohne geprüften Beleg",
-      value: String(reviews.length),
-      tone: reviews.length ? "warning" : undefined,
-      detail: reviews.length ? "Buchungen" : "Alles geprüft",
+      value: String(snapshot?.unreviewedTransactionCount ?? 0),
+      tone: snapshot?.unreviewedTransactionCount ? "warning" : undefined,
+      detail: snapshot?.unreviewedTransactionCount ? "Buchungen" : "Alles geprüft",
       href: "/dashboard/transactions",
     },
   ] : [
-    { label: "Buchungen", value: String(transactions.length), detail: "Öffentlich sichtbar", href: "/dashboard/transactions" },
+    { label: "Buchungen", value: String(transactionCount), detail: "Öffentlich sichtbar", href: "/dashboard/transactions" },
     { label: "Ziele", value: String(goals.length), detail: goals.length ? "Im Blick" : "Noch keine", href: "/dashboard/goals" },
   ];
 
@@ -111,10 +102,11 @@ export default function AdaptiveDashboardPage() {
     ? knownFacts.map(({ label, href }) => ({ label, href, value: placeholder }))
     : knownFacts;
 
-  const today = new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+  const today = new Date().toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", weekday: "long", day: "numeric", month: "long" });
 
   return (
     <Page
+      className="finance-overview-page"
       title="Übersicht"
       eyebrow={today}
       aria-label="Finanzübersicht"
@@ -160,20 +152,20 @@ export default function AdaptiveDashboardPage() {
         }
         value={
           <LoadingText loading={pending}>
-            {!committee ? formatEuro(income - expenses) : cashWallet ? formatEuro(cashWallet.balanceMinor) : pending ? "0,00 €" : error ? "–" : "Keine Kasse"}
+            {!committee ? formatEuro((BigInt(incomeMinor ?? "0") - BigInt(expenseMinor ?? "0")).toString()) : cashWallet ? formatEuro(cashWallet.balanceMinor) : pending ? "0,00 €" : error ? "–" : "Keine Kasse"}
           </LoadingText>
         }
         facts={facts}
       >
         {unknown || !committee || !cashWallet ? null : (
           <BalanceSpark
-            points={balanceHistory({ walletId: cashWallet.id, balanceMinor: Number(cashWallet.balanceMinor), movements: transactions, today: todayIso(), days: SPARK_DAYS })}
+            points={balanceHistory({ walletId: cashWallet.id, balanceMinor: Number(cashWallet.balanceMinor), movements: cashWallet.historyMovements, today: todayIso(), days: SPARK_DAYS })}
           />
         )}
         {unknown ? null : (
           <Ratio
-            a={{ label: "Einnahmen", amount: income, text: formatEuro(income) }}
-            b={{ label: "Ausgaben", amount: expenses, text: formatEuro(expenses) }}
+            a={{ label: "Einnahmen", amount: income, text: formatEuro(incomeMinor ?? "0") }}
+            b={{ label: "Ausgaben", amount: expenses, text: formatEuro(expenseMinor ?? "0") }}
           />
         )}
       </Hero>
@@ -189,11 +181,11 @@ export default function AdaptiveDashboardPage() {
           <LoadingCollection loading={loading} knownItemCount={transactions.length} label="Transaktionen werden geladen…">
             {transactions.length ? (
               <List>
-                {transactions.slice(0, RECENT_LIMIT).map((item, index) => {
+                {transactions.slice(0, RECENT_LIMIT).map((item) => {
                   const amount = Number(item.amountMinor);
                   return (
                     <Row
-                      key={`${item.title}-${index}`}
+                      key={item.id}
                       href="/dashboard/transactions"
                       leading={<DateMark date={parseDay(item.date) ?? new Date(Number.NaN)} />}
                       title={item.title}

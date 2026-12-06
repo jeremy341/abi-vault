@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isBaseAuthEntry, signInDestination } from "./sign-in-destination";
+import { authEntryHref, isBaseAuthEntry, signInDestination } from "./sign-in-destination";
 
 describe("sign-in destination", () => {
   it("preserves internal destinations, including invitations and deep links", () => {
@@ -16,6 +16,13 @@ describe("sign-in destination", () => {
   ])("falls back for a missing, external or looping destination (%j)", (value) => {
     expect(signInDestination(value)).toBe("/dashboard");
   });
+
+  it("sanitizes destinations before adding them to sign-in and sign-up links", () => {
+    expect(authEntryHref("sign-in", "/dashboard/transactions?month=12&view=all"))
+      .toBe("/sign-in?redirect_url=%2Fdashboard%2Ftransactions%3Fmonth%3D12%26view%3Dall");
+    expect(authEntryHref("sign-up", "https://attacker.example/"))
+      .toBe("/sign-up?redirect_url=%2Fdashboard");
+  });
 });
 
 describe("entry vs. continuation steps", () => {
@@ -24,6 +31,8 @@ describe("entry vs. continuation steps", () => {
     expect(isBaseAuthEntry(["verify-email-address"], {})).toBe(false);
     expect(isBaseAuthEntry(["sso-callback"], {})).toBe(false);
     expect(isBaseAuthEntry([], { __clerk_ticket: "example" })).toBe(false);
+    expect(isBaseAuthEntry([], { __clerk_task: "choose-organization" })).toBe(false);
+    expect(isBaseAuthEntry([], { __clerk_status: "needs_second_factor" })).toBe(false);
     expect(isBaseAuthEntry([], { ticket: "example" })).toBe(false);
   });
 });

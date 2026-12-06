@@ -12,6 +12,7 @@ import { formatEuro } from "@/lib/ledger/format";
 import { formatGermanDate, todayIso } from "@/lib/ui/calendar";
 import { getSponsoringGoal } from "@/features/sponsoring/actions/goal";
 import type { SponsoringGoal } from "@/features/sponsoring/schemas/goal";
+import type { SponsoringData } from "@/features/sponsoring/types";
 import { activeMembers, goalProgress, monthlyPledges, sponsoringRates } from "./figures";
 
 type GoalState =
@@ -21,11 +22,15 @@ type GoalState =
 
 const parseDay = (iso: string) => new Date(`${iso}T00:00:00`);
 
-export function SponsoringOverview() {
+type InitialGoal = Awaited<ReturnType<typeof getSponsoringGoal>>;
+
+export function SponsoringOverview({ initialData, initialGoal }: { initialData: SponsoringData | null; initialGoal: InitialGoal }) {
   const { can } = useAccess();
-  const { data, error, loading, reload } = useSponsoring();
+  const { data, error, loading, reload } = useSponsoring(initialData);
   const { openDetail, openNew, openLog, dialogs } = useSponsorDialogs(data, () => { void reload(); });
-  const [goalState, setGoalState] = useState<GoalState>({ status: "loading" });
+  const [goalState, setGoalState] = useState<GoalState>(() => initialGoal.ok
+    ? { status: "ready", goal: initialGoal.goal }
+    : { status: "error" });
   const [goalDialogOpen, setGoalDialogOpen] = useState(false);
   const [goalRound, setGoalRound] = useState(0);
 
@@ -35,6 +40,7 @@ export function SponsoringOverview() {
   }, []);
 
   useEffect(() => {
+    if (goalRound === 0) return;
     let active = true;
     getSponsoringGoal().then((result) => {
       if (!active) return;
@@ -117,6 +123,7 @@ export function SponsoringOverview() {
 
   return (
     <Page
+      className="sponsoring-overview-page"
       title="Übersicht"
       eyebrow="Sponsoring"
       aria-busy={loading || goalState.status === "loading"}

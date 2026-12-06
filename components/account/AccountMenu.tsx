@@ -28,6 +28,8 @@ function ClerkAccountMenu({ placement, closeSheetForProfile }: Props & { placeme
       modalContent: "av-clerk-modal av-account-dialog",
       cardBox: "av-clerk-card-box av-account-dialog-body",
       modalCloseButton: "av-clerk-modal-close av-account-dialog-close",
+      header: "av-clerk-profile-header",
+      headerTitle: "av-clerk-profile-header-title",
     } } });
   }
 

@@ -882,7 +882,12 @@ async function main() {
       if (count) counts.set(item.key, count - 1);
       else opened.push(item);
     }
-    return { opened, nativeStart, beforePath, afterPath };
+    // A composite popup can expose both a dialog and its descendant listbox.
+    // Measure it once because closing the dialog removes both elements.
+    const roots = opened.filter((item) =>
+      !opened.some((parent) => item.selector.startsWith(parent.selector + " > ")),
+    );
+    return { opened: roots, nativeStart, beforePath, afterPath };
   }
 
   function overlayType(info) {

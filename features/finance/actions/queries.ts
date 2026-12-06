@@ -40,6 +40,96 @@ export type TransactionListItem = {
   canAttach?: boolean;
 };
 
+export type FinanceOverviewSnapshot = {
+  role: "student" | "committee";
+  wallets: Array<{
+    id: string;
+    name: string;
+    type: "cash";
+    balanceMinor: string;
+    openingBalanceMinor: string;
+    incomeMinor: string;
+    expenseMinor: string;
+    cardNumberVisual: string | null;
+    cardHolderVisual: string | null;
+    cardExpiryVisual: string | null;
+    cardColorVisual: string | null;
+    lastCountAt: string | null;
+    lastCountedAmountMinor: string | null;
+    lastCountDifferenceMinor: string | null;
+    lastCountedByName: string | null;
+    connected: { display_name: null; iban_last4: null; bic: null; account_holder: null };
+    historyMovements: Array<{ date: string; type: string; amountMinor: string; fromWalletId: string | null; toWalletId: string | null }>;
+  }>;
+  transactions: TransactionListItem[];
+  transactionCount: number;
+  incomeMinor: string;
+  expenseMinor: string;
+  missingReceiptCount: number;
+  unreviewedTransactionCount: number;
+  goals: Array<{ id: string; title: string; target_amount_minor: string; saved_amount_minor: string; deadline: string | null }>;
+  categories: Array<{ name: string; amountMinor: string; progress: number }>;
+};
+
+export type TransactionPageInput = {
+  page: number;
+  pageSize: number;
+  query?: string;
+  category?: string;
+  direction?: "Alle" | "Einnahmen" | "Ausgaben";
+  startDate?: string;
+  endDate?: string;
+  minAmount?: string;
+  maxAmount?: string;
+  receiptFilter?: "Alle" | "Vorhanden" | "Fehlt";
+  missingReceiptOnly?: boolean;
+  reviewFilter?: "Alle" | "Geprüft" | "Zu prüfen" | "Ungültig";
+};
+
+export type BankDuplicateSuggestion = { id: string; amountMinor: string | number; bookedAt: string };
+export type BankDuplicateBooking = {
+  suggestionId: string;
+  booking: { id: string; title: string; amountMinor: string; date: string; fromBank: false };
+};
+
+type ReportSnapshotPayload = {
+  publicOnly: boolean;
+  incomeMinor: string;
+  expenseMinor: string;
+  netMinor: string;
+  liquidMinor: string;
+  walletCount: number;
+  reviewCount: number;
+  reviewedReceiptCount: number;
+  unassignedReceiptCount: number;
+  reconciliationPercent: number | null;
+  transactionCount: number;
+  openingMinor: string;
+  cashflowMinor: Array<{ monthKey: string; incomeMinor: string; expenseMinor: string }>;
+  categoriesMinor: Array<{ name: string; amountMinor: string }>;
+  goalsMinor: Array<{ name: string; savedMinor: string; targetMinor: string }>;
+};
+
+function minorAmountFilter(value: string | null | undefined, rounding: "ceil" | "floor") {
+  if (!value?.trim()) return null;
+  const parsed = /^\d+(?:[.,]\d+)?$/.exec(value.trim());
+  if (!parsed) return undefined;
+  const [whole, fraction = ""] = value.trim().replace(",", ".").split(".");
+  const cents = fraction.slice(0, 2).padEnd(2, "0");
+  let minor = BigInt(whole) * BigInt(100) + BigInt(cents || "0");
+  if (fraction.length > 2 && /[1-9]/.test(fraction.slice(2))) {
+    if (rounding === "ceil") minor += BigInt(1);
+  }
+  return minor.toString();
+}
+
+function isIsoDate(value: string | undefined) {
+  if (value === undefined) return true;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
 export type CashCountListItem = {
   id: string;
   walletId: string;
@@ -553,98 +643,8 @@ export async function listMembersForCurrentOrganization() {
 }
 
 export async function getReportKpisForCurrentOrganization() {
-  const context = await requireClerkContext();
-  const supabase = await createSupabaseServerClient();
-  const { data: membership } = await supabase
-    .from("committee_memberships")
-    .select("role")
-    .eq("organization_id", context.organizationId)
-    .eq("clerk_user_id", context.clerkUserId)
-    .eq("status", "active")
-    .maybeSingle();
-  if (!membership) return { ok: false as const, error: "FORBIDDEN" as const };
-
-  /* Students may see what is spent and received, nothing about registers, receipts or counts. */
-  if (membership.role === "student") {
-    const { data, error } = await supabase.from("transparency_transactions").select("public_type, amount_minor");
-    if (error) return { ok: false as const, error: "DATABASE_ERROR" as const };
-    let income = BigInt(0);
-    let expenses = BigInt(0);
-    for (const item of data ?? []) {
-      if (item.public_type === "income") income += BigInt(String(item.amount_minor));
-      if (item.public_type === "expense") expenses += BigInt(String(item.amount_minor));
-    }
-    return {
-      ok: true as const,
-      publicOnly: true as const,
-      incomeMinor: income.toString(),
-      expenseMinor: expenses.toString(),
-      netMinor: (income - expenses).toString(),
-      liquidMinor: "0",
-      walletCount: 0,
-      reviewCount: 0,
-      reviewedReceiptCount: 0,
-      unassignedReceiptCount: 0,
-      reconciliationPercent: null,
-    };
-  }
-  const [
-    { data: transactions, error: transactionError },
-    { data: wallets, error: walletError },
-    { data: receipts, error: receiptError },
-    { data: cashCounts, error: cashCountError },
-  ] = await Promise.all([
-    supabase.from("transactions").select("amount_minor, type, from_wallet_id, to_wallet_id").eq("organization_id", context.organizationId).eq("status", "posted").is("deleted_at", null).is("superseded_at", null).or("correction_role.is.null,correction_role.neq.reversal"),
-    supabase.from("wallets").select("id, opening_balance_minor").eq("organization_id", context.organizationId).eq("type", "cash").eq("status", "active"),
-    supabase.from("receipts").select("review_status, transaction_id").eq("organization_id", context.organizationId).is("archived_at", null),
-    supabase.from("cash_counts").select("wallet_id, difference_minor, created_at").eq("organization_id", context.organizationId).order("created_at", { ascending: false }),
-  ]);
-  if (transactionError || walletError || receiptError || cashCountError) {
-    return { ok: false as const, error: "DATABASE_ERROR" as const };
-  }
-  const activeWalletIds = new Set((wallets ?? []).map((wallet) => wallet.id));
-  const effectiveTransactions = (transactions ?? []).filter((transaction) =>
-    activeWalletIds.has(transaction.from_wallet_id ?? "") || activeWalletIds.has(transaction.to_wallet_id ?? ""),
-  );
-  let income = BigInt(0);
-  let expenses = BigInt(0);
-  for (const transaction of effectiveTransactions) {
-    const amount = BigInt(String(transaction.amount_minor));
-    if (transaction.type === "income") income += amount;
-    if (transaction.type === "expense") expenses += amount;
-  }
-  const pendingReceipts = (receipts ?? []).filter((receipt) => receipt.review_status === "pending").length;
-  const reviewedReceiptCount = (receipts ?? []).filter((receipt) => receipt.review_status === "approved").length;
-  const unassignedReceiptCount = (receipts ?? []).filter((receipt) => !receipt.transaction_id).length;
-  const balances = new Map((wallets ?? []).map((wallet) => [wallet.id, BigInt(String(wallet.opening_balance_minor ?? 0))]));
-  for (const transaction of effectiveTransactions) {
-    const amount = BigInt(String(transaction.amount_minor));
-    if (transaction.type === "income" && transaction.to_wallet_id) balances.set(transaction.to_wallet_id, (balances.get(transaction.to_wallet_id) ?? BigInt(0)) + amount);
-    if (transaction.type === "expense" && transaction.from_wallet_id) balances.set(transaction.from_wallet_id, (balances.get(transaction.from_wallet_id) ?? BigInt(0)) - amount);
-  }
-  const liquid = [...balances.entries()].filter(([walletId]) => activeWalletIds.has(walletId)).reduce((sum, [, amount]) => sum + amount, BigInt(0));
-  const latestCounts = new Map<string, { difference_minor: number }>();
-  for (const count of cashCounts ?? []) {
-    if (activeWalletIds.has(count.wallet_id) && !latestCounts.has(count.wallet_id)) {
-      latestCounts.set(count.wallet_id, { difference_minor: count.difference_minor });
-    }
-  }
-  const reconciliationPercent = activeWalletIds.size > 0 && latestCounts.size === activeWalletIds.size
-    ? Math.round((([...latestCounts.values()].filter((count) => Number(count.difference_minor) === 0).length / activeWalletIds.size) * 100))
-    : null;
-  return {
-    ok: true as const,
-    publicOnly: false as const,
-    incomeMinor: income.toString(),
-    expenseMinor: expenses.toString(),
-    netMinor: (income - expenses).toString(),
-    liquidMinor: liquid.toString(),
-    walletCount: wallets?.length ?? 0,
-    reviewCount: pendingReceipts,
-    reviewedReceiptCount,
-    unassignedReceiptCount,
-    reconciliationPercent,
-  };
+  const result = await getReportSnapshot();
+  return result.ok ? { ok: true as const, ...result.kpis } : result;
 }
 
 export async function listCashCountsForCurrentOrganization() {
@@ -703,6 +703,97 @@ export async function listAccountingPeriodsForCurrentOrganization() {
   };
 }
 
+export async function getFinanceOverviewSnapshot() {
+  const context = await requireClerkContext();
+  const supabase = await createSupabaseServerClient();
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Berlin",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const dateParts = new Map(parts.map((part) => [part.type, part.value]));
+  const today = `${dateParts.get("year")}-${dateParts.get("month")}-${dateParts.get("day")}`;
+  const { data, error } = await supabase.rpc("get_finance_overview_snapshot", {
+    p_organization_id: context.organizationId,
+    p_today: today,
+  });
+  if (error || !data || typeof data !== "object") return { ok: false as const };
+  return { ok: true as const, ...(data as FinanceOverviewSnapshot) };
+}
+
+export async function getTransactionPageForCurrentOrganization(input: TransactionPageInput) {
+  const context = await requireClerkContext();
+  const maxMinor = BigInt("9223372036854775807");
+  const parseMinor = (value: string | undefined, rounding: "ceil" | "floor") => {
+    const formatted = minorAmountFilter(value, rounding);
+    if (formatted === null || formatted === undefined) return formatted;
+    const parsed = BigInt(formatted);
+    return parsed <= maxMinor ? parsed.toString() : undefined;
+  };
+  const minAmount = parseMinor(input.minAmount, "ceil");
+  const maxAmount = parseMinor(input.maxAmount, "floor");
+  if (minAmount === undefined || maxAmount === undefined
+    || !isIsoDate(input.startDate) || !isIsoDate(input.endDate)
+    || !Number.isSafeInteger(input.page) || input.page < 1
+    || !Number.isSafeInteger(input.pageSize) || input.pageSize < 1 || input.pageSize > 100
+    || (input.query?.length ?? 0) > 500) {
+    return { ok: false as const, error: "INVALID_FILTER" as const };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("get_finance_transaction_page", {
+    p_organization_id: context.organizationId,
+    p_page: input.page,
+    p_page_size: input.pageSize,
+    p_query: input.query?.trim() || null,
+    p_category: input.category && input.category !== "Alle" ? input.category : null,
+    p_direction: input.direction === "Einnahmen" ? "income" : input.direction === "Ausgaben" ? "expense" : "all",
+    p_start_date: input.startDate || null,
+    p_end_date: input.endDate || null,
+    p_min_amount_minor: minAmount ?? null,
+    p_max_amount_minor: maxAmount ?? null,
+    p_receipt_filter: input.receiptFilter ?? "Alle",
+    p_missing_receipt_only: Boolean(input.missingReceiptOnly),
+    p_review_filter: input.reviewFilter ?? "Alle",
+  });
+  if (error || !data || typeof data !== "object") return { ok: false as const, error: "DATABASE_ERROR" as const };
+  return { ok: true as const, ...(data as {
+    items: TransactionListItem[];
+    totalCount: number;
+    summary: { incomeMinor: string; expenseMinor: string; netMinor: string; transactionCount: number; missingReceiptCount: number };
+    wallets: Array<{ id: string; name: string }>;
+  }) };
+}
+
+export async function getBankDuplicateBookingsForCurrentOrganization(suggestions: BankDuplicateSuggestion[]) {
+  const context = await requireClerkContext();
+  const maxMinor = BigInt("9223372036854775807");
+  const minMinor = BigInt("-9223372036854775808");
+  if (!Array.isArray(suggestions) || suggestions.length > 200 || suggestions.some((suggestion) => {
+    if (!suggestion || typeof suggestion.id !== "string" || suggestion.id.length > 200
+      || typeof suggestion.bookedAt !== "string" || !isIsoDate(suggestion.bookedAt)) return true;
+    if (!/^-?\d+$/.test(String(suggestion.amountMinor))) return true;
+    const amount = BigInt(String(suggestion.amountMinor));
+    return amount > maxMinor || amount < minMinor;
+  })) {
+    return { ok: false as const, error: "INVALID_FILTER" as const };
+  }
+  if (!suggestions.length) return { ok: true as const, items: [] as BankDuplicateBooking[] };
+
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("get_finance_duplicate_bookings", {
+    p_organization_id: context.organizationId,
+    p_suggestions: suggestions.map((suggestion) => ({
+      id: suggestion.id,
+      amountMinor: String(suggestion.amountMinor),
+      bookedAt: suggestion.bookedAt,
+    })),
+  });
+  if (error || !Array.isArray(data)) return { ok: false as const, error: "DATABASE_ERROR" as const };
+  return { ok: true as const, items: data as BankDuplicateBooking[] };
+}
+
 export async function getDashboardSnapshot() {
   const [wallets, transactions, goals] = await Promise.all([
     listWalletsForCurrentOrganization({ includeBalances: false }),
@@ -740,13 +831,6 @@ export async function getDashboardSnapshot() {
 }
 
 export async function getReportSnapshot() {
-  const [transactions, goals, wallets] = await Promise.all([
-    listTransactionsForCurrentOrganization(),
-    listGoalsForCurrentOrganization(),
-    listWalletsForCurrentOrganization({ includeBalances: false }),
-  ]);
-  if (!transactions.ok || !goals.ok || !wallets.ok) return { ok: false as const };
-
   const now = new Date();
   const months = Array.from({ length: 6 }, (_, index) => {
     const date = new Date(now.getFullYear(), now.getMonth() - 5 + index, 1);
@@ -754,62 +838,63 @@ export async function getReportSnapshot() {
     const label = date.toLocaleDateString("de-DE", { month: "short" }).replace(".", "");
     return { key, label, year: date.getFullYear() };
   });
-  const monthly = new Map(months.map((month) => [month.key, { income: 0, expenses: 0 }]));
-  const categoryTotals = new Map<string, number>();
-  for (const transaction of transactions.items) {
-    const month = transaction.date ? months.find((item) => item.key === transaction.date.slice(0, 7)) : undefined;
-    const amount = Math.abs(Number(transaction.amountMinor)) / 100;
-    if (month && monthly.has(month.key)) {
-      const row = monthly.get(month.key)!;
-      if (transaction.type === "income") row.income += amount;
-      if (transaction.type === "expense") row.expenses += amount;
-    }
-    if (transaction.type === "expense") categoryTotals.set(transaction.category, (categoryTotals.get(transaction.category) ?? 0) + amount);
-  }
-  const cashflow = months.map((month) => ({ month: month.label, ...(monthly.get(month.key) ?? { income: 0, expenses: 0 }) }));
-  if (!transactions.items.length) {
-    return {
-      ok: true as const,
-      cashflow: [],
-      categories: [],
-      goals: goals.items.map((goal) => ({
-        name: goal.title,
-        saved: Number(goal.saved_amount_minor) / 100,
-        target: Number(goal.target_amount_minor) / 100,
-      })),
-      analysisBalance: [],
-      analysisFlow: [],
-      reviewItems: [],
-    };
-  }
-  const totalExpenses = [...categoryTotals.values()].reduce((sum, value) => sum + value, 0);
-  const categories = [...categoryTotals.entries()].map(([name, amount]) => ({
-    name,
-    amount,
-    share: totalExpenses ? Math.round((amount / totalExpenses) * 100) : 0,
-  }));
-  let balance = wallets.items.reduce((sum, wallet) => sum + Number(wallet.openingBalanceMinor) / 100, 0);
-  for (const transaction of transactions.items) {
-    if (transaction.date && transaction.date.slice(0, 7) >= months[0].key) continue;
-    const amount = Math.abs(Number(transaction.amountMinor)) / 100;
-    if (transaction.type === "income") balance += amount;
-    if (transaction.type === "expense") balance -= amount;
-  }
-  const analysisBalance = cashflow.map((month, index) => {
-    balance += month.income - month.expenses;
-    return { month: `${month.month} ${months[index]?.year ?? now.getFullYear()}`, balance };
+  const context = await requireClerkContext();
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("get_finance_report_snapshot", {
+    p_organization_id: context.organizationId,
+    p_first_month: `${months[0].key}-01`,
   });
+  if (error || !data || typeof data !== "object") return { ok: false as const };
+
+  const payload = data as ReportSnapshotPayload;
+  const monthly = new Map(payload.cashflowMinor.map((item) => [item.monthKey, item]));
+  const hasTransactions = payload.transactionCount > 0;
+  const cashflow = hasTransactions ? months.map((month) => {
+    const amounts = monthly.get(month.key);
+    return {
+      month: month.label,
+      income: Number(BigInt(amounts?.incomeMinor ?? "0")) / 100,
+      expenses: Number(BigInt(amounts?.expenseMinor ?? "0")) / 100,
+    };
+  }) : [];
+  const categoryTotalMinor = payload.categoriesMinor.reduce((sum, item) => sum + BigInt(item.amountMinor), BigInt(0));
+  const categories = payload.categoriesMinor.map((item) => {
+    const amountMinor = BigInt(item.amountMinor);
+    const share = categoryTotalMinor
+      ? Number((amountMinor * BigInt(100) + categoryTotalMinor / BigInt(2)) / categoryTotalMinor)
+      : 0;
+    return { name: item.name, amount: Number(amountMinor) / 100, share };
+  });
+  let balanceMinor = BigInt(payload.openingMinor);
+  const analysisBalance = cashflow.map((month, index) => {
+    const amounts = monthly.get(months[index].key);
+    balanceMinor += BigInt(amounts?.incomeMinor ?? "0") - BigInt(amounts?.expenseMinor ?? "0");
+    return { month: `${month.month} ${months[index]?.year ?? now.getFullYear()}`, balance: Number(balanceMinor) / 100 };
+  });
+  const kpis = {
+    publicOnly: payload.publicOnly,
+    incomeMinor: payload.incomeMinor,
+    expenseMinor: payload.expenseMinor,
+    netMinor: payload.netMinor,
+    liquidMinor: payload.liquidMinor,
+    walletCount: payload.walletCount,
+    reviewCount: payload.reviewCount,
+    reviewedReceiptCount: payload.reviewedReceiptCount,
+    unassignedReceiptCount: payload.unassignedReceiptCount,
+    reconciliationPercent: payload.reconciliationPercent,
+  };
   return {
     ok: true as const,
     cashflow,
     categories,
-    goals: goals.items.map((goal) => ({
-      name: goal.title,
-      saved: Number(goal.saved_amount_minor) / 100,
-      target: Number(goal.target_amount_minor) / 100,
+    goals: payload.goalsMinor.map((goal) => ({
+      name: goal.name,
+      saved: Number(BigInt(goal.savedMinor)) / 100,
+      target: Number(BigInt(goal.targetMinor)) / 100,
     })),
     analysisBalance,
     analysisFlow: cashflow,
     reviewItems: [],
+    kpis,
   };
 }

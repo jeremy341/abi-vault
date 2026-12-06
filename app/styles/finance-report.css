@@ -1,5 +1,29 @@
 /* finance-report: styles for this feature only. */
 
+.finance-reports-page { min-width: 0; }
+.finance-report-chart-skeleton {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: end;
+  gap: clamp(0.5rem, 2vw, 1.25rem);
+  width: 100%;
+  height: clamp(15rem, 33vw, 18rem);
+  padding: 1rem 0 0.25rem;
+  border-bottom: 1px solid var(--rule);
+}
+.finance-report-chart-skeleton > .ui-skeleton {
+  width: min(100%, 4rem);
+  height: 45%;
+  justify-self: center;
+}
+.finance-report-chart-skeleton > .ui-skeleton:nth-child(2n) { height: 72%; }
+.finance-report-chart-skeleton > .ui-skeleton:nth-child(3n) { height: 58%; }
+.finance-report-chart-skeleton > .ui-skeleton:nth-child(5n) { height: 86%; }
+
+@media (max-width: 1100px) {
+  .finance-reports-page .ui-page-head { align-items: stretch; flex-direction: column; }
+}
+
 .kassenbericht {
   --ui-ink: var(--text);
   --ui-muted-ink: var(--text-muted);

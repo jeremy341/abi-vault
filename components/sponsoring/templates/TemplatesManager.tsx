@@ -24,13 +24,21 @@ function firstLine(text: string) {
   return text.split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? "Noch kein Text";
 }
 
-export function TemplatesManager() {
+export function TemplatesManager({
+  initialTemplates,
+  initialSenderName,
+  initialLoadError,
+}: {
+  initialTemplates: SponsorTemplate[] | null;
+  initialSenderName: string;
+  initialLoadError: string;
+}) {
   const { can } = useAccess();
   const mayEdit = can("sponsoring:edit");
-  const [templates, setTemplates] = useState<SponsorTemplate[] | null>(null);
-  const [senderName, setSenderName] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
+  const [templates, setTemplates] = useState<SponsorTemplate[] | null>(initialTemplates);
+  const [senderName, setSenderName] = useState(initialSenderName);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState(initialLoadError);
   const [actionError, setActionError] = useState("");
   const [round, setRound] = useState(0);
   const [filter, setFilter] = useState<Filter>("all");
@@ -40,6 +48,7 @@ export function TemplatesManager() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    if (round === 0) return;
     let active = true;
     Promise.all([
       listSponsorTemplates().catch(() => null),

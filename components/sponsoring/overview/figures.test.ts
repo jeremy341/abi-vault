@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SponsorActivity, SponsorCompany } from "@/features/sponsoring/actions/sponsoring";
-import { activeMembers, goalProgress, monthlyPledges, sponsoringRates } from "./figures";
+import { activeMembers, goalProgress, monthlyPledges, paymentFigures, sponsoringRates } from "./figures";
 
 const company = (overrides: Partial<SponsorCompany> = {}): SponsorCompany => ({
   id: "company-1",
@@ -20,7 +20,7 @@ const company = (overrides: Partial<SponsorCompany> = {}): SponsorCompany => ({
   notes: "",
   packageId: null,
   packageName: null,
-  ledgerTransactionId: null,
+  booking: null,
   updatedAt: "2026-11-15T12:00:00.000Z",
   lastContactOn: null,
   activityCount: 0,
@@ -136,5 +136,29 @@ describe("goalProgress", () => {
 
   it("has no progress when there is no goal", () => {
     expect(goalProgress(500, null)).toBeNull();
+  });
+});
+
+describe("paymentFigures", () => {
+  it("flags both companies if the same booking appears to pay each company's full pledge", () => {
+    const booking = { state: "booked" as const, transactionId: "shared-deposit", amountMinor: "45000" };
+    const first = company({ id: "first", status: "paid", pledgedMinor: 45_000, booking });
+    const second = company({ id: "second", status: "paid", pledgedMinor: 45_000, booking });
+    expect(paymentFigures([first, second])).toMatchObject({
+      reported: 90_000, booked: BigInt(45_000), unmatched: [first, second],
+    });
+  });
+
+  it("separates promises, reported payments, and actual income without double counting a shared link", () => {
+    const linked = { state: "booked" as const, transactionId: "booking", amountMinor: "45000" };
+    const mismatch = company({ id: "partial", status: "paid", pledgedMinor: 50_000, booking: linked });
+    const missing = company({ id: "missing", status: "paid", pledgedMinor: 20_000 });
+    const old = company({ id: "reversed", status: "paid", pledgedMinor: 10_000, booking: { state: "inactive" } });
+    const duplicate = company({ id: "duplicate", status: "pledged", pledgedMinor: 5_000, booking: linked });
+    expect(paymentFigures([mismatch])).toMatchObject({ pledged: 50_000, reported: 50_000, booked: BigInt(45_000) });
+    expect(paymentFigures([mismatch, missing, old, duplicate])).toEqual({
+      pledged: 85_000, reported: 80_000, booked: BigInt(45_000), unmatched: [mismatch, missing, old, duplicate],
+    });
+    expect(paymentFigures([company({ status: "paid", pledgedMinor: 45_000, booking: linked })]).unmatched).toEqual([]);
   });
 });

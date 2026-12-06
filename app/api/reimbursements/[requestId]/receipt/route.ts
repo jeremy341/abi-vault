@@ -1,3 +1,4 @@
+import { receiptPath } from "@/features/reimbursements/data/receipt-path";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { REIMBURSEMENT_ID, REIMBURSEMENT_RECEIPT_BUCKET, requireReimbursementAccess } from "@/features/reimbursements/data/access";
@@ -27,11 +28,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ req
   const { data, error } = await supabase.rpc("list_reimbursements", {
     p_organization_id: context.organizationId,
     p_request_id: requestId,
-  }).maybeSingle<{ id: string; receipt_name: string; receipt_mime_type: string }>();
+  }).maybeSingle<{ id: string; receipt_revision: string | null; receipt_name: string; receipt_mime_type: string }>();
   if (error || !data || !isReimbursementReceiptMimeType(data.receipt_mime_type)) return unavailable();
 
   const extension = REIMBURSEMENT_RECEIPT_TYPES[data.receipt_mime_type];
-  const path = `${context.organizationId}/${data.id}.${extension}`;
+  const path = receiptPath(context.organizationId, data.id, data.receipt_revision, data.receipt_mime_type);
   const result = await createSupabaseAdminClient().storage.from(REIMBURSEMENT_RECEIPT_BUCKET).download(path);
   if (result.error || !result.data || result.data.size > REIMBURSEMENT_RECEIPT_LIMIT) return unavailable();
 

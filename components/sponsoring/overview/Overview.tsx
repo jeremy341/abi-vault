@@ -17,7 +17,7 @@ import type { SponsoringGoal } from "@/features/sponsoring/schemas/goal";
 import type { SponsoringData } from "@/features/sponsoring/types";
 import { attentionItems, attentionLabel, setupSteps, type AttentionItem } from "./attention";
 import { FirstSteps } from "./FirstSteps";
-import { activeMembers, goalProgress, monthlyPledges, sponsoringRates } from "./figures";
+import { activeMembers, goalProgress, monthlyPledges, paymentFigures, sponsoringRates } from "./figures";
 
 type GoalState =
   | { status: "loading" }
@@ -65,12 +65,10 @@ export function SponsoringOverview({ initialData, initialGoal, templateCount }: 
       .filter((company) => statuses.includes(company.status))
       .reduce((total, company) => total + (company[field] ?? 0), 0);
     const talking = ["contacted", "replied", "negotiating"];
-    const pledged = sum(["pledged", "paid"]);
-    const paid = sum(["paid"]);
+    const payments = paymentFigures(companies);
     return {
-      pledged,
-      paid,
-      unpaidPledged: Math.max(0, pledged - paid),
+      ...payments,
+      unpaidPledged: Math.max(0, payments.pledged - payments.reported),
       talking: companies.filter((company) => talking.includes(company.status)).length,
       asked: sum(talking, "askedMinor"),
       total: companies.length,
@@ -85,6 +83,9 @@ export function SponsoringOverview({ initialData, initialGoal, templateCount }: 
     };
   }, [data, today]);
 
+  /* Booked figures come from Finanzen and only reach people who may see its bookings. */
+  const mayReconcile = can("viewOperationalTransactions") && data?.ledgerAccess === "ready";
+  const ledgerUnavailable = can("viewOperationalTransactions") && data?.ledgerAccess === "unavailable";
   const mayEdit = can("sponsoring:edit");
   const mayManage = can("sponsoring:manage");
   const goal = goalState.status === "ready" ? goalState.goal : null;
@@ -175,6 +176,7 @@ export function SponsoringOverview({ initialData, initialGoal, templateCount }: 
             label="Zugesagt insgesamt"
             value={formatEuro(figures.pledged)}
             facts={[
+              ...(mayReconcile ? [{ label: "In Finanzen gebucht", value: formatEuro(figures.booked), detail: "Summe der verknüpften, aktiven Einnahmen" }] : []),
               ...(goal?.deadline ? [{ label: "Frist", value: formatGermanDate(goal.deadline), detail: deadlineDetail, tone: deadlineTone }] : []),
               { label: "Im Gespräch", value: String(figures.talking), detail: "Angeschrieben bis verhandelt" },
               { label: "Dort angefragt", value: formatEuro(figures.asked), detail: "Noch nicht zugesagt" },
@@ -195,8 +197,8 @@ export function SponsoringOverview({ initialData, initialGoal, templateCount }: 
               {figures.pledged > 0 ? (
                 <div className="sponsoring-overview-payment-split">
                   <Ratio
-                    a={{ label: "Bezahlt", amount: figures.paid, text: formatEuro(figures.paid) }}
-                    b={{ label: "Zahlung offen", amount: figures.unpaidPledged, text: formatEuro(figures.unpaidPledged) }}
+                    a={{ label: "Als bezahlt gemeldet", amount: figures.reported, text: formatEuro(figures.reported) }}
+                    b={{ label: "Noch nicht als bezahlt gemeldet", amount: figures.unpaidPledged, text: formatEuro(figures.unpaidPledged) }}
                   />
                 </div>
               ) : null}
@@ -207,6 +209,28 @@ export function SponsoringOverview({ initialData, initialGoal, templateCount }: 
               ) : null}
             </div>
           </Hero>
+
+          {ledgerUnavailable ? (
+            <Alert tone="warning" action={<Button size="sm" onClick={reload}>Erneut laden</Button>}>
+              Die gebuchten Beträge konnten nicht geladen werden. Die Zusagen sind davon unabhängig.
+            </Alert>
+          ) : null}
+          {mayReconcile && figures.unmatched.length ? (
+            <Card title="Zahlungen prüfen" description="Firmen ohne passende aktive Buchung, mit abweichendem Zahlungsstand oder mit mehrfach zugeordneter Buchung." flush>
+              <details className="ui-pad">
+                <summary className="ui-link">{figures.unmatched.length} {figures.unmatched.length === 1 ? "Firma anzeigen" : "Firmen anzeigen"}</summary>
+                <List>
+                  {figures.unmatched.map((item) => (
+                    <Row key={item.id} title={item.name}
+                      subtitle={item.status === "paid" ? `Als bezahlt gemeldet: ${euroOrDash(item.pledgedMinor)}` : "Nicht als bezahlt gemeldet"}
+                      trailing={item.booking?.state === "booked" ? `Gebucht: ${formatEuro(item.booking.amountMinor)}` : "Keine aktive Buchung"}
+                      onClick={() => openDetail(item.id)}
+                    />
+                  ))}
+                </List>
+              </details>
+            </Card>
+          ) : null}
 
           <div className="sponsoring-overview-primary">
             <Card

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import { useAccess } from "@/components/auth/AccessProvider";
 import AddCardModal from "@/components/dashboard/AddCardModal";
@@ -46,6 +47,10 @@ const cardFields = (details: AccountCardDetails) => ({
 export default function FundsPage() {
   const { userId, orgId } = useAuth();
   const { can } = useAccess();
+  const router = useRouter();
+  /* "?neu=1&from=booking": the booking page sent someone here because no register exists yet. */
+  const params = useSearchParams();
+  const fromBooking = params.get("neu") === "1" && params.get("from") === "booking";
   const cacheScope = `${orgId ?? "no-org"}:${userId ?? "anonymous"}`;
   const canManage = can("manageWallets");
   const canCount = can("createTransactions");
@@ -61,6 +66,11 @@ export default function FundsPage() {
   const [loadError, setLoadError] = useState("");
   const [isAddCardOpen, setIsAddCardOpen] = useState(false);
   const [isEditCardOpen, setIsEditCardOpen] = useState(false);
+  useEffect(() => {
+    if (!fromBooking || !canManage || loading || loadError) return;
+    const timer = window.setTimeout(() => setIsAddCardOpen(true), 0);
+    return () => window.clearTimeout(timer);
+  }, [fromBooking, canManage, loading, loadError]);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isCountOpen, setIsCountOpen] = useState(false);
   const [deleteSaving, setDeleteSaving] = useState(false);
@@ -171,6 +181,7 @@ export default function FundsPage() {
     setActiveId(persisted.data.id);
     setNotice("Kasse hinzugefügt.");
     await refreshWallets();
+    if (fromBooking) router.replace("/dashboard/transactions?neu=1");
     return true;
   }
 

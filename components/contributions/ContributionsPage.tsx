@@ -333,7 +333,7 @@ export default function ContributionsPage() {
 
       <ContributionDialogs
         request={dialog}
-        onClose={() => setDialog(null)}
+        onClose={() => { if (dialog?.kind === "booking") reload(); setDialog(null); }}
         onSaved={saved}
         onRequest={setDialog}
         onOpenDue={openDetails}

@@ -1,4 +1,4 @@
-export type ReimbursementStatus = "pending" | "completed";
+export type ReimbursementStatus = "pending" | "needs_correction" | "completed" | "withdrawn";
 export type ReimbursementReceiptMimeType = "application/pdf" | "image/jpeg" | "image/png";
 
 export type ReimbursementRequest = {
@@ -11,6 +11,11 @@ export type ReimbursementRequest = {
   submittedByName: string | null;
   isOwn: boolean;
   ibanMasked: string | null;
+  revision: number;
+  correctionReason: string | null;
+  transactionId: string | null;
+  transactionTitle: string | null;
+  transactionCurrent: boolean | null;
   receiptName: string;
   receiptMimeType: ReimbursementReceiptMimeType;
 };
@@ -21,3 +26,6 @@ export type ReimbursementFieldErrors = Partial<Record<ReimbursementField, string
 export type ReimbursementActionResult =
   | { ok: true }
   | { ok: false; error: string; fieldErrors?: ReimbursementFieldErrors };
+
+export type ReimbursementEvent = { event: "submitted" | "completed" | "correction_requested" | "resubmitted" | "withdrawn" | "linked" | "unlinked"; happened_at: string; actor_name: string | null };
+export type BookingChoice = { id: string; title: string; booked_at: string | null; amount_minor: number };

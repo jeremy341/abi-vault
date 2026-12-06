@@ -35,6 +35,7 @@ import {
 } from "@/features/contributions/actions/contributions";
 import type { PersonBalance } from "@/features/contributions/overview";
 import { parseContributionAmountMinor, berlinTodayIso } from "@/features/contributions/status";
+import { BookingDialog } from "./BookingDialog";
 import { contributionAmountText, contributionDate, contributionEuro, ContributionStatusBadge, paymentMethodLabel } from "./shared";
 
 export type ContributionDialogRequest =
@@ -43,6 +44,7 @@ export type ContributionDialogRequest =
   | { kind: "record-payment"; due: ContributionDue }
   | { kind: "details"; due: ContributionDue; payments: ContributionPayment[] }
   | { kind: "person"; person: PersonBalance }
+  | { kind: "booking"; payment: ContributionPayment }
   | { kind: "void-payment"; payment: ContributionPayment }
   | { kind: "waive-due"; due: ContributionDue }
   | { kind: "reduce-due"; due: ContributionDue }
@@ -112,11 +114,13 @@ export function ContributionDialogs({ request, onClose, onSaved, onRequest, onOp
       return <DueDialog due={request.due} payments={request.payments} onClose={onClose} onRequest={onRequest} onRemind={onRemind} onStatement={onStatement} />;
     case "person":
       return <PersonDialog person={request.person} onClose={onClose} onOpenDue={onOpenDue} onRemind={onRemind} onStatement={onStatement} />;
+    case "booking":
+      return <BookingDialog payment={request.payment} onClose={onClose} onSaved={onSaved} />;
     case "void-payment":
       return <ReasonDialog
         label="Zahlung rückgängig machen"
         title="Zahlung rückgängig machen"
-        description="Die Zahlung bleibt im Verlauf sichtbar, wird aber nicht mehr mitgezählt. Schreibe kurz dazu, warum."
+        description="Die Zahlung bleibt im Verlauf sichtbar, wird aber nicht mehr mitgezählt. Eine verknüpfte Buchung wird gelöst, die Buchung selbst bleibt unverändert. Schreibe kurz dazu, warum."
         confirmLabel="Zahlung rückgängig machen"
         onClose={onClose}
         onSaved={onSaved}
@@ -530,13 +534,17 @@ function DueDialog({ due, payments, onClose, onRequest, onRemind, onStatement }:
                   <div className="contribution-history-copy">
                     <b>{contributionEuro(payment.amountMinor)}</b>
                     <span>{contributionDate(payment.paidOn)} · {paymentMethodLabel(payment.method)}</span>
+                    {!payment.voidedAt ? <span>{payment.booking ? `Zugeordnet: ${payment.booking.title}` : "Noch keiner Buchung zugeordnet"}</span> : null}
                     {payment.note ? <span>{payment.note}</span> : null}
                     {payment.voidedAt ? <span>Rückgängig gemacht: {payment.voidReason}</span> : null}
                   </div>
                   {payment.voidedAt ? (
                     <Status>Rückgängig</Status>
                   ) : (
-                    <Button size="sm" variant="danger" onClick={() => onRequest({ kind: "void-payment", payment })}>Rückgängig machen</Button>
+                    <div className="contribution-row-actions">
+                      <Button size="sm" onClick={() => onRequest({ kind: "booking", payment })}>{payment.booking ? "Zuordnung prüfen" : "Buchung zuordnen"}</Button>
+                      <Button size="sm" variant="danger" onClick={() => onRequest({ kind: "void-payment", payment })}>Rückgängig machen</Button>
+                    </div>
                   )}
                 </li>
               ))}

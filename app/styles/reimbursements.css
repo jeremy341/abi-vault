@@ -4,3 +4,6 @@
 .reimb-bank { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: center; justify-content: space-between; }
 .reimb-iban { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .reimb-receipt { color: inherit; text-decoration: none; }
+.reimb-action-list { display: flex; flex-wrap: wrap; gap: .5rem; }
+.reimb-action-panel { border: 1px solid var(--border); border-radius: .75rem; padding: 1rem; }
+.reimb-action-list:empty { display: none; }

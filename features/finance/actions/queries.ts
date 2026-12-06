@@ -2,6 +2,7 @@
 
 import { requireClerkContext } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { hasPermission } from "@/features/auth/permissions";
 import { requirePermission } from "@/lib/auth/permissions-server";
 import { applyTransactionsToBalances } from "@/lib/finance/balances";
 import { needsOtherReviewer } from "@/features/receipts/logic/four-eyes";
@@ -794,11 +795,29 @@ export async function getBankDuplicateBookingsForCurrentOrganization(suggestions
   return { ok: true as const, items: data as BankDuplicateBooking[] };
 }
 
+// Match the receipt tabs, not a transaction's representative receipt. Two pending
+// files attached to the same booking are two reviews; unassigned files have their own tab.
+async function dashboardReceiptCounts(organizationId: string) {
+  const db = await createSupabaseServerClient();
+  const activeCount = (status: "pending" | "rejected") => db.from("receipts")
+    .select("id", { count: "exact", head: true })
+    .eq("organization_id", organizationId).is("archived_at", null).eq("review_status", status);
+  const [pending, rejected] = await Promise.all([
+    activeCount("pending").not("transaction_id", "is", null),
+    activeCount("rejected"),
+  ]);
+  return { pending: pending.error ? null : pending.count, rejected: rejected.error ? null : rejected.count };
+}
+
 export async function getDashboardSnapshot() {
-  const [wallets, transactions, goals] = await Promise.all([
-    listWalletsForCurrentOrganization({ includeBalances: false }),
+  const context = await requirePermission("viewTransparency");
+  const [wallets, transactions, goals, receiptCounts] = await Promise.all([
+    hasPermission(context.role, "viewOperationalTransactions")
+      ? listWalletsForCurrentOrganization({ includeBalances: false })
+      : Promise.resolve({ ok: true as const, items: [] }),
     listTransactionsForCurrentOrganization(),
     listGoalsForCurrentOrganization(),
+    hasPermission(context.role, "reviewReceipts") ? dashboardReceiptCounts(context.organizationId) : null,
   ]);
   if (!wallets.ok || !transactions.ok || !goals.ok) {
     if (process.env.NODE_ENV === "development") {
@@ -827,7 +846,7 @@ export async function getDashboardSnapshot() {
     new Map(wallets.items.map((wallet) => [wallet.id, BigInt(wallet.openingBalanceMinor)])),
     transactions.items,
   );
-  return { ok: true as const, wallets: wallets.items.map((wallet) => ({ ...wallet, balanceMinor: (balances.get(wallet.id) ?? BigInt(0)).toString() })), transactions: transactions.items, goals: goals.items, categories };
+  return { ok: true as const, wallets: wallets.items.map((wallet) => ({ ...wallet, balanceMinor: (balances.get(wallet.id) ?? BigInt(0)).toString() })), transactions: transactions.items, goals: goals.items, categories, receiptCounts };
 }
 
 export async function getReportSnapshot() {

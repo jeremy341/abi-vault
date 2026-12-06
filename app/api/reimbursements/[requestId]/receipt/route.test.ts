@@ -5,7 +5,7 @@ const REQUEST_ID = "00000000-0000-4000-8000-000000000001";
 
 const state = vi.hoisted(() => ({
   denied: false,
-  rpcData: null as { id: string; receipt_name: string; receipt_mime_type: string } | null,
+  rpcData: null as { id: string; receipt_revision?: string | null; receipt_name: string; receipt_mime_type: string } | null,
   rpcError: false,
   blob: null as Blob | null,
   storageError: false,
@@ -100,6 +100,16 @@ describe("private reimbursement receipt route", () => {
       bucket: "reimbursement-receipts",
       path: `org_test/${REQUEST_ID}.pdf`,
     }]);
+  });
+
+  it("serves only the current replacement from the request-scoped private path", async () => {
+    const token = "00000000-0000-4000-8000-000000000099";
+    state.rpcData = { ...state.rpcData!, receipt_revision: token, receipt_mime_type: "image/png", receipt_name: "New.png" };
+    const response = await getReceipt();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/png");
+    expect(state.downloads).toEqual([{ bucket: "reimbursement-receipts", path: `org_test/${REQUEST_ID}/${token}.png` }]);
+    assertPrivateHeaders(response);
   });
 
   it("uses the same cache-safe 404 when access is denied and never reads storage", async () => {

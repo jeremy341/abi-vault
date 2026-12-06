@@ -3,7 +3,7 @@ import { attentionItems, attentionLabel, setupSteps } from "./attention";
 import type { SponsorCompany } from "@/features/sponsoring/types";
 
 const company = (name: string, patch: Partial<SponsorCompany>) => ({
-  id: name, name, status: "contacted", nextStep: "", nextStepOn: "", lastContactOn: "2026-12-04", ledgerTransactionId: null, ...patch,
+  id: name, name, status: "contacted", nextStep: "", nextStepOn: "", lastContactOn: "2026-12-04", booking: null, ...patch,
 }) as SponsorCompany;
 
 describe("attentionItems", () => {
@@ -30,7 +30,7 @@ describe("attentionItems", () => {
 
   it("leaves settled, declined, idle ideas and steps planned further out alone", () => {
     expect(attentionItems([
-      company("Gebucht", { status: "paid", ledgerTransactionId: "t" }),
+      company("Gebucht", { status: "paid", booking: { state: "booked", transactionId: "t", amountMinor: "100" } }),
       company("Absage", { status: "declined", nextStepOn: "2026-01-01" }),
       company("Idee", { status: "idea", lastContactOn: null }),
       company("Später", { nextStepOn: "2026-12-20", lastContactOn: "2026-01-01" }),

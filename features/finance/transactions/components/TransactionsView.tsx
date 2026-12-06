@@ -10,6 +10,7 @@ import { Alert, Button, ButtonLink, Card, DateMark, EmptyState, Field, List, Met
 import { Dialog } from "@/components/ui/dialog";
 import { LoadingStatus, LoadingText } from "@/components/ui/loading-state";
 import { archiveTransaction } from "@/features/finance/actions/corrections";
+import { readBookingDraft } from "@/features/finance/manual/booking-draft";
 import type { TransactionListItem } from "@/features/finance/actions/queries";
 import { reviewedStatus, useReceiptReview } from "@/features/receipts/components/use-receipt-review";
 import { normalizeSearchInput } from "@/features/search/results";
@@ -24,6 +25,9 @@ import { TransactionFormDialog, type FormTarget, type SaveNotice } from "./Trans
 import { TransactionMenu } from "./TransactionMenu";
 
 type Direction = "Alle" | "Einnahmen" | "Ausgaben";
+
+/** Where Beiträge and Erstattungen leave a booking proposal for this page. */
+const BOOKING_DRAFT_KEY = "abi-vault:booking-draft";
 
 const rowDate = (value: string) => new Date(value ? `${value.slice(0, 10)}T00:00:00` : Number.NaN);
 
@@ -45,8 +49,10 @@ export function TransactionsView({ bankEnabled }: { bankEnabled: boolean }) {
   const committee = can("viewOperationalTransactions");
   const { userId, orgId } = useAuth();
   const searchParams = useSearchParams();
-  const missingOnly = committee && searchParams.get("filter") === "receipt-missing";
+  const filterRequest = searchParams.get("filter");
+  const missingOnly = committee && (filterRequest === "receipt-missing" || filterRequest === "receipt-absent");
   const createRequest = searchParams.get("neu");
+  const transactionRequest = searchParams.get("transaction");
   const searchRequest = normalizeSearchInput(searchParams.get("suche"));
 
   const [query, setQuery] = useState("");
@@ -121,9 +127,15 @@ export function TransactionsView({ bankEnabled }: { bankEnabled: boolean }) {
     const timer = window.setTimeout(() => {
       if (type && mayCreate) {
         if (defaultWallet) {
+          /* Beiträge and Erstattungen hand over an amount and a generic title; the rest stays the committee's call. */
+          let handover: ReturnType<typeof readBookingDraft> = null;
+          try {
+            handover = readBookingDraft(sessionStorage.getItem(BOOKING_DRAFT_KEY));
+            sessionStorage.removeItem(BOOKING_DRAFT_KEY);
+          } catch { /* Storage is optional; the form works without it. */ }
           setDetail(null);
           setNotice(null);
-          setForm({ kind: "create", draft: emptyDraft(type, defaultWallet) });
+          setForm({ kind: "create", draft: { ...emptyDraft(handover?.type ?? type, defaultWallet), title: handover?.title ?? "", amount: handover?.amount ?? "" } });
         } else {
           setNotice({ tone: "warning", text: "Zum Buchen braucht es zuerst eine Kasse." });
         }
@@ -132,6 +144,18 @@ export function TransactionsView({ bankEnabled }: { bankEnabled: boolean }) {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [createRequest, mayCreate, loading, feed.error, defaultWallet]);
+
+  /* `?transaction=` links (other pages) open one booking. A booking beyond the loaded page is reported, not guessed. */
+  useEffect(() => {
+    if (!transactionRequest || loading || feed.error) return;
+    const timer = window.setTimeout(() => {
+      const match = items.find((item) => item.id === transactionRequest);
+      if (match) setDetail(match);
+      else setNotice({ tone: "warning", text: "Diese Buchung ist hier nicht zu sehen. Suche sie in der Liste." });
+      setQueryParam("transaction", null);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [transactionRequest, loading, feed.error, items]);
 
   function openDuplicate(booking: TransactionListItem) {
     const draft = duplicateDraft(booking, wallets);
@@ -241,6 +265,17 @@ export function TransactionsView({ bankEnabled }: { bankEnabled: boolean }) {
       {feed.refreshing ? <span className="sr-only" role="status">Buchungen werden aktualisiert…</span> : null}
       {feed.error ? <Alert tone="danger" action={<Button size="sm" onClick={feed.retry}>Erneut laden</Button>}>Die Buchungen konnten nicht geladen werden.</Alert> : null}
       {notice ? <Alert tone={notice.tone} action={<Button variant="ghost" size="sm" iconOnly aria-label="Meldung schließen" onClick={() => setNotice(null)}><X aria-hidden="true" /></Button>}>{notice.text}</Alert> : null}
+
+      {!loading && !feed.error && !wallets.length ? (
+        <Card>
+          <EmptyState
+            icon={<ReceiptText />}
+            title="Noch keine Kasse"
+            description={can("manageWallets") ? "Lege zuerst eine Kasse an, um Einnahmen und Ausgaben zu buchen." : "Bitte den Finanzausschuss, zuerst eine Kasse anzulegen."}
+            action={can("manageWallets") ? <ButtonLink variant="primary" href="/dashboard/funds?neu=1&from=booking">Erste Kasse anlegen</ButtonLink> : undefined}
+          />
+        </Card>
+      ) : null}
 
       <Metrics className="ledger-totals" aria-label="Summen aller Buchungen">
         <Metric label="Einnahmen" value={<LoadingText loading={loading}>{total(summary?.incomeMinor)}</LoadingText>} />

@@ -21,7 +21,7 @@ function dayNumber(iso: string) {
 }
 
 function classify(company: SponsorCompany, today: string): Omit<AttentionItem, "company"> | null {
-  if (company.status === "paid") return company.ledgerTransactionId ? null : { reason: "unbooked", days: null };
+  if (company.status === "paid") return company.booking && company.booking.state !== "inactive" ? null : { reason: "unbooked", days: null };
   if (company.status === "pledged") return { reason: "unpaid", days: null };
   if (company.status === "declined") return null;
 

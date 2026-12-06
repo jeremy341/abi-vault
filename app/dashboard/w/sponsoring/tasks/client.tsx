@@ -5,10 +5,11 @@ import { useMemo, useState } from "react";
 import { Alert, Button, ButtonLink, Card, DateField, DateMark, EmptyState, Field, List, Page, Row, Section, SkeletonRows, Tabs } from "@/components/kit";
 import { useAccess } from "@/components/auth/AccessProvider";
 import { attentionItems, attentionLabel } from "@/components/sponsoring/overview/attention";
-import { StatusBadge, companyInput, daysUntil, euroOrDash, needsAction, useSponsoring } from "@/components/sponsoring/shared";
+import { StatusBadge, daysUntil, euroOrDash, needsAction, useSponsoring } from "@/components/sponsoring/shared";
 import { moveTaskDueDateByWeek } from "@/components/sponsoring/tasks/task-dates";
 import { useSponsorDialogs } from "@/components/sponsoring/useDialogs";
-import { addActivity, saveCompany, type SponsorCompany } from "@/features/sponsoring/actions/sponsoring";
+import { addActivity, type SponsorCompany } from "@/features/sponsoring/actions/sponsoring";
+import { changeSponsorTask } from "@/features/sponsoring/actions/tasks";
 import { berlinDay } from "@/features/sponsoring/berlin";
 import { buildStepsCalendar, calendarFilename } from "@/features/sponsoring/export/ics";
 import { matchesOwner } from "@/features/sponsoring/filters";
@@ -67,10 +68,17 @@ export default function SponsoringTasksPage({ initialData }: { initialData: Spon
     setMovingId(item.id);
     setMoveError("");
     setMoveNotice("");
-    const result = await saveCompany({ ...companyInput(item), nextStepOn }).catch(() => null);
+    /* Changes only this step. Another editor's newer task is never overwritten from an old list. */
+    const result = await changeSponsorTask({ companyId: item.id, step: item.nextStep, date: item.nextStepOn, dueOn: nextStepOn }).catch(() => null);
     setMovingId(null);
     if (!result?.ok) {
-      setMoveError(result?.error === "FORBIDDEN" ? "Dafür fehlt dir die Berechtigung." : "Der Termin konnte nicht verschoben werden.");
+      if (result?.error === "STALE_TASK") {
+        setMoveError("Die Aufgabe wurde inzwischen geändert. Prüfe den aktuellen Stand.");
+        setDateEditor(null);
+        void reload();
+      } else {
+        setMoveError(result?.error === "FORBIDDEN" ? "Dafür fehlt dir die Berechtigung." : "Der Termin konnte nicht verschoben werden.");
+      }
       return;
     }
     setDateEditor(null);

@@ -52,6 +52,7 @@ export type ContributionPayment = {
   voidedAt: string | null;
   voidedBy: string | null;
   voidReason: string | null;
+  booking?: { linkId: string; title: string } | null;
 };
 
 export type ContributionData = {
@@ -103,6 +104,7 @@ type PaymentRow = {
   voided_at: string | null;
   voided_by: string | null;
   void_reason: string | null;
+  contribution_booking_links?: { id: string; released_at: string | null; transactions: { title: string } | null }[];
 };
 
 type MemberRow = {
@@ -161,6 +163,8 @@ export async function getContributionData() {
 
   try {
     const supabase = await createSupabaseServerClient();
+    const paymentFields = "id, due_id, amount_minor, paid_on, method, note, recorded_by, created_at, voided_at, voided_by, void_reason";
+    const manager = context.role === "admin" || context.role === "supervisor";
     const [planResult, statusResult, paymentResult] = await Promise.all([
       supabase
         .from("contribution_plans")
@@ -172,7 +176,7 @@ export async function getContributionData() {
       supabase.rpc("contribution_status", { p_organization_id: context.organizationId }),
       supabase
         .from("contribution_payments")
-        .select("id, due_id, amount_minor, paid_on, method, note, recorded_by, created_at, voided_at, voided_by, void_reason")
+        .select(manager ? `${paymentFields}, contribution_booking_links(id, released_at, transactions(title))` : paymentFields)
         .eq("organization_id", context.organizationId)
         .order("paid_on", { ascending: false })
         .order("created_at", { ascending: false }),
@@ -234,7 +238,9 @@ export async function getContributionData() {
       if (amountMinor === null || amountMinor <= 0 || !method) {
         return { ok: false as const, error: "DATABASE_ERROR" as const };
       }
+      const link = row.contribution_booking_links?.find((item) => item.released_at === null);
       payments.push({
+        ...(manager ? { booking: link ? { linkId: link.id, title: link.transactions?.title ?? "Buchung" } : null } : {}),
         id: row.id,
         dueId: row.due_id,
         amountMinor,

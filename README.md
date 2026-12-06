@@ -10,6 +10,8 @@ Abi Vault gives a school graduation committee one place to track where its money
 - Track savings goals and member contributions, close accounting periods, and export reports as CSV.
 - Invite members with role-based access. Auditors can review records; access to Sponsoring is separate from bookkeeping permission. Admins can restrict members and inspect changes.
 - Track sponsor companies, contacts, pledges, packages, and templates. A pledge can link to a finance entry, but it doesn't book income on its own.
+- Find your way: a short welcome tour and a Hilfe page in plain German, a quick search (Cmd/Ctrl+K) for pages, actions and bookings, a switch that hides amounts while you show the screen, and an install hint for the iPad or iPhone home screen.
+- Show the class where the money went: a presentation mode and a ready-written letter built from the real figures, and plain checklists for the monthly close and the cash check.
 - Optionally import read-only bank transactions for admin and supervisor review in the official app. Students don't see connected balances or transactions. The import never moves money, and suggestions aren't booked automatically.
 
 ## Pick the right environment

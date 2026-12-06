@@ -38,7 +38,10 @@ A finance workspace built around a class cash box and its receipts, with roles, 
 - Fundraising and savings goals.
 - Reports and CSV exports.
 - Member roles and invitation links.
-- Admin-only accounting periods.
+- Admin-only accounting periods (Monatsabschluss).
+- Plain-German help: a first-run welcome tour, the Hilfe page and short "?" hints. Everything is written for 15 to 19 year olds, in "du" and "ihr".
+- Quick search over pages, actions and the data a person may see. A switch hides amounts on this device. Nothing here changes what a role may see.
+- Presentation mode and a class letter built from real figures. Nothing is sent automatically.
 - Bankverbindungen: optional, read-only import of bank transactions for the class account. Strict rules apply, see the section below.
 - Product name in the UI, page titles and metadata: Abi Vault.
 - Open: which words the class uses for cash counting, receipts and bookings (Kassensturz, Beleg, Buchung) has not been confirmed.

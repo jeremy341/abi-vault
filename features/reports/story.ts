@@ -11,6 +11,7 @@ import {
   type GoalProgress,
   type PeriodKey,
   type ReportAnalysis,
+  wholePercents,
 } from "@/features/reports/series";
 import { formatEuro } from "@/lib/ledger/format";
 import { formatGermanDate } from "@/lib/ui/calendar";
@@ -57,6 +58,13 @@ export function resultSentence(netMinor: bigint) {
   return "Wir haben genau so viel eingenommen wie ausgegeben.";
 }
 
+/** What the difference means, to stand under the figure: "mehr eingenommen als ausgegeben". */
+export function resultCaption(netMinor: bigint) {
+  if (netMinor > ZERO) return "mehr eingenommen als ausgegeben";
+  if (netMinor < ZERO) return "mehr ausgegeben als eingenommen";
+  return "Einnahmen und Ausgaben sind gleich hoch";
+}
+
 /** Whole percent a goal has reached; a goal is never shown as done before it is. */
 export function goalPercent(goal: Pick<GoalProgress, "savedMinor" | "targetMinor">) {
   const target = BigInt(goal.targetMinor);
@@ -78,6 +86,12 @@ export type Story = {
   net: string;
   netTone: "plus" | "minus" | "zero";
   resultSentence: string;
+  /** The difference without a sign, as the one big figure: "2.019,15 €". */
+  netAmount: string;
+  /** What that figure means: "mehr eingenommen als ausgegeben". */
+  netCaption: string;
+  /** Whole percent of all the money that moved that was income (income and expenses add up to 100); 0 when nothing moved. */
+  incomeShare: number;
   /** Where the money came from; null when the parts do not add up to the total. */
   sources: StoryRow[] | null;
   /** Where it went; null when the parts do not add up to the total. */
@@ -106,6 +120,9 @@ export function buildStory(analysis: ReportAnalysis, period: PeriodKey, max = 5)
     net: formatEuro(totals.netMinor, { sign: "always" }),
     netTone: totals.netMinor > ZERO ? "plus" : totals.netMinor < ZERO ? "minus" : "zero",
     resultSentence: resultSentence(totals.netMinor),
+    netAmount: formatEuro(totals.netMinor < ZERO ? -totals.netMinor : totals.netMinor),
+    netCaption: resultCaption(totals.netMinor),
+    incomeShare: totals.incomeMinor === ZERO && totals.expenseMinor === ZERO ? 0 : wholePercents([totals.incomeMinor, totals.expenseMinor])[0] ?? 0,
     sources: rows(periodIncomeCategories(analysis, period), totals.incomeMinor, max),
     uses: rows(periodCategories(analysis, period), totals.expenseMinor, max),
     goals: analysis.goals.map((goal) => {

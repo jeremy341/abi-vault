@@ -367,12 +367,14 @@ export function Dialog({
       stopViewportTracking?.();
       releaseScrollLock();
 
-      if (!previouslyFocused?.isConnected) return;
       window.requestAnimationFrame(() => {
+        /* The button that opened the dialog may be gone by now (a row that moved after the action):
+           then focus lands on the page content instead of being lost on the body. */
+        const opener = previouslyFocused?.isConnected ? previouslyFocused : null;
         const topmostOverlay = dialogOverlayStack.topmost();
         if (topmostOverlay) {
-          if (topmostOverlay.contains(previouslyFocused)) {
-            previouslyFocused.focus({ preventScroll: true });
+          if (opener && topmostOverlay.contains(opener)) {
+            opener.focus({ preventScroll: true });
             return;
           }
           const topmostDialog = topmostOverlay.querySelector<HTMLElement>(".ui-dialog-panel");
@@ -380,7 +382,8 @@ export function Dialog({
           (first ?? topmostDialog)?.focus({ preventScroll: true });
           return;
         }
-        previouslyFocused.focus({ preventScroll: true });
+        if (opener) opener.focus({ preventScroll: true });
+        else document.getElementById("dashboard-content")?.focus({ preventScroll: true });
       });
     };
   }, [overlayId, portalTarget, requestClose]);

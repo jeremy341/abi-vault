@@ -9,7 +9,7 @@ import {
   wholePercents,
   type ReportAnalysis,
 } from "./series";
-import { addsUp, briefText, buildStory, goalPercent, resultSentence, topWithRest } from "./story";
+import { addsUp, briefText, buildStory, goalPercent, resultCaption, resultSentence, topWithRest } from "./story";
 
 /* formatEuro keeps the euro sign on the same line with a non-breaking space; the tests read it as a normal one. */
 const flat = (text: string) => text.replaceAll("\u00a0", " ");
@@ -156,7 +156,7 @@ describe("what a presentation may show", () => {
     const story = buildStory(analysis, "6");
     const json = JSON.stringify(story);
     expect(json).not.toMatch(/9\.876,54|987654|liquid|wallet|review|reconciliation|Kassenbestand/i);
-    expect(Object.keys(story).sort()).toEqual(["asOf", "empty", "expense", "goals", "income", "net", "netTone", "periodStart", "resultSentence", "sources", "uses"]);
+    expect(Object.keys(story).sort()).toEqual(["asOf", "empty", "expense", "goals", "income", "incomeShare", "net", "netAmount", "netCaption", "netTone", "periodStart", "resultSentence", "sources", "uses"]);
   });
 
   it("is the same story for a student view", () => {
@@ -167,5 +167,22 @@ describe("what a presentation may show", () => {
   it("marks tone and an empty period", () => {
     expect(buildStory(analysis, "6")).toMatchObject({ netTone: "plus", net: "+260,50\u00a0€", empty: false });
     expect(buildStory({ ...analysis, months: fillMonths(keys, []) }, "1")).toMatchObject({ netTone: "zero", empty: true });
+  });
+
+  it("gives the one big figure without a sign, with what it means and the income share", () => {
+    const story = buildStory(analysis, "6");
+    expect(story.netAmount).toBe("260,50 €");
+    expect(story.netCaption).toBe("mehr eingenommen als ausgegeben");
+    expect(story.incomeShare).toBeGreaterThan(50);
+    expect(story.incomeShare).toBeLessThan(100);
+    const empty = buildStory({ ...analysis, months: fillMonths(keys, []) }, "1");
+    expect(empty).toMatchObject({ incomeShare: 0, netAmount: "0,00 €" });
+  });
+
+  it("words the difference for a loss and for an even result", () => {
+    expect(resultCaption(BigInt(-1))).toBe("mehr ausgegeben als eingenommen");
+    expect(resultCaption(BigInt(0))).toBe("Einnahmen und Ausgaben sind gleich hoch");
+    const loss = buildStory({ ...analysis, months: fillMonths(keys, [{ monthKey: "2026-12-01", incomeMinor: "1000", expenseMinor: "5000" }]) }, "1");
+    expect(loss).toMatchObject({ netTone: "minus", netAmount: "40,00 €", incomeShare: 17 });
   });
 });

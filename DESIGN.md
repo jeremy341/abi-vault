@@ -33,7 +33,8 @@ this repository is MIT, so none of its source, name, logos or copy is used.
 | --- | --- |
 | `app/styles/tokens.css` | Colour, radii, type, control sizes, motion |
 | `app/styles/kit.css` | Page, hero, card, list, buttons, forms, tabs, status |
-| `app/styles/shell.css` | Sidebar, tablet rail, phone dock |
+| `app/styles/shell.css` | Sidebar and rail, phone dock, quick search, hidden amounts |
+| `components/shell/` | Quick search, display preferences, hidden amounts |
 | `app/styles/overlays.css` | Dialog, bottom sheet, menu, popover |
 | `app/styles/patterns.css` | Layouts only some screens need |
 | `app/styles/controls.css` | Dropdowns, date field, calendar, stepper, checkbox |
@@ -110,7 +111,7 @@ are 16px, so iOS does not zoom on focus.
 
 | Need | Use |
 | --- | --- |
-| Screen | `Page` (title, actions; eyebrow only when it adds something, such as the date) |
+| Screen | `Page` (title, actions; eyebrow only when it adds something, such as the date; section tabs come by themselves) |
 | The number that matters | `Hero` with two facts (four on Berichte), optional `Ratio` or `Meter` |
 | Group of content | `Card`; a titled stretch of page: `Section` |
 | Rows | `List` and `Row` (link, button, or button plus actions) |
@@ -140,8 +141,26 @@ are 16px, so iOS does not zoom on focus.
 
 ## Shell
 
-Desktop: 240px sidebar with the name, two plain link groups, account and theme at the foot.
-Tablet: 80px icon rail. Phone: floating five-item dock with a "Mehr" sheet and no topbar.
+No topbar. `components/presentation/navigation.ts` is the only navigation config: a workspace has a
+few sections (Finanzen seven, Sponsoring five), and a section with several routes shows them as section
+tabs. A new route is a tab of an existing section, not a new sidebar entry.
+
+- **Desktop and iPad:** a sidebar with two widths, expanded (240px, icon and label) and a slim rail
+  (84px, icon over the full word; search, hidden amounts and account as named icons). Landscape iPad and
+  desktop start expanded, portrait iPad starts slim. The button beside the name or Cmd/Ctrl+B switches,
+  and the choice is kept per device (`<html data-sidebar>`, set before first paint). Never abbreviate a
+  label to make it fit.
+- **Section tabs:** underlined text links under the page title, rendered by the kit `Page`; screens do
+  not add them or repeat them as buttons. Only permitted tabs show, one tab shows no bar, the bar
+  scrolls sideways on narrow screens and is not printed. Filled `Tabs` are for filtering or for a level
+  below, such as the audit area.
+- **Phone:** a floating dock with the first four sections and "Mehr". The sheet holds search, the other
+  sections with their tabs, the workspace switch, hidden amounts, theme and account.
+- **Quick search:** Cmd/Ctrl+K, or "Suchen" in the sidebar or the sheet, jumps to any permitted page
+  and runs actions such as "Transaktion erfassen". An action is listed only if the viewer may do it.
+- **Beträge verbergen:** blurs every amount, amount field and receipt preview on this device, for
+  showing the screen around. It works on the rendered text (`components/shell/money-mask.ts`), so
+  screens need nothing. Chart bars and lines stay visible, and printing and exports keep real figures.
 
 ## Motion
 

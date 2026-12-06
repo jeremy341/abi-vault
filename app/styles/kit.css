@@ -43,6 +43,40 @@
   .ui-page-desc { max-width: 62ch; color: var(--text-muted); text-wrap: pretty; }
   .ui-page-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.625rem; }
 
+  /* The routes of one navigation section, directly under the title. Underlined text, so
+     it reads as navigation and stays apart from the filled .ui-tabs filters below it. */
+  .section-tabs {
+    min-width: 0;
+    margin-top: -0.75rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    box-shadow: inset 0 -1px 0 var(--border);
+  }
+  .section-tabs::-webkit-scrollbar { display: none; }
+  .section-tabs[data-more-end] { mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); }
+  .section-tabs[data-more-start] { mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); }
+  .section-tabs[data-more-start][data-more-end] { mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
+  .section-tabs > ul { display: flex; gap: 1.5rem; width: max-content; margin: 0; padding: 0; list-style: none; }
+  .section-tab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    border-bottom: 2px solid transparent;
+    color: var(--text-muted);
+    font-weight: var(--w-medium);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color var(--t-fast) ease, border-color var(--t-fast) ease;
+  }
+  .section-tab > span { display: flex; flex-direction: column; align-items: center; }
+  .section-tab > span::after { content: attr(data-label); height: 0; overflow: hidden; visibility: hidden; font-weight: var(--w-semibold); }
+  .section-tab:hover { color: var(--text); border-bottom-color: var(--border-strong); }
+  .section-tab:focus-visible { outline-offset: -2px; border-radius: var(--r-tile); }
+  .section-tab[aria-current] { border-bottom-color: var(--ink); color: var(--text); font-weight: var(--w-semibold); }
+
   /* Two columns, content and a narrower companion */
   .ui-split {
     display: grid;
@@ -699,6 +733,9 @@
   .ui-page { padding: 1.5rem 1rem 2rem; gap: 1.25rem; }
   .ui-page-head { align-items: stretch; flex-direction: column; gap: 1rem; margin-bottom: 0; }
   .ui-page-actions > .ui-btn { flex: 1 1 auto; }
+  /* The bar scrolls to the screen edges; the page itself never does. */
+  .ui-page > nav.section-tabs:not(.ui-dialog-overlay) { width: auto; margin: -0.5rem -1rem 0; padding-inline: 1rem; }
+  .section-tabs > ul { gap: 1.25rem; padding-right: 1rem; }
   .ui-split, .ui-stack { gap: 0.875rem; }
   .ui-card { --card-pad: 1.125rem; }
   /* On a phone a second line beats an ellipsis. */
@@ -734,4 +771,8 @@
 @media (max-width: 480px) {
   .ui-facts:not([data-stacked]) > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem; }
   .ui-facts dt { overflow-wrap: anywhere; }
+}
+
+@media print {
+  .section-tabs { display: none !important; }
 }

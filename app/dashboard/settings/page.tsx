@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Alert, Button, Card, Field, Page } from "@/components/kit";
+import { Alert, Button, Card, Facts, Field, Page } from "@/components/kit";
 import { LoadingStatus } from "@/components/ui/loading-state";
 import { getCommitteeSettingsForCurrentOrganization } from "@/features/finance/actions/queries";
 import { updateCommitteeSettings } from "@/features/settings/actions/settings";
 import { useAccess } from "@/components/auth/AccessProvider";
 import { FinanceControlsCard } from "@/components/finance/controls/FinanceControlsCard";
+
+type Notifications = { receipts: boolean; payments: boolean; goals: boolean };
 
 const NOTIFICATIONS = [
   { key: "receipts", label: "Neue Belege", description: "Uploads und offene Prüfungen" },
@@ -16,14 +18,13 @@ const NOTIFICATIONS = [
 
 export default function SettingsPage() {
   const { can } = useAccess();
+  /* Saving the class details is an admin action; everyone else reads them. */
+  const editable = can("manageMemberships");
   // Empty until loaded or typed, so a save can never store an invented school or year.
   const [graduationYear, setGraduationYear] = useState("");
   const [school, setSchool] = useState("");
-  const [notifications, setNotifications] = useState({
-    receipts: true,
-    payments: true,
-    goals: false,
-  });
+  /* Nothing sends notifications yet. The choices are still stored, so the switches stay and save. */
+  const [notifications, setNotifications] = useState<Notifications>({ receipts: true, payments: true, goals: false });
   const [statusMessage, setStatusMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -63,7 +64,7 @@ export default function SettingsPage() {
   }, []);
 
   async function saveSettings() {
-    if (saving) return;
+    if (saving || !editable) return;
     const year = Number(graduationYear.trim());
     if (!Number.isInteger(year) || year < 2000 || year > 2200) {
       setStatusMessage("Bitte ein Abiturjahr zwischen 2000 und 2200 eingeben.");
@@ -71,11 +72,7 @@ export default function SettingsPage() {
     }
     setSaving(true);
     try {
-      const result = await updateCommitteeSettings({
-        schoolName: school,
-        graduationYear: year,
-        notifications,
-      });
+      const result = await updateCommitteeSettings({ schoolName: school, graduationYear: year, notifications });
       setStatusMessage(result.ok ? "Änderungen gespeichert." : "Änderungen konnten nicht gespeichert werden.");
     } catch {
       setStatusMessage("Änderungen konnten nicht gespeichert werden.");
@@ -84,58 +81,70 @@ export default function SettingsPage() {
     }
   }
 
-  function toggleNotification(key: keyof typeof notifications) {
-    setNotifications((current) => ({ ...current, [key]: !current[key] }));
-    setStatusMessage("");
-  }
-
   return (
     <Page title="Einstellungen" width="narrow" aria-busy={loading}>
       <LoadingStatus loading={loading} label="Einstellungen werden geladen…" />
       {loadError ? <Alert tone="danger">{loadError}</Alert> : null}
 
-      <form
-        className="ui-stack"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void saveSettings();
-        }}
-      >
-        <Card title="Arbeitsbereich">
-          <div className="ui-field-grid">
-            <Field label="Abiturjahr">
-              <input className="ui-input ui-input-on-card" name="graduationYear" inputMode="numeric" autoComplete="off" maxLength={4} value={graduationYear} disabled={loading} onChange={(event) => { setGraduationYear(event.target.value); setStatusMessage(""); }} />
-            </Field>
-            <Field label="Schule">
-              <input className="ui-input ui-input-on-card" name="school" autoComplete="organization" maxLength={60} value={school} disabled={loading} onChange={(event) => { setSchool(event.target.value); setStatusMessage(""); }} />
-            </Field>
-          </div>
-        </Card>
-
-        <Card
-          title="Benachrichtigungen"
-          description="Die Auswahl wird gespeichert. Abi Vault verschickt noch keine Benachrichtigungen."
+      {editable ? (
+        <form
+          className="ui-stack"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void saveSettings();
+          }}
         >
-          <div className="ui-settings">
-            {NOTIFICATIONS.map((item) => (
-              <label className="ui-setting" key={item.key}>
-                <span className="ui-role">
-                  <b>{item.label}</b>
-                  <span className="ui-muted">{item.description}</span>
-                </span>
-                <input type="checkbox" role="switch" className="ui-switch" checked={notifications[item.key]} disabled={loading} onChange={() => toggleNotification(item.key)} />
-              </label>
-            ))}
-          </div>
-        </Card>
+          <Card title="Klasse" description="Schule und Jahrgang dieses Arbeitsbereichs.">
+            <div className="ui-field-grid admin-class-fields">
+              <Field label="Schule">
+                <input className="ui-input ui-input-on-card" name="school" autoComplete="organization" maxLength={60} value={school} disabled={loading} onChange={(event) => { setSchool(event.target.value); setStatusMessage(""); }} />
+              </Field>
+              <Field label="Abiturjahr">
+                <input className="ui-input ui-input-on-card" name="graduationYear" inputMode="numeric" autoComplete="off" maxLength={4} value={graduationYear} disabled={loading} onChange={(event) => { setGraduationYear(event.target.value); setStatusMessage(""); }} />
+              </Field>
+            </div>
+          </Card>
 
-        <div className="ui-form-actions">
-          <span className="ui-card-foot-hint" role="status" aria-live="polite">{statusMessage}</span>
-          <Button type="submit" variant="primary" disabled={loading || saving || Boolean(loadError)} aria-busy={saving}>
-            {saving ? "Wird gespeichert …" : "Änderungen speichern"}
-          </Button>
-        </div>
-      </form>
+          <Card
+            title="Benachrichtigungen"
+            description="Die Auswahl wird gespeichert. Abi Vault verschickt noch keine Benachrichtigungen."
+          >
+            <div className="ui-settings">
+              {NOTIFICATIONS.map((item) => (
+                <label className="ui-setting" key={item.key}>
+                  <span className="ui-role">
+                    <b>{item.label}</b>
+                    <span className="ui-muted">{item.description}</span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="ui-switch"
+                    checked={notifications[item.key]}
+                    disabled={loading}
+                    onChange={() => { setNotifications((current) => ({ ...current, [item.key]: !current[item.key] })); setStatusMessage(""); }}
+                  />
+                </label>
+              ))}
+            </div>
+          </Card>
+
+          <div className="ui-form-actions">
+            <span className="ui-card-foot-hint" role="status" aria-live="polite">{statusMessage}</span>
+            <Button type="submit" variant="primary" disabled={loading || saving || Boolean(loadError)} aria-busy={saving}>
+              {saving ? "Wird gespeichert …" : "Änderungen speichern"}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <Card title="Klasse" description="Nur Administratoren ändern diese Angaben.">
+          <Facts items={[
+            { label: "Schule", value: loading ? "…" : school || "Nicht eingetragen" },
+            { label: "Abiturjahr", value: loading ? "…" : graduationYear || "Nicht eingetragen" },
+          ]} />
+        </Card>
+      )}
+
       {can("viewOperationalTransactions") ? <FinanceControlsCard /> : null}
     </Page>
   );

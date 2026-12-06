@@ -9,8 +9,7 @@
 }
 
 .sponsor-template-editor-grid > *,
-.sponsor-template-preview,
-.sponsor-template-use {
+.sponsor-template-preview {
   min-width: 0;
 }
 
@@ -63,8 +62,7 @@
   font-size: var(--fs-caption);
 }
 
-.sponsor-template-preview,
-.sponsor-template-use {
+.sponsor-template-preview {
   padding: 1rem;
   border-radius: calc(var(--ui-card-radius, var(--r-panel)) * var(--corner-scale));
   corner-shape: var(--corner);
@@ -99,18 +97,9 @@
   overflow-wrap: anywhere;
 }
 
-.sponsor-template-use {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.sponsor-template-use .ui-field {
-  gap: 0.375rem;
-}
-
 .sponsor-template-filled-text {
-  max-height: 14rem;
-  min-height: 9rem;
+  max-height: 22rem;
+  min-height: 12rem;
   overflow: auto;
   resize: vertical;
   font-size: max(1rem, var(--fs-input));

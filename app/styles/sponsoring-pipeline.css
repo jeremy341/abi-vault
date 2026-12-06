@@ -36,7 +36,6 @@
   corner-shape: var(--corner);
   background: var(--bg-surface);
   transition: background-color var(--t-fast) ease, box-shadow var(--t-fast) ease;
-  scroll-snap-align: start;
 }
 .pipeline-column[data-drop-active="true"] {
   background: var(--success-bg);
@@ -163,18 +162,32 @@
 .pipeline-next-step[data-overdue="true"] b { color: var(--danger); }
 .pipeline-next-step[data-overdue="true"] > span { font-weight: var(--w-semibold); }
 
-@media (max-width: 1100px) {
+.pipeline-company-actions { display: flex; flex-wrap: wrap; gap: 0.375rem; padding: 0.25rem 0.25rem 0; }
+.pipeline-company-actions > .pipeline-advance { flex: 1 1 auto; min-height: var(--h-control-lg); }
+.pipeline-company-actions > .pipeline-move-trigger { flex: 0 0 auto; min-width: var(--h-control-lg); margin-left: auto; }
+.pipeline-moved-actions { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.pipeline-moved-show { display: none; }
+
+/* Touch and narrow screens show one stage as an ordinary list: nothing to drag, nothing to scroll sideways. */
+@media (max-width: 1100px), (pointer: coarse) {
   .pipeline-status-switcher { display: block; }
-  .pipeline-status-switcher .ui-tabs { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin; }
-  .pipeline-status-switcher .ui-tab { flex: 0 0 auto; min-height: var(--h-control-lg); white-space: nowrap; }
-  .pipeline-board { height: min(66dvh, 42rem); min-height: 22rem; scroll-behavior: smooth; scroll-snap-type: x mandatory; }
-  .pipeline-columns { gap: 0; width: 100%; min-width: 100%; }
-  .pipeline-column { flex-basis: 100%; width: 100%; max-width: none; }
-  .pipeline-company { padding: 0.625rem; }
-  .pipeline-move-trigger { min-height: var(--h-control-lg); padding-inline: 0.625rem; font-size: var(--fs-callout); }
+  .pipeline-status-switcher .ui-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); align-self: stretch; overflow: visible; }
+  .pipeline-status-switcher .ui-tab { height: auto; min-height: var(--h-control-lg); padding-inline: 0.5rem; }
+  .pipeline-board { height: auto; min-height: 0; overflow: visible; }
+  .pipeline-columns { display: block; width: auto; min-width: 0; height: auto; }
+  .pipeline-column { display: none; width: 100%; max-width: none; height: auto; overflow: visible; }
+  .pipeline-column[data-active="true"] { display: flex; }
+  .pipeline-column-head { position: static; border-radius: inherit; }
+  .pipeline-column-body { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); align-items: start; overflow: visible; }
+  .pipeline-empty-column { grid-column: 1 / -1; }
+  .pipeline-company { align-self: stretch; padding: 0.625rem; }
+  .pipeline-company-details { flex: 1; }
+  .pipeline-drag-grip { display: none; }
+  .pipeline-move-trigger { padding-inline: 0.75rem; font-size: var(--fs-callout); }
+  .pipeline-moved-show { display: inline-flex; }
+  .pipeline-moved-actions > .ui-btn { min-height: var(--h-control-lg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pipeline-board { scroll-behavior: auto; }
   .pipeline-column { transition: none; }
 }

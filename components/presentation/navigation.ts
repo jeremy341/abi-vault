@@ -1,20 +1,24 @@
 import {
+  Banknote,
   BarChart3,
   Building2,
   CalendarClock,
   FileText,
   HandCoins,
-  Banknote,
+  History,
   Kanban,
   Landmark,
   LayoutDashboard,
   ListChecks,
   MessagesSquare,
   Package,
+  Printer,
   ReceiptText,
-  Settings,
   SearchCheck,
+  Settings,
   ShieldCheck,
+  SlidersHorizontal,
+  Tags,
   Target,
   Users,
   WalletCards,
@@ -23,26 +27,213 @@ import {
 import type { Permission } from "@/features/auth/permissions";
 import type { WorkspaceKey } from "@/features/workspaces/registry";
 
-export type NavItem = {
+/*
+ * The one navigation config. A workspace has a handful of sections; a section with several
+ * routes shows them as section tabs under the page title (kit `Page` renders them).
+ * Sidebar, phone dock, "Mehr" sheet, section tabs and quick search all read this file.
+ */
+
+export type NavTab = {
   label: string;
-  shortLabel?: string;
-  compactLabel?: string;
   href: string;
   icon: LucideIcon;
-  group: "main" | "administration" | "settings";
   /* Who sees this entry; the page itself checks again on the server. */
   permission: Permission;
+  /** Only there when the deployment has the feature switched on. */
+  feature?: "reimbursements";
+  /** Words people might type into quick search instead of the label. */
+  keywords?: string;
+  /** Pages below this tab that quick search can jump to; the page draws their own tabs. */
+  pages?: ReadonlyArray<{ label: string; href: string; keywords?: string }>;
+};
+
+export type NavSection = {
+  key: string;
+  label: string;
+  icon: LucideIcon;
+  tabs: NavTab[];
 };
 
 export type WorkspaceNav = {
   /** Where the workspace starts. */
   home: string;
-  /** What the first group of the sidebar is called. */
-  mainLabel: string;
-  items: NavItem[];
-  /* Routes that sit in the phone dock; everything else lives under "Mehr". */
-  dock: string[];
+  sections: NavSection[];
 };
+
+/** Sections that sit in the phone dock; the rest live under "Mehr". */
+export const DOCK_SIZE = 4;
+
+export const workspaceNavigation: Record<WorkspaceKey, WorkspaceNav> = {
+  finance: {
+    home: "/dashboard",
+    sections: [
+      {
+        key: "overview",
+        label: "Übersicht",
+        icon: LayoutDashboard,
+        tabs: [{ label: "Übersicht", href: "/dashboard", icon: LayoutDashboard, permission: "viewTransparency", keywords: "start dashboard" }],
+      },
+      {
+        key: "bookings",
+        label: "Buchungen",
+        icon: ReceiptText,
+        tabs: [
+          { label: "Transaktionen", href: "/dashboard/transactions", icon: ReceiptText, permission: "viewTransparency", keywords: "buchungen einnahmen ausgaben" },
+          { label: "Erstattungen", href: "/dashboard/reimbursements", icon: Banknote, permission: "viewReimbursements", feature: "reimbursements", keywords: "auslagen antrag" },
+        ],
+      },
+      {
+        key: "receipts",
+        label: "Belege",
+        icon: FileText,
+        tabs: [{ label: "Belege", href: "/dashboard/receipts", icon: FileText, permission: "viewReceipts", keywords: "quittung rechnung beleg upload" }],
+      },
+      {
+        key: "funds",
+        label: "Kassen",
+        icon: WalletCards,
+        tabs: [
+          { label: "Kassen", href: "/dashboard/funds", icon: WalletCards, permission: "viewOperationalTransactions", keywords: "bargeld kassensturz bestand" },
+          { label: "Bankverbindungen", href: "/dashboard/connections", icon: Landmark, permission: "manageWallets", keywords: "bank konto import iban" },
+        ],
+      },
+      {
+        key: "planning",
+        label: "Planung",
+        icon: Target,
+        tabs: [
+          { label: "Ziele", href: "/dashboard/goals", icon: Target, permission: "viewGoals", keywords: "sparziel finanzierung" },
+          { label: "Beiträge", href: "/dashboard/contributions", icon: HandCoins, permission: "viewContributions", keywords: "zahlungen schüler offen" },
+        ],
+      },
+      {
+        key: "reports",
+        label: "Berichte",
+        icon: BarChart3,
+        tabs: [
+          { label: "Auswertung", href: "/dashboard/reports", icon: BarChart3, permission: "viewTransparency", keywords: "berichte diagramm statistik export csv" },
+          { label: "Kassenbericht", href: "/dashboard/reports/kassenbericht", icon: Printer, permission: "exportData", keywords: "drucken pdf abschluss" },
+          { label: "Zeiträume", href: "/dashboard/periods", icon: CalendarClock, permission: "lockPeriods", keywords: "monat abschließen sperren periode" },
+          {
+            label: "Prüfung",
+            href: "/dashboard/audit",
+            icon: SearchCheck,
+            permission: "viewAuditArea",
+            keywords: "kassenprüfung audit",
+            pages: [
+              { label: "Prüfung: Buchungen", href: "/dashboard/audit/transactions" },
+              { label: "Prüfung: Belege", href: "/dashboard/audit/receipts" },
+              { label: "Prüfung: Kassenstürze", href: "/dashboard/audit/cash", keywords: "zählung abweichung" },
+              { label: "Prüfprotokoll", href: "/dashboard/audit/log", keywords: "änderungen verlauf log" },
+            ],
+          },
+        ],
+      },
+      {
+        key: "administration",
+        label: "Verwaltung",
+        icon: SlidersHorizontal,
+        tabs: [
+          { label: "Personen", href: "/dashboard/people", icon: Users, permission: "viewMembers", keywords: "mitglieder klasse einladen" },
+          { label: "Zugänge", href: "/dashboard/admin", icon: ShieldCheck, permission: "manageMemberships", keywords: "admin rollen sperren kassenprüfer" },
+          { label: "Einstellungen", href: "/dashboard/settings", icon: Settings, permission: "viewSettings", keywords: "optionen allgemein" },
+        ],
+      },
+    ],
+  },
+  sponsoring: {
+    home: "/dashboard/w/sponsoring",
+    sections: [
+      {
+        key: "overview",
+        label: "Übersicht",
+        icon: LayoutDashboard,
+        tabs: [{ label: "Übersicht", href: "/dashboard/w/sponsoring", icon: LayoutDashboard, permission: "sponsoring:view", keywords: "start ziel" }],
+      },
+      {
+        key: "companies",
+        label: "Firmen",
+        icon: Building2,
+        tabs: [
+          { label: "Liste", href: "/dashboard/w/sponsoring/companies", icon: Building2, permission: "sponsoring:view", keywords: "firmen sponsoren kontakte" },
+          { label: "Pipeline", href: "/dashboard/w/sponsoring/pipeline", icon: Kanban, permission: "sponsoring:view", keywords: "status zusagen board" },
+          { label: "Verlauf", href: "/dashboard/w/sponsoring/activity", icon: History, permission: "sponsoring:view", keywords: "aktivität notizen gespräche" },
+        ],
+      },
+      {
+        key: "tasks",
+        label: "Aufgaben",
+        icon: ListChecks,
+        tabs: [{ label: "Aufgaben", href: "/dashboard/w/sponsoring/tasks", icon: ListChecks, permission: "sponsoring:view", keywords: "todo nächste schritte wiedervorlage" }],
+      },
+      {
+        key: "offers",
+        label: "Angebote",
+        icon: Tags,
+        tabs: [
+          { label: "Pakete", href: "/dashboard/w/sponsoring/packages", icon: Package, permission: "sponsoring:view", keywords: "angebote preise leistungen" },
+          { label: "Vorlagen", href: "/dashboard/w/sponsoring/templates", icon: MessagesSquare, permission: "sponsoring:view", keywords: "anschreiben mail dokumente" },
+        ],
+      },
+      {
+        key: "team",
+        label: "Team",
+        icon: Users,
+        tabs: [{ label: "Team", href: "/dashboard/w/sponsoring/team", icon: Users, permission: "sponsoring:view", keywords: "mitglieder rollen" }],
+      },
+    ],
+  },
+};
+
+export type VisibleSection = NavSection & {
+  /** The first tab the viewer may open; the section links there. */
+  href: string;
+};
+
+export type NavViewer = {
+  can: (permission: Permission) => boolean;
+  showReimbursements: boolean;
+};
+
+/** Only what the viewer may open. A section without any such tab does not exist for them. */
+export function visibleSections(workspace: WorkspaceKey, { can, showReimbursements }: NavViewer): VisibleSection[] {
+  return workspaceNavigation[workspace].sections.flatMap((section) => {
+    const tabs = section.tabs.filter((tab) => can(tab.permission) && (tab.feature !== "reimbursements" || showReimbursements));
+    return tabs.length ? [{ ...section, tabs, href: tabs[0].href }] : [];
+  });
+}
+
+function covers(href: string, pathname: string, home: string) {
+  return pathname === href || (href !== home && pathname.startsWith(`${href}/`));
+}
+
+/** The section and tab a route belongs to. The longest matching tab wins; the home only matches itself. */
+export function locate(sections: VisibleSection[], home: string, pathname: string) {
+  let found: { section: VisibleSection; tab: NavTab } | undefined;
+  for (const section of sections) {
+    for (const tab of section.tabs) {
+      if (covers(tab.href, pathname, home) && (!found || tab.href.length > found.tab.href.length)) found = { section, tab };
+    }
+  }
+  return found;
+}
+
+/** aria-current for a link: "page" for the page itself, "location" for something above it. */
+export function currentOf(href: string, pathname: string, active: boolean) {
+  if (!active) return undefined;
+  return pathname === href ? "page" : "location";
+}
+
+export function dockSections(sections: VisibleSection[]) {
+  return { dock: sections.slice(0, DOCK_SIZE), more: sections.slice(DOCK_SIZE) };
+}
+
+/** Which workspace a route belongs to. Everything outside /dashboard/w/ is Finanzen. */
+export function workspaceOfPath(pathname: string): WorkspaceKey {
+  const match = /^\/dashboard\/w\/([a-z0-9-]+)/.exec(pathname);
+  const key = match?.[1];
+  return key && key in workspaceNavigation ? (key as WorkspaceKey) : "finance";
+}
 
 /** Deduplicate responsive variants while the router cache is fresh; later intent can retry. */
 export function createNavigationPrefetcher(prefetch: (href: string) => void) {
@@ -54,63 +245,4 @@ export function createNavigationPrefetcher(prefetch: (href: string) => void) {
     requested.set(href, now);
     prefetch(href);
   };
-}
-
-export const workspaceNavigation: Record<WorkspaceKey, WorkspaceNav> = {
-  finance: {
-    home: "/dashboard",
-    mainLabel: "Finanzen",
-    items: [
-      { label: "Übersicht", compactLabel: "Übers.", href: "/dashboard", icon: LayoutDashboard, group: "main", permission: "viewTransparency" },
-      { label: "Transaktionen", shortLabel: "Buchungen", compactLabel: "Buch.", href: "/dashboard/transactions", icon: ReceiptText, group: "main", permission: "viewTransparency" },
-      { label: "Belege", compactLabel: "Belege", href: "/dashboard/receipts", icon: FileText, group: "main", permission: "viewReceipts" },
-      { label: "Erstattungen", compactLabel: "Erstatt.", href: "/dashboard/reimbursements", icon: Banknote, group: "administration", permission: "viewReimbursements" },
-      { label: "Kassen", shortLabel: "Kasse", compactLabel: "Kasse", href: "/dashboard/funds", icon: WalletCards, group: "main", permission: "viewOperationalTransactions" },
-      { label: "Ziele", compactLabel: "Ziele", href: "/dashboard/goals", icon: Target, group: "administration", permission: "viewGoals" },
-      { label: "Beiträge", compactLabel: "Beitr.", href: "/dashboard/contributions", icon: HandCoins, group: "administration", permission: "viewContributions" },
-      { label: "Berichte", compactLabel: "Berichte", href: "/dashboard/reports", icon: BarChart3, group: "administration", permission: "viewTransparency" },
-      { label: "Personen", compactLabel: "Pers.", href: "/dashboard/people", icon: Users, group: "administration", permission: "viewMembers" },
-      { label: "Zeiträume", compactLabel: "Zeitr.", href: "/dashboard/periods", icon: CalendarClock, group: "administration", permission: "lockPeriods" },
-      { label: "Prüfung", compactLabel: "Prüfung", href: "/dashboard/audit", icon: SearchCheck, group: "administration", permission: "viewAuditArea" },
-      { label: "Bankverbindungen", compactLabel: "Bank", href: "/dashboard/connections", icon: Landmark, group: "settings", permission: "manageWallets" },
-      { label: "Admin", compactLabel: "Admin", href: "/dashboard/admin", icon: ShieldCheck, group: "settings", permission: "manageMemberships" },
-      { label: "Allgemein", compactLabel: "Allg.", href: "/dashboard/settings", icon: Settings, group: "settings", permission: "viewSettings" },
-    ],
-    dock: ["/dashboard", "/dashboard/transactions", "/dashboard/receipts", "/dashboard/funds"],
-  },
-  sponsoring: {
-    home: "/dashboard/w/sponsoring",
-    mainLabel: "Sponsoring",
-    items: [
-      { label: "Übersicht", compactLabel: "Übers.", href: "/dashboard/w/sponsoring", icon: LayoutDashboard, group: "main", permission: "sponsoring:view" },
-      { label: "Firmen", compactLabel: "Firmen", href: "/dashboard/w/sponsoring/companies", icon: Building2, group: "main", permission: "sponsoring:view" },
-      { label: "Verlauf", compactLabel: "Verlauf", href: "/dashboard/w/sponsoring/activity", icon: MessagesSquare, group: "main", permission: "sponsoring:view" },
-      { label: "Pipeline", compactLabel: "Pipel.", href: "/dashboard/w/sponsoring/pipeline", icon: Kanban, group: "main", permission: "sponsoring:view" },
-      { label: "Aufgaben", compactLabel: "Aufg.", href: "/dashboard/w/sponsoring/tasks", icon: ListChecks, group: "main", permission: "sponsoring:view" },
-      { label: "Pakete", compactLabel: "Pakete", href: "/dashboard/w/sponsoring/packages", icon: Package, group: "main", permission: "sponsoring:view" },
-      { label: "Vorlagen", compactLabel: "Vorl.", href: "/dashboard/w/sponsoring/templates", icon: FileText, group: "main", permission: "sponsoring:view" },
-      { label: "Team", compactLabel: "Team", href: "/dashboard/w/sponsoring/team", icon: Users, group: "administration", permission: "sponsoring:view" },
-    ],
-    dock: ["/dashboard/w/sponsoring", "/dashboard/w/sponsoring/companies", "/dashboard/w/sponsoring/activity", "/dashboard/w/sponsoring/tasks"],
-  },
-};
-
-/** Which workspace a route belongs to. Everything outside /dashboard/w/ is Finanzen. */
-export function workspaceOfPath(pathname: string): WorkspaceKey {
-  const match = /^\/dashboard\/w\/([a-z0-9-]+)/.exec(pathname);
-  const key = match?.[1];
-  return key && key in workspaceNavigation ? (key as WorkspaceKey) : "finance";
-}
-
-/** Group only the caller's visible links; never render empty landmarks or disclosures. */
-export function navigationGroups(workspace: WorkspaceKey, items: NavItem[]) {
-  const labels = {
-    main: workspaceNavigation[workspace].mainLabel,
-    administration: "Verwaltung",
-    settings: "Einstellungen",
-  };
-  return (["main", "administration", "settings"] as const).flatMap((key) => {
-    const links = items.filter((item) => item.group === key);
-    return links.length ? [{ key, label: labels[key], links }] : [];
-  });
 }

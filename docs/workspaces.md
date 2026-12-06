@@ -1,13 +1,40 @@
 # Workspaces and permissions
 
-Abi Vault has one workspace per committee. The sidebar shows only the tabs of the
+Abi Vault has one workspace per committee. The sidebar shows only the sections of the
 active workspace; people who belong to more than one switch with the dropdown on
-the brand block (phone: "Mehr" sheet).
+the brand block (phone: "Mehr" sheet). Quick search (Cmd/Ctrl+K) lists the pages of
+every workspace the person can enter.
 
 | Workspace | Route | Governed by |
 | --- | --- | --- |
 | Finanzen | `/dashboard/...` | class role (`admin`, `supervisor`, `student`) |
 | Sponsoring | `/dashboard/w/sponsoring/...` | workspace role (`lead`, `member`, `viewer`) |
+
+## Navigation
+
+A section with several routes shows them as tabs under the page title. People see
+only the tabs they may open; a section without any is not shown, and a single tab
+shows no bar.
+
+| Workspace | Section | Tabs |
+| --- | --- | --- |
+| Finanzen | Übersicht | `/dashboard` |
+| Finanzen | Buchungen | Transaktionen, Erstattungen (only where the feature is on) |
+| Finanzen | Belege | Belege |
+| Finanzen | Kassen | Kassen, Bankverbindungen |
+| Finanzen | Planung | Ziele, Beiträge |
+| Finanzen | Berichte | Auswertung, Kassenbericht, Zeiträume, Prüfung |
+| Finanzen | Verwaltung | Personen, Zugänge (`/dashboard/admin`), Einstellungen |
+| Sponsoring | Übersicht | `/dashboard/w/sponsoring` |
+| Sponsoring | Firmen | Liste, Pipeline, Verlauf |
+| Sponsoring | Aufgaben | Aufgaben |
+| Sponsoring | Angebote | Pakete, Vorlagen |
+| Sponsoring | Team | Team |
+
+Students see Übersicht, Buchungen (Transaktionen, plus Erstattungen where on), Planung
+and Berichte (Auswertung; a student auditor also Prüfung). Kassen, Bankverbindungen
+and Verwaltung do not appear for them. The phone dock holds a person's first four
+sections; the rest is under "Mehr".
 
 ## Two kinds of role
 
@@ -68,7 +95,7 @@ Migrations: `20261128000100_workspaces.sql`, `20261128000200_sponsoring.sql`,
 
 ## Adding a workspace
 
-Add its key and permissions to the registry, a nav entry in
+Add its key and permissions to the registry, its sections and tabs in
 `components/presentation/navigation.ts`, a `workspaces` row per committee (extend the
 default-workspaces trigger), tables with RLS through `can_workspace`, and pages under
 `app/dashboard/w/<key>/`.

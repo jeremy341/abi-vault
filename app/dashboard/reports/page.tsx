@@ -1,16 +1,28 @@
 "use client";
 
-import { Download, FileText } from "lucide-react";
+import { Download, Share2 } from "lucide-react";
 import { useState } from "react";
 import { BalanceChart, CashflowChart } from "@/components/reports/MoneyCharts";
 import { useAccess } from "@/components/auth/AccessProvider";
-import { Alert, Bars, Button, ButtonLink, Card, EmptyState, Hero, Page, Section, Tabs } from "@/components/kit";
+import { ShareTextDialog } from "@/components/contributions/ShareTextDialog";
+import { Alert, Bars, Button, ButtonLink, Card, EmptyState, Hero, List, Page, Row, Section, Tabs, type HeroFact } from "@/components/kit";
 import { exportReport } from "@/features/reports/actions/export";
-import { useReportSnapshot } from "@/hooks/use-report-snapshot";
-import { LoadingStatus, LoadingText } from "@/components/ui/loading-state";
+import { downloadCsv } from "@/features/reports/download";
+import {
+  PERIOD_PRESETS,
+  analysisCsv,
+  balanceSeries,
+  chartMonthCount,
+  monthShort,
+  periodCategories,
+  periodTotals,
+  summaryText,
+  type PeriodKey,
+  type ReportAnalysis,
+} from "@/features/reports/series";
+import { LoadingStatus } from "@/components/ui/loading-state";
 import { formatEuro } from "@/lib/ledger/format";
-
-const money = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", minimumFractionDigits: 2 });
+import { useReportAnalysis } from "./use-report-analysis";
 
 /* Every chart ships its numbers as a table for screen readers and exact reading. */
 function ChartValues({ label, headers, rows }: { label: string; headers: string[]; rows: string[][] }) {
@@ -33,69 +45,91 @@ function ChartValues({ label, headers, rows }: { label: string; headers: string[
   );
 }
 
+function heroFacts(analysis: ReportAnalysis, period: PeriodKey): HeroFact[] {
+  const totals = periodTotals(analysis, period);
+  const before = (amount: bigint | undefined) =>
+    totals.previous && amount !== undefined ? `Davor (${totals.previous.label}): ${formatEuro(amount)}` : undefined;
+  const flows: HeroFact[] = [
+    { label: "Einnahmen", value: formatEuro(totals.incomeMinor), detail: before(totals.previous?.incomeMinor) },
+    { label: "Ausgaben", value: formatEuro(totals.expenseMinor), detail: before(totals.previous?.expenseMinor) },
+  ];
+  if (!analysis.committee) return flows;
+  const { liquidMinor, reconciliationPercent, reviewCount } = analysis.kpis;
+  return [
+    ...flows,
+    {
+      label: "Kassenbestand heute",
+      value: formatEuro(liquidMinor),
+      detail: reconciliationPercent === null ? "Noch nicht alle Kassen gezählt" : `${reconciliationPercent} % der Kassen ohne Differenz`,
+      tone: reconciliationPercent !== null && reconciliationPercent < 100 ? "warning" : undefined,
+      href: "/dashboard/funds",
+    },
+    {
+      label: "Belege zu prüfen",
+      value: String(reviewCount),
+      detail: "Auch ohne Zuordnung",
+      tone: reviewCount ? "warning" : undefined,
+      href: "/dashboard/receipts",
+    },
+  ];
+}
+
 export default function ReportsPage() {
   const { can } = useAccess();
-  const committee = can("viewOperationalTransactions");
-  const [months, setMonths] = useState<"3" | "6">("6");
-  const [exportMessage, setExportMessage] = useState("");
-  const { snapshot: reportSnapshot, loading: snapshotLoading, error: snapshotError } = useReportSnapshot();
-  const cashflow = (reportSnapshot?.cashflow ?? []).slice(-Number(months));
-  const balance = (reportSnapshot?.analysisBalance ?? []).slice(-Number(months));
-  const categories = [...(reportSnapshot?.categories ?? [])].sort((a, b) => b.amount - a.amount);
-  const loading = snapshotLoading;
-  const reportError = snapshotError;
-  const kpis = reportSnapshot?.kpis;
-  const reportKpis = {
-    income: kpis ? formatEuro(kpis.liquidMinor) : loading ? "…" : "–",
-    incomeTotal: kpis ? formatEuro(kpis.incomeMinor) : loading ? "…" : "–",
-    expenses: kpis ? formatEuro(kpis.expenseMinor) : loading ? "…" : "–",
-    net: kpis ? formatEuro(kpis.netMinor) : loading ? "…" : "–",
-    review: kpis ? String(kpis.reviewCount) : loading ? "…" : "–",
-    reconciliation: !kpis ? loading ? "…" : "–" : kpis.reconciliationPercent === null ? "Noch nicht geprüft" : `${kpis.reconciliationPercent} %`,
-  };
+  const mayExport = can("exportData");
+  const { analysis, loading, error, reload } = useReportAnalysis();
+  const [period, setPeriod] = useState<PeriodKey>("6");
+  const [sharing, setSharing] = useState(false);
+  const [exporting, setExporting] = useState("");
+  const [exportMessage, setExportMessage] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
 
-  async function prepareExport(format: string) {
-    const result = await exportReport(format === "Prüfprotokoll" ? "Prüfprotokoll" : "Excel");
-    if (!result.ok) {
-      setExportMessage("Export konnte nicht erstellt werden.");
-      return;
+  async function exportFile(kind: "bookings" | "receipts") {
+    setExporting(kind);
+    setExportMessage(null);
+    try {
+      const result = await exportReport(kind);
+      if (!result.ok) throw new Error("export");
+      downloadCsv(result.filename, result.content);
+      setExportMessage({ tone: "success", text: `${result.filename} wurde heruntergeladen.` });
+    } catch {
+      setExportMessage({ tone: "danger", text: "Export konnte nicht erstellt werden." });
+    } finally {
+      setExporting("");
     }
-    const blob = new Blob([result.content], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = result.filename;
-    link.click();
-    URL.revokeObjectURL(url);
-    setExportMessage(`${format === "Excel" ? "CSV" : format}-Export wurde heruntergeladen.`);
   }
 
-  const unchecked = !kpis || kpis.reconciliationPercent === null;
+  function exportAnalysis() {
+    if (!analysis) return;
+    const filename = `abi-vault-auswertung-${analysis.today}.csv`;
+    downloadCsv(filename, analysisCsv(analysis, period));
+    setExportMessage({ tone: "success", text: `${filename} wurde heruntergeladen.` });
+  }
+
+  const empty = analysis ? analysis.kpis.transactionCount === 0 : false;
+  const totals = analysis ? periodTotals(analysis, period) : null;
+  const shown = analysis ? analysis.months.slice(-chartMonthCount(period)) : [];
+  const balances = analysis ? balanceSeries(analysis.openingMinor, analysis.months).slice(-shown.length) : [];
+  const categories = analysis ? periodCategories(analysis, period) : [];
+  const chartNote = period === "1" ? "Zum Vergleich die letzten 3 Monate" : period === "all" ? "Die letzten 12 Monate" : undefined;
+  const cashflow = shown.map((month) => ({ month: monthShort(month.key), income: Number(month.incomeMinor) / 100, expenses: Number(month.expenseMinor) / 100 }));
+  const balanceData = balances.map((item) => ({ month: `${monthShort(item.key)} ${item.key.slice(0, 4)}`, balance: Number(item.balanceMinor) / 100 }));
 
   return (
     <Page
       className="finance-reports-page"
       title="Berichte"
       aria-busy={loading}
-      actions={can("exportData") ? (
-        <>
-          <ButtonLink href="/dashboard/reports/kassenbericht">
-            <FileText aria-hidden="true" /> Kassenbericht
-          </ButtonLink>
-          <Button variant="primary" onClick={() => { void prepareExport("Excel"); }}>
-            <Download aria-hidden="true" /> Transaktionen als CSV
-          </Button>
-          <Button onClick={() => { void prepareExport("Prüfprotokoll"); }}>
-            <Download aria-hidden="true" /> Prüfprotokoll als CSV
-          </Button>
-        </>
+      actions={mayExport && analysis && !empty ? (
+        <Button variant="primary" onClick={() => setSharing(true)}>
+          <Share2 aria-hidden="true" /> Zusammenfassung teilen
+        </Button>
       ) : undefined}
     >
       <LoadingStatus loading={loading} label="Berichte werden geladen…" />
-      {reportError ? <Alert tone="danger">{reportError}</Alert> : null}
-      {exportMessage ? <Alert>{exportMessage}</Alert> : null}
+      {error ? <Alert tone="danger" action={<Button size="sm" onClick={reload}>Erneut laden</Button>}>{error}</Alert> : null}
+      {exportMessage ? <Alert tone={exportMessage.tone}>{exportMessage.text}</Alert> : null}
 
-      {reportError && !loading ? null : !reportSnapshot ? (
+      {!analysis ? (
         loading ? (
           <Section title="Verlauf">
             <Card title="Einnahmen und Ausgaben">
@@ -105,62 +139,84 @@ export default function ReportsPage() {
             </Card>
           </Section>
         ) : null
-      ) : (
-      <>
-      <Hero
-        label="Ergebnis aus Einnahmen und Ausgaben"
-        value={<LoadingText loading={loading}>{reportKpis.net}</LoadingText>}
-        facts={!committee ? [
-          { label: "Einnahmen", value: reportKpis.incomeTotal, detail: "Alle sichtbaren Buchungen" },
-          { label: "Ausgaben", value: reportKpis.expenses, detail: "Alle sichtbaren Buchungen" },
-        ] : [
-          /* The KPI query calls the cash on hand "income"; the label states what it is. */
-          { label: "Kassenbestand", value: reportKpis.income, detail: "Aktive Kassen" },
-          { label: "Ausgaben", value: reportKpis.expenses, detail: "Alle Buchungen" },
-          { label: "Zu prüfen", value: reportKpis.review, detail: "Belege, auch ohne Zuordnung", tone: Number(reportKpis.review) ? "warning" : undefined, href: "/dashboard/receipts" },
-          { label: "Kassenabgleich", value: unchecked ? "Offen" : reportKpis.reconciliation, detail: unchecked ? "Noch nicht alle Kassen gezählt" : "Kassen ohne Differenz", tone: unchecked ? "warning" : undefined, href: "/dashboard/funds" },
-        ]}
-      />
-
-      <Section
-        title="Verlauf"
-        actions={<Tabs label="Zeitraum" value={months} onChange={setMonths} items={[{ value: "3", label: "3 Monate" }, { value: "6", label: "6 Monate" }]} />}
-      >
-        <Card title="Einnahmen und Ausgaben">
-          {cashflow.length ? (
-            <>
-              <CashflowChart data={cashflow} />
-              <ChartValues label="Einnahmen und Ausgaben nach Monat" headers={["Monat", "Einnahmen", "Ausgaben"]} rows={cashflow.map((item) => [item.month, money.format(item.income), money.format(item.expenses)])} />
-            </>
-          ) : (
-            <EmptyState size="sm" title="Noch keine Buchungen" description="Der Verlauf beginnt mit der ersten Transaktion." />
-          )}
+      ) : empty || !totals ? (
+        <Card>
+          <EmptyState
+            title="Noch keine Buchungen"
+            description={analysis.committee
+              ? "Erfasse die erste Einnahme oder Ausgabe. Danach stehen hier Verlauf, Kategorien und Exporte."
+              : "Sobald das Komitee Buchungen erfasst, siehst du hier Summen und Verlauf."}
+            action={can("createTransactions") ? <ButtonLink variant="primary" href="/dashboard/transactions">Zu den Transaktionen</ButtonLink> : undefined}
+          />
         </Card>
+      ) : (
+        <>
+          <div className="finance-report-period">
+            <Tabs label="Zeitraum" value={period} onChange={(value) => { setPeriod(value); setExportMessage(null); }} items={PERIOD_PRESETS} />
+          </div>
 
-        <div className={committee ? "ui-split" : undefined} data-stretch={committee ? "true" : undefined}>
-          {committee ? <Card title="Kassenbestand">
-            {balance.length ? (
-              <>
-                <BalanceChart data={balance} />
-                <ChartValues label="Kassenbestand nach Monat" headers={["Monat", "Bestand"]} rows={balance.map((item) => [item.month, money.format(item.balance)])} />
-              </>
-            ) : (
-              <EmptyState size="sm" title="Noch kein Verlauf" />
-            )}
-          </Card> : null}
+          <Hero
+            label={`Ergebnis ${totals.label}`}
+            value={formatEuro(totals.netMinor)}
+            facts={heroFacts(analysis, period)}
+          />
 
-          <Card title="Ausgaben nach Kategorie" description="Gesamter Zeitraum">
-            {categories.length ? (
-              <Bars label="Ausgaben nach Kategorie" items={categories.map((item) => ({ name: item.name, detail: `${item.share} %`, share: item.share, value: money.format(item.amount) }))} />
-            ) : (
-              <p className="ui-muted">Noch keine Ausgaben erfasst.</p>
-            )}
+          <Card title="Einnahmen und Ausgaben" description={chartNote}>
+            <CashflowChart data={cashflow} />
+            <ChartValues label="Einnahmen und Ausgaben nach Monat" headers={["Monat", "Einnahmen", "Ausgaben"]} rows={shown.map((month) => [`${monthShort(month.key)} ${month.key.slice(0, 4)}`, formatEuro(month.incomeMinor), formatEuro(month.expenseMinor)])} />
           </Card>
-        </div>
-      </Section>
 
-      </>
+          <div className={analysis.committee ? "ui-split" : undefined} data-stretch={analysis.committee ? "true" : undefined}>
+            {analysis.committee ? (
+              <Card title="Kassenbestand" description="Stand am Ende jedes Monats">
+                <BalanceChart data={balanceData} />
+                <ChartValues label="Kassenbestand nach Monat" headers={["Monat", "Bestand"]} rows={balances.map((item) => [`${monthShort(item.key)} ${item.key.slice(0, 4)}`, formatEuro(item.balanceMinor)])} />
+              </Card>
+            ) : null}
+
+            <Card title="Ausgaben nach Kategorie" description={period === "all" ? "Alle Buchungen" : `Ausgaben ${totals.label}`}>
+              {categories.length ? (
+                <Bars label="Ausgaben nach Kategorie" items={categories.map((item) => ({ name: item.name, detail: `${item.share} %`, share: item.share, value: formatEuro(item.amountMinor) }))} />
+              ) : (
+                <p className="ui-muted">Keine Ausgaben in diesem Zeitraum.</p>
+              )}
+            </Card>
+          </div>
+
+          {mayExport ? (
+            <Section title="Export">
+              <Card flush>
+                <List>
+                  <Row
+                    title="Auswertung"
+                    subtitle="Gewählter Zeitraum"
+                    actions={<Button size="sm" onClick={exportAnalysis} aria-label="Auswertung als CSV herunterladen"><Download aria-hidden="true" /> CSV</Button>}
+                  />
+                  <Row
+                    title="Alle Buchungen"
+                    subtitle="Aktive Kassen"
+                    actions={<Button size="sm" onClick={() => { void exportFile("bookings"); }} disabled={Boolean(exporting)} aria-busy={exporting === "bookings"} aria-label="Buchungen als CSV herunterladen"><Download aria-hidden="true" /> CSV</Button>}
+                  />
+                  <Row
+                    title="Belegliste"
+                    subtitle="Mit Prüfstatus"
+                    actions={<Button size="sm" onClick={() => { void exportFile("receipts"); }} disabled={Boolean(exporting)} aria-busy={exporting === "receipts"} aria-label="Belegliste als CSV herunterladen"><Download aria-hidden="true" /> CSV</Button>}
+                  />
+                </List>
+              </Card>
+            </Section>
+          ) : null}
+        </>
       )}
+
+      {sharing && analysis ? (
+        <ShareTextDialog
+          title="Zusammenfassung teilen"
+          description={`Zeitraum ${periodTotals(analysis, period).label}`}
+          variants={[{ value: "summary", label: "Zusammenfassung", text: summaryText(analysis, period), note: "Nur Summen und Kategorien, keine einzelnen Buchungen und keine Namen." }]}
+          onClose={() => setSharing(false)}
+        />
+      ) : null}
     </Page>
   );
 }

@@ -78,7 +78,7 @@ export default function SponsoringTeamPage({ initialData }: { initialData: Spons
   }
 
   return (
-    <Page title="Team" eyebrow="Sponsoring" description="Wer im Sponsoring mitarbeitet und was jede Person darf. Klassenadmins sind automatisch Leads in allen Arbeitsbereichen." aria-busy={loading}>
+    <Page className="sponsor-team-page" title="Team" eyebrow="Sponsoring" aria-busy={loading}>
       {error ? <Alert tone="danger" action={<Button size="sm" onClick={load}>Erneut laden</Button>}>{error}</Alert> : null}
       {notice ? <Alert>{notice}</Alert> : null}
 
@@ -94,7 +94,7 @@ export default function SponsoringTeamPage({ initialData }: { initialData: Spons
                     key={member.id}
                     className="sponsor-team-row"
                     title={member.isSelf ? `${member.name} (du)` : member.name}
-                    subtitle={member.viaAdmin ? "Klassenadmin · Lead in allen Arbeitsbereichen" : member.email}
+                    subtitle={member.viaAdmin ? "Klassenadmin · automatisch Leitung in allen Arbeitsbereichen" : member.email}
                     trailing={
                       data.canManage && !member.viaAdmin && !member.isSelf ? (
                         <Select

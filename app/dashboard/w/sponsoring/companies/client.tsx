@@ -1,20 +1,29 @@
 "use client";
 
-import { useAuth } from "@clerk/nextjs";
-import { ArrowDown, ArrowUp, ArrowUpDown, Download, Plus, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Alert, Button, Card, EmptyState, Page, Select, SkeletonRows, Tabs } from "@/components/kit";
+import { Alert, Button, Card, EmptyState, List, Page, Row, Select, SkeletonRows, Tabs } from "@/components/kit";
 import { useAccess } from "@/components/auth/AccessProvider";
+import { CompanyFilterBar, useCompanyFilters } from "@/components/sponsoring/companies/CompanyFilterBar";
 import { StatusBadge, daysUntil, dateOrDash, euroOrDash, isOpen, useSponsoring } from "@/components/sponsoring/shared";
 import { useSponsorDialogs } from "@/components/sponsoring/useDialogs";
 import { exportCompaniesCsv } from "@/features/sponsoring/actions/export";
 import type { SponsorCompany } from "@/features/sponsoring/actions/sponsoring";
+import { matchesCompany } from "@/features/sponsoring/filters";
 import type { SponsoringData } from "@/features/sponsoring/types";
 
 type Filter = "all" | "open" | "pledged" | "declined";
-type OwnerFilter = "all" | "me" | "unassigned" | `person:${string}`;
 type SortKey = "name" | "status" | "pledged" | "nextStep";
 type SortDirection = "asc" | "desc";
+type SortChoice = `${SortKey}:${SortDirection}`;
+
+/* The list on narrow screens has no column heads to sort with. */
+const sortChoices: ReadonlyArray<{ value: SortChoice; label: string }> = [
+  { value: "name:asc", label: "Name A bis Z" },
+  { value: "nextStep:asc", label: "Nach nächstem Schritt" },
+  { value: "status:asc", label: "Nach Stand" },
+  { value: "pledged:desc", label: "Größte Zusage zuerst" },
+];
 
 const statusOrder: Record<SponsorCompany["status"], number> = {
   idea: 0,
@@ -48,12 +57,10 @@ function compareCompanies(left: SponsorCompany, right: SponsorCompany, key: Sort
 
 export default function SponsoringCompaniesPage({ initialData }: { initialData: SponsoringData | null }) {
   const { can } = useAccess();
-  const { userId } = useAuth();
   const { data, error, loading, reload } = useSponsoring(initialData);
   const { openDetail, openNew, dialogs } = useSponsorDialogs(data, () => { void reload(); });
   const [filter, setFilter] = useState<Filter>("all");
-  const [ownerFilter, setOwnerFilter] = useState<OwnerFilter>("all");
-  const [query, setQuery] = useState("");
+  const { filters, active: filtering, reset } = useCompanyFilters();
   const [sort, setSort] = useState<{ key: SortKey; direction: SortDirection }>({ key: "name", direction: "asc" });
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
@@ -66,32 +73,13 @@ export default function SponsoringCompaniesPage({ initialData }: { initialData: 
     declined: companies.filter((item) => item.status === "declined").length,
   }), [companies]);
 
-  const ownerOptions = useMemo(() => {
-    const owners = new Map<string, string>();
-    for (const item of companies) {
-      if (item.ownerId) owners.set(item.ownerId, item.ownerName ?? "Unbekannt");
-    }
-    return [
-      { value: "all" as const, label: "Alle" },
-      { value: "me" as const, label: "Ich" },
-      { value: "unassigned" as const, label: "Niemand" },
-      ...Array.from(owners, ([id, label]) => ({ value: `person:${id}` as OwnerFilter, label })),
-    ];
-  }, [companies]);
-
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase("de-DE");
-    return companies.filter((item) => {
-      if (filter === "open" && !(isOpen(item) && item.status !== "pledged")) return false;
-      if (filter === "pledged" && item.status !== "pledged" && item.status !== "paid") return false;
-      if (filter === "declined" && item.status !== "declined") return false;
-      if (ownerFilter === "me" && (!userId || item.ownerId !== userId)) return false;
-      if (ownerFilter === "unassigned" && item.ownerId !== null) return false;
-      if (ownerFilter.startsWith("person:") && item.ownerId !== ownerFilter.slice("person:".length)) return false;
-      const searchFields = [item.name, item.branch, item.contactName, item.contactEmail, item.contactPhone, item.ownerName ?? "", item.packageName ?? "", item.nextStep];
-      return !needle || searchFields.some((value) => value.toLocaleLowerCase("de-DE").includes(needle));
-    });
-  }, [companies, filter, ownerFilter, query, userId]);
+  const viewerId = data?.viewerId ?? "";
+  const filtered = useMemo(() => companies.filter((item) => {
+    if (filter === "open" && !(isOpen(item) && item.status !== "pledged")) return false;
+    if (filter === "pledged" && item.status !== "pledged" && item.status !== "paid") return false;
+    if (filter === "declined" && item.status !== "declined") return false;
+    return matchesCompany(item, filters, viewerId);
+  }), [companies, filter, filters, viewerId]);
 
   const visible = useMemo(
     () => [...filtered].sort((left, right) => compareCompanies(left, right, sort.key, sort.direction)),
@@ -126,12 +114,12 @@ export default function SponsoringCompaniesPage({ initialData }: { initialData: 
     }
   }
 
-  function sortHeader(key: SortKey, label: string, alignEnd = false, hideNarrow = false) {
+  function sortHeader(key: SortKey, label: string, alignEnd = false) {
     const active = sort.key === key;
     const nextDirection = active && sort.direction === "asc" ? "descending" : "ascending";
     const Icon = active ? (sort.direction === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
     return (
-      <th scope="col" data-align={alignEnd ? "end" : undefined} data-hide={hideNarrow ? "narrow" : undefined} aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}>
+      <th scope="col" data-align={alignEnd ? "end" : undefined} aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}>
         <Button
           variant="ghost"
           size="sm"
@@ -147,13 +135,16 @@ export default function SponsoringCompaniesPage({ initialData }: { initialData: 
     );
   }
 
+  const narrowed = filtering || filter !== "all";
+  const resetAll = () => { reset(); setFilter("all"); };
+
   return (
     <Page
       className="sponsor-companies-page"
       title="Firmen"
       eyebrow="Sponsoring"
       aria-busy={loading}
-      actions={(
+      actions={companies.length ? (
         <>
           {can("sponsoring:view") ? (
             <Button variant="secondary" onClick={() => { void downloadVisible(); }} disabled={loading || exporting || !visible.length} aria-busy={exporting}>
@@ -162,93 +153,118 @@ export default function SponsoringCompaniesPage({ initialData }: { initialData: 
           ) : null}
           {can("sponsoring:edit") ? <Button variant="primary" onClick={openNew}><Plus aria-hidden="true" /> Firma hinzufügen</Button> : null}
         </>
-      )}
+      ) : undefined}
     >
       {error ? <Alert tone="danger" action={<Button size="sm" onClick={() => { void reload(); }}>Erneut laden</Button>}>{error}</Alert> : null}
       {exportError ? <Alert tone="danger">{exportError}</Alert> : null}
 
-      <div className="ui-toolbar sponsor-companies-toolbar">
-        <label className="ui-input-wrap">
-          <Search aria-hidden="true" />
-          <input className="ui-input" aria-label="Firmen suchen" placeholder="Firma, Branche oder Person suchen …" value={query} onChange={(event) => setQuery(event.target.value)} />
-        </label>
-        <Tabs
-          label="Status filtern"
-          value={filter}
-          onChange={setFilter}
-          items={[
-            { value: "all", label: "Alle", count: counts.all },
-            { value: "open", label: "Offen", count: counts.open },
-            { value: "pledged", label: "Zugesagt", count: counts.pledged },
-            { value: "declined", label: "Abgesagt", count: counts.declined },
-          ]}
-        />
-        <Select<OwnerFilter>
-          value={ownerFilter}
-          onChange={setOwnerFilter}
-          options={ownerOptions}
-          aria-label="Zuständigkeit filtern"
-          variant="toolbar"
-        />
-      </div>
-      <p className="ui-label-muted" role="status" aria-live="polite">{visible.length} von {companies.length} {companies.length === 1 ? "Firma" : "Firmen"}</p>
+      {companies.length ? (
+        <>
+          <CompanyFilterBar companies={companies} viewerId={viewerId}>
+            <Select<SortChoice>
+              className="sponsor-companies-sort"
+              value={`${sort.key}:${sort.direction}`}
+              onChange={(value) => { const [key, direction] = value.split(":") as [SortKey, SortDirection]; setSort({ key, direction }); }}
+              options={sortChoices}
+              placeholder="Eigene Sortierung"
+              aria-label="Sortierung"
+              variant="toolbar"
+            />
+          </CompanyFilterBar>
+          <Tabs
+            label="Status filtern"
+            value={filter}
+            onChange={setFilter}
+            items={[
+              { value: "all", label: "Alle", count: counts.all },
+              { value: "open", label: "Offen", count: counts.open },
+              { value: "pledged", label: "Zugesagt", count: counts.pledged },
+              { value: "declined", label: "Abgesagt", count: counts.declined },
+            ]}
+          />
+          {narrowed ? (
+            <p className="sponsor-filter-note" role="status">
+              {visible.length} von {companies.length} {companies.length === 1 ? "Firma" : "Firmen"}
+              <Button size="sm" variant="ghost" onClick={resetAll}>Filter zurücksetzen</Button>
+            </p>
+          ) : null}
+        </>
+      ) : null}
 
       {loading && !data ? (
         <Card flush><SkeletonRows rows={5} label="Firmen werden geladen …" /></Card>
       ) : !companies.length ? (
         <Card>
-          <EmptyState title="Noch keine Firma" description="Trage Firmen ein, die ihr anfragen wollt." action={can("sponsoring:edit") ? <Button variant="primary" onClick={openNew}>Firma hinzufügen</Button> : undefined} />
+          <EmptyState title="Noch keine Firma" description="Trage Firmen ein, die ihr anfragen wollt. Der Name reicht, den Rest ergänzt ihr später." action={can("sponsoring:edit") ? <Button variant="primary" onClick={openNew}>Firma hinzufügen</Button> : undefined} />
         </Card>
       ) : !visible.length ? (
-        <Card><EmptyState size="sm" title="Nichts gefunden" description="Ändere die Suche oder den Filter." /></Card>
+        <Card><EmptyState size="sm" title="Nichts gefunden" description="Ändere die Suche oder den Filter." action={<Button onClick={resetAll}>Filter zurücksetzen</Button>} /></Card>
       ) : (
-        <Card flush clip>
-          <div className="ui-table-wrap">
-            <table className="ui-table ui-table-rows sponsor-companies-table" aria-label="Firmen">
-              <thead>
-                <tr>
-                  {sortHeader("name", "Firma")}
-                  {sortHeader("status", "Stand")}
-                  <th scope="col" data-hide="narrow">Paket</th>
-                  <th scope="col" data-hide="narrow">Zuständig</th>
-                  <th scope="col" data-hide="narrow">Letzter Kontakt</th>
-                  {sortHeader("nextStep", "Nächster Schritt", false, true)}
-                  {sortHeader("pledged", "Zugesagt", true)}
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((item) => {
-                  const late = item.nextStepOn && isOpen(item) && daysUntil(item.nextStepOn) < 0;
-                  return (
-                    <tr key={item.id}>
-                      <td>
-                        <button
-                          type="button"
-                          className="ui-cell-button sponsor-company-cell"
-                          title={item.name}
-                          onClick={() => openDetail(item.id)}
-                        >
-                          <b>{item.name}</b>
-                          <span className="ui-muted">{[item.branch, item.contactName].filter(Boolean).join(" · ") || "Keine Angaben"}</span>
-                        </button>
-                      </td>
-                      <td><StatusBadge status={item.status} /></td>
-                      <td data-hide="narrow">{item.packageName ?? "–"}</td>
-                      <td data-hide="narrow">{item.ownerName ?? <span className="ui-muted">Niemand</span>}</td>
-                      <td data-hide="narrow">{dateOrDash(item.lastContactOn)}</td>
-                      <td data-hide="narrow">
-                        {item.nextStep || item.nextStepOn ? (
-                          <span data-late={late || undefined}>{item.nextStep || "Termin"}{item.nextStepOn ? ` · ${dateOrDash(item.nextStepOn)}` : ""}</span>
-                        ) : "–"}
-                      </td>
-                      <td data-align="end">{euroOrDash(item.pledgedMinor)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        <div className="sponsor-companies-results">
+          <Card flush clip className="sponsor-companies-list">
+            <List>
+              {visible.map((item) => {
+                const late = Boolean(item.nextStepOn && isOpen(item) && daysUntil(item.nextStepOn) < 0);
+                const step = item.nextStep || item.nextStepOn ? `${item.nextStep || "Termin"}${item.nextStepOn ? ` · ${dateOrDash(item.nextStepOn)}` : ""}` : "";
+                return (
+                  <Row
+                    key={item.id}
+                    className="sponsor-company-row"
+                    title={item.name}
+                    subtitle={(
+                      <>
+                        <span>{[item.branch, item.ownerName ?? "Niemand zuständig"].filter(Boolean).join(" · ")}</span>
+                        {step ? <span className="sponsor-company-step" data-late={late || undefined}>{late ? "Überfällig: " : ""}{step}</span> : null}
+                      </>
+                    )}
+                    trailing={<>{item.pledgedMinor !== null ? <span className="ui-amount">{euroOrDash(item.pledgedMinor)}</span> : null}<StatusBadge status={item.status} /></>}
+                    onClick={() => openDetail(item.id)}
+                  />
+                );
+              })}
+            </List>
+          </Card>
+          <Card flush clip className="sponsor-companies-grid">
+            <div className="ui-table-wrap">
+              <table className="ui-table ui-table-rows sponsor-companies-table" aria-label="Firmen">
+                <thead>
+                  <tr>
+                    {sortHeader("name", "Firma")}
+                    {sortHeader("status", "Stand")}
+                    <th scope="col">Zuständig</th>
+                    <th scope="col">Letzter Kontakt</th>
+                    {sortHeader("nextStep", "Nächster Schritt")}
+                    {sortHeader("pledged", "Zugesagt", true)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.map((item) => {
+                    const late = item.nextStepOn && isOpen(item) && daysUntil(item.nextStepOn) < 0;
+                    return (
+                      <tr key={item.id}>
+                        <td>
+                          <button type="button" className="ui-cell-button sponsor-company-cell" title={item.name} onClick={() => openDetail(item.id)}>
+                            <b>{item.name}</b>
+                            <span className="ui-muted">{[item.branch, item.contactName, item.packageName].filter(Boolean).join(" · ") || "Keine Angaben"}</span>
+                          </button>
+                        </td>
+                        <td><StatusBadge status={item.status} /></td>
+                        <td>{item.ownerName ?? <span className="ui-muted">Niemand</span>}</td>
+                        <td>{dateOrDash(item.lastContactOn)}</td>
+                        <td>
+                          {item.nextStep || item.nextStepOn ? (
+                            <span data-late={late || undefined}>{item.nextStep || "Termin"}{item.nextStepOn ? ` · ${dateOrDash(item.nextStepOn)}` : ""}</span>
+                          ) : "–"}
+                        </td>
+                        <td data-align="end">{euroOrDash(item.pledgedMinor)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
       )}
       {dialogs}
     </Page>

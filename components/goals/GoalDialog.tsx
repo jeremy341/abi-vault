@@ -7,6 +7,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { createGoal, createGoalContribution } from "@/features/goals/actions/goals";
 import { getGoalMoney, removeGoalContribution, type GoalContributionItem, type OpenIncome } from "@/features/goals/actions/contributions";
 import { archiveGoal, updateGoal } from "@/features/goals/actions/goal-mutations";
+import { estimateGoal, estimateMonth } from "@/features/goals/pace";
 import { planGoal } from "@/lib/finance/goal-plan";
 import { parseEuroToMinor } from "@/lib/finance/money";
 import { formatEuro } from "@/lib/ledger/format";
@@ -44,6 +45,7 @@ export function GoalDialog({ goal, onClose, onChanged }: {
   const [title, setTitle] = useState(goal?.title ?? "");
   const [amount, setAmount] = useState(goal ? inputAmount(goal.targetMinor) : "");
   const [deadline, setDeadline] = useState(goal?.deadline ?? "");
+  const [forStudents, setForStudents] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [confirmArchive, setConfirmArchive] = useState(false);
@@ -84,6 +86,9 @@ export function GoalDialog({ goal, onClose, onChanged }: {
   const plan = planGoal({ targetMinor, savedMinor, deadline, today: todayIso() });
   const income = money?.incomes.find((item) => item.id === incomeId);
   const shareMinor = income ? minorOf(share) : 0;
+  const estimate = money
+    ? estimateGoal({ contributions: money.contributions.filter((item) => item.counts), remainingMinor: plan.remainingMinor, today: todayIso(), deadline })
+    : null;
 
   function chooseIncome(id: string) {
     setIncomeId(id);
@@ -154,7 +159,7 @@ export function GoalDialog({ goal, onClose, onChanged }: {
         if (!result.ok) throw new Error("update");
       } else {
         createKey.current ??= `goal-${crypto.randomUUID()}`;
-        const result = await createGoal({ title: title.trim(), description: null, targetAmount: amount, deadline, visibility: "private", idempotencyKey: createKey.current });
+        const result = await createGoal({ title: title.trim(), description: null, targetAmount: amount, deadline, visibility: forStudents ? "students" : "private", idempotencyKey: createKey.current });
         if (!result.success) throw new Error("create");
       }
       onChanged();
@@ -191,6 +196,12 @@ export function GoalDialog({ goal, onClose, onChanged }: {
       <form onSubmit={save} noValidate>
         <ModalBody className="ui-form">
           <GoalPlanCard title={title.trim()} targetMinor={targetMinor} savedMinor={savedMinor} pendingMinor={shareMinor} plan={plan} />
+          {estimate ? (
+            <p className="ui-hint">
+              Schätzung: Bei bisherigem Tempo (rund {formatEuro(estimate.perWeekMinor)} pro Woche) wäre das Ziel etwa im {estimateMonth(estimate)} erreicht
+              {estimate.beforeDeadline || !deadline ? "" : ", also nach der Frist"}. Grundlage: {estimate.count} zugeordnete Einnahmen seit dem {formatGermanDate(estimate.since)}.
+            </p>
+          ) : null}
 
           <Field label="Zielname">
             <input className="ui-input" placeholder="z. B. Abiball Location" maxLength={160} value={title} onChange={(event) => { setTitle(event.target.value); setError(""); }} />
@@ -225,6 +236,16 @@ export function GoalDialog({ goal, onClose, onChanged }: {
               </div>
             </div>
           </div>
+
+          {!goal ? (
+            <div className="ui-field">
+              <label className="ui-check">
+                <input type="checkbox" checked={forStudents} onChange={(event) => setForStudents(event.target.checked)} />
+                <span>Für Schülerinnen und Schüler sichtbar</span>
+              </label>
+              <p className="ui-hint">Sie sehen Name, Zielbetrag, Stand und Datum. Das lässt sich später nicht ändern.</p>
+            </div>
+          ) : null}
 
           {goal ? (
             <section className="ui-goal-money" aria-label="Geld zuordnen">

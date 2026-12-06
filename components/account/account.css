@@ -24,15 +24,15 @@
 .av-account-actions { margin-top: .25rem; padding: .25rem; border-radius: var(--r-card); background: var(--bg-surface); }
 .av-account-pending { display: block; min-height: 2rem; padding: .375rem .625rem; color: var(--text-muted); font-size: var(--fs-caption); }
 .av-account-error { margin: .25rem .625rem; color: var(--danger); font-size: var(--fs-caption); }
-.shell[data-presentation="tablet"] .av-account-trigger { width: 2.75rem; justify-content: center; padding: .375rem; }
-.shell[data-presentation="tablet"] .av-account-trigger :is(.av-account-label,.av-account-chevron) { display: none; }
-.shell[data-presentation="tablet"] .av-account-loading-label { display: none; }
-.shell[data-presentation="tablet"] .shell-foot > :is(.av-account-trigger,.ui-btn[data-icon="true"]) {
-  width: var(--h-control-lg);
-  min-width: var(--h-control-lg);
-  height: var(--h-control-lg);
-  min-height: var(--h-control-lg);
-}
+.av-account-local { display: flex; flex: 1; align-items: center; gap: .625rem; min-width: 0; min-height: 2.75rem; padding: .375rem .625rem; }
+.av-account-local .av-account-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.av-account-avatar svg { width: 1.125rem; height: 1.125rem; }
+.shell-foot > .av-account-trigger { flex: 1 1 auto; }
+.av-account-trigger .av-account-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Slim rail: the account is its avatar; the name stays for screen readers. */
+:root[data-sidebar="rail"] .shell-side :is(.av-account-trigger, .av-account-local) { position: relative; flex: 0 0 auto; width: 2.75rem; height: 2.75rem; min-height: 2.75rem; justify-content: center; padding: .375rem; }
+:root[data-sidebar="rail"] .shell-side :is(.av-account-trigger, .av-account-local) .av-account-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:root[data-sidebar="rail"] .shell-side :is(.av-account-chevron, .av-account-loading-label) { display: none; }
 .av-account-page { box-sizing: border-box; width: min(100%, 56rem); margin-inline: auto; padding: max(1.25rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(2rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
 .av-account-page > h1 { margin: 1rem 0 1.5rem; font-size: clamp(1.75rem,4vw,2.5rem); line-height: 1.1; font-weight: var(--w-semibold); letter-spacing: -.035em; }
 .av-account-back { margin-inline-start: -.625rem; color: var(--text-muted); font-size: var(--fs-callout); }

@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { Download, Printer, RotateCcw } from "lucide-react";
-import { Alert, Badge, Button, Card, EmptyState, Field, Page, Select, Section } from "@/components/kit";
+import { useRef, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight, Download, Printer, RotateCcw } from "lucide-react";
+import { Alert, Badge, Button, ButtonLink, EmptyState, Page, Select, Section } from "@/components/kit";
 import { LoadingStatus } from "@/components/ui/loading-state";
 import { formatEuro } from "@/lib/ledger/format";
 import { exportKassenberichtCsv, getKassenbericht } from "@/features/finance/report/actions";
-import type { KassenberichtResult, ReportOpenItem } from "@/features/finance/report/types";
+import type { KassenberichtResult, ReportOpenItem, ReportRegister } from "@/features/finance/report/types";
+import { currentBerlinMonth, previousMonth, shiftMonth, sumRegisters, type YearMonth } from "@/features/reports/month";
+import { downloadCsv as saveCsv } from "@/features/reports/download";
 
 const monthFormatter = new Intl.DateTimeFormat("de-DE", { month: "long", timeZone: "Europe/Berlin" });
 const dateFormatter = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Berlin" });
@@ -57,54 +59,108 @@ function openItemTone(item: ReportOpenItem["kind"]) {
   return item === "missing-receipt" || item === "invalid-receipt" ? "danger" : "warning";
 }
 
-function downloadFile(filename: string, content: string) {
-  const blob = new Blob([content], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+type SectionKey = "registers" | "categories" | "bookings" | "counts" | "open";
+
+const sectionId = (key: SectionKey) => `kassenbericht-${key}`;
+
+/**
+ * One part of the report. On screen its heading folds it away; the printed report always
+ * holds every part, because only a screen rule hides a folded body.
+ */
+function ReportSection({ id, title, count, open, onToggle, children }: {
+  id: SectionKey;
+  title: string;
+  count?: ReactNode;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div id={sectionId(id)} className="kassenbericht__anchor">
+      <Section
+        className="kassenbericht__section"
+        title={(
+          <button type="button" className="kassenbericht__toggle" aria-expanded={open} aria-controls={`${sectionId(id)}-body`} onClick={onToggle}>
+            <ChevronDown aria-hidden="true" />
+            {title}
+            {count !== undefined ? <span className="kassenbericht__count">{count}</span> : null}
+          </button>
+        )}
+      >
+        <div id={`${sectionId(id)}-body`} className="kassenbericht__body" data-folded={!open || undefined}>
+          {children}
+        </div>
+      </Section>
+    </div>
+  );
 }
+
+function RegisterRow({ label, register }: { label: string; register: Omit<ReportRegister, "id" | "name"> }) {
+  return (
+    <tr>
+      <th scope="row" data-label="Kasse">{label}</th>
+      <td data-label="Eröffnung" data-align="end">{formatEuro(register.openingMinor)}</td>
+      <td data-label="Einnahmen" data-align="end">{formatEuro(register.incomeMinor)}</td>
+      <td data-label="Ausgaben" data-align="end">{formatEuro(register.expensesMinor)}</td>
+      <td data-label="Überträge rein" data-align="end">{formatEuro(register.transfersInMinor)}</td>
+      <td data-label="Überträge raus" data-align="end">{formatEuro(register.transfersOutMinor)}</td>
+      <td data-label="Schluss" data-align="end"><strong>{formatEuro(register.closingMinor)}</strong></td>
+    </tr>
+  );
+}
+
+const ALL_OPEN: Record<SectionKey, boolean> = { registers: true, categories: true, bookings: true, counts: true, open: true };
 
 export function Kassenbericht({ initialResult }: { initialResult: KassenberichtResult }) {
   const [result, setResult] = useState(initialResult);
-  const [year, setYear] = useState(String(initialResult.ok ? initialResult.report.period.year : new Date().getFullYear()));
-  const [month, setMonth] = useState(String(initialResult.ok ? initialResult.report.period.month : new Date().getMonth() + 1));
+  const [selected, setSelected] = useState<YearMonth>(() => (initialResult.ok ? initialResult.report.period : currentBerlinMonth()));
   const [loading, setLoading] = useState(false);
   const [csvLoading, setCsvLoading] = useState(false);
   const [csvError, setCsvError] = useState("");
   const [error, setError] = useState(initialResult.ok ? "" : errorText[initialResult.error]);
+  const [openSections, setOpenSections] = useState(ALL_OPEN);
+  /* Only the answer to the latest choice counts. */
+  const request = useRef(0);
   const report = result.ok ? result.report : null;
-  const yearOptions = (result.ok ? [...new Set(result.periods.map((period) => period.year))] : [Number(year)])
-    .sort((left, right) => right - left)
-    .map((value) => ({ value: String(value), label: String(value) }));
+  const today = currentBerlinMonth();
+  const years = new Set([today.year, selected.year, ...(result.ok ? result.periods.map((period) => period.year) : [])]);
+  const yearOptions = [...years].sort((left, right) => right - left).map((value) => ({ value: String(value), label: String(value) }));
   const monthOptions = Array.from({ length: 12 }, (_, index) => ({ value: String(index + 1), label: monthName(index + 1) }));
+  const quick = [
+    { label: "Dieser Monat", value: today },
+    { label: "Vormonat", value: previousMonth(today) },
+  ];
+  const isSelected = (value: YearMonth) => value.year === selected.year && value.month === selected.month;
+  const atLatest = selected.year > today.year || (selected.year === today.year && selected.month >= today.month);
 
-  async function reloadReport() {
+  async function show(next: YearMonth) {
+    const ticket = ++request.current;
+    setSelected({ year: next.year, month: next.month });
     setLoading(true);
     setCsvError("");
     try {
-      const next = await getKassenbericht({ year: Number(year), month: Number(month) });
-      setResult(next);
-      setError(next.ok ? "" : errorText[next.error]);
+      const answer = await getKassenbericht({ year: next.year, month: next.month });
+      if (ticket !== request.current) return;
+      if (answer.ok) setResult(answer);
+      setError(answer.ok ? "" : errorText[answer.error]);
     } catch {
-      setError(errorText.DATABASE_ERROR);
+      if (ticket === request.current) setError(errorText.DATABASE_ERROR);
     } finally {
-      setLoading(false);
+      if (ticket === request.current) setLoading(false);
     }
   }
 
-  async function downloadCsv() {
+  async function downloadReportCsv() {
+    if (!report) return;
     setCsvLoading(true);
     setCsvError("");
     try {
-      const csv = await exportKassenberichtCsv({ year: Number(year), month: Number(month) });
+      const csv = await exportKassenberichtCsv({ year: report.period.year, month: report.period.month });
       if (!csv.ok) {
         setCsvError(errorText[csv.error]);
         return;
       }
-      downloadFile(csv.filename, csv.content);
+      saveCsv(csv.filename, csv.content);
     } catch {
       setCsvError("Die CSV-Datei konnte nicht erstellt werden.");
     } finally {
@@ -112,11 +168,29 @@ export function Kassenbericht({ initialResult }: { initialResult: KassenberichtR
     }
   }
 
+  function toggle(key: SectionKey) {
+    setOpenSections((current) => ({ ...current, [key]: !current[key] }));
+  }
+
+  function jump(key: SectionKey) {
+    setOpenSections((current) => ({ ...current, [key]: true }));
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.requestAnimationFrame(() => document.getElementById(sectionId(key))?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" }));
+  }
+
+  const anyOpen = Object.values(openSections).some(Boolean);
+  const contents: Array<{ key: SectionKey; label: string; count?: number }> = report ? [
+    { key: "registers", label: "Kassen", count: report.registers.length },
+    { key: "categories", label: "Kategorien" },
+    { key: "bookings", label: "Buchungen", count: report.bookings.length },
+    { key: "counts", label: "Kassenstürze", count: report.cashCounts.length },
+    { key: "open", label: "Offene Punkte", count: report.openItems.length },
+  ] : [];
+
   return (
     <Page
       title="Kassenbericht"
-      eyebrow="Berichte"
-      description="Druckfertige Übersicht für Schule und Kassenprüfung."
+      description="Druckfertig für Schule und Kassenprüfung."
       className="kassenbericht"
       aria-busy={loading || csvLoading}
       actions={(
@@ -124,7 +198,7 @@ export function Kassenbericht({ initialResult }: { initialResult: KassenberichtR
           <Button variant="primary" onClick={() => window.print()} disabled={!report || loading}>
             <Printer aria-hidden="true" /> Drucken oder als PDF speichern
           </Button>
-          <Button onClick={() => { void downloadCsv(); }} disabled={!report || loading || csvLoading}>
+          <Button onClick={() => { void downloadReportCsv(); }} disabled={!report || loading || csvLoading}>
             <Download aria-hidden="true" /> Buchungen als CSV
           </Button>
         </div>
@@ -132,25 +206,29 @@ export function Kassenbericht({ initialResult }: { initialResult: KassenberichtR
     >
       <LoadingStatus loading={loading} label="Kassenbericht wird geladen…" />
       {error ? (
-        <Alert tone="danger" action={<Button size="sm" onClick={() => { void reloadReport(); }}><RotateCcw aria-hidden="true" /> Erneut laden</Button>}>
+        <Alert tone="danger" action={<Button size="sm" onClick={() => { void show(selected); }}><RotateCcw aria-hidden="true" /> Erneut laden</Button>}>
           {error}
         </Alert>
       ) : null}
       {csvError ? <Alert tone="danger">{csvError}</Alert> : null}
 
-      <Card title="Zeitraum auswählen" className="kassenbericht__period-selector">
-        <div className="kassenbericht__period-controls">
-          <Field label="Jahr">
-            <Select value={year} onChange={setYear} options={yearOptions} aria-label="Jahr" />
-          </Field>
-          <Field label="Monat">
-            <Select value={month} onChange={setMonth} options={monthOptions} aria-label="Monat" />
-          </Field>
-          <Button variant="secondary" onClick={() => { void reloadReport(); }} disabled={loading}>
-            Zeitraum anzeigen
-          </Button>
+      <div className="kassenbericht__period" role="group" aria-label="Zeitraum">
+        <div className="kassenbericht__stepper">
+          <Button iconOnly aria-label="Voriger Monat" onClick={() => { void show(shiftMonth(selected, -1)); }}><ChevronLeft aria-hidden="true" /></Button>
+          <div className="kassenbericht__month">
+            <Select value={String(selected.month)} onChange={(value) => { void show({ ...selected, month: Number(value) }); }} options={monthOptions} aria-label="Monat" />
+          </div>
+          <div className="kassenbericht__year">
+            <Select value={String(selected.year)} onChange={(value) => { void show({ ...selected, year: Number(value) }); }} options={yearOptions} aria-label="Jahr" />
+          </div>
+          <Button iconOnly aria-label="Nächster Monat" disabled={atLatest} onClick={() => { void show(shiftMonth(selected, 1)); }}><ChevronRight aria-hidden="true" /></Button>
         </div>
-      </Card>
+        <div className="ui-chips">
+          {quick.map((item) => (
+            <button type="button" key={item.label} aria-pressed={isSelected(item.value)} onClick={() => { void show(item.value); }}>{item.label}</button>
+          ))}
+        </div>
+      </div>
 
       {report ? (
         <>
@@ -161,17 +239,35 @@ export function Kassenbericht({ initialResult }: { initialResult: KassenberichtR
           </section>
 
           {report.period.status === "open" ? (
-            <Alert tone="warning" className="kassenbericht__period-status">
+            <Alert tone="warning" className="ui-alert kassenbericht__period-status">
               <strong>Vorläufig, Zeitraum noch offen.</strong> Dieser Bericht ist eine Momentaufnahme und kann sich bis zum Sperren des Zeitraums ändern.
             </Alert>
           ) : (
-            <Alert className="kassenbericht__period-status">
+            <Alert className="ui-alert kassenbericht__period-status">
               <strong>Zeitraum gesperrt.</strong> {report.period.lockedBy ? `Gesperrt von ${report.period.lockedBy}` : "Keine sperrende Person hinterlegt"} · {formatDateTime(report.period.lockedAt)}
               {report.period.lockReason ? ` · ${report.period.lockReason}` : ""}
             </Alert>
           )}
 
-          <Section title="Kassenbewegungen" count={`${report.registers.length} ${report.registers.length === 1 ? "Kasse" : "Kassen"}`} className="kassenbericht__section">
+          <nav className="kassenbericht__contents" aria-label="Inhalt des Berichts">
+            <ul>
+              {contents.map((item) => (
+                <li key={item.key}>
+                  <button type="button" onClick={() => jump(item.key)}>
+                    {item.label}
+                    {item.count !== undefined ? <span>{item.count}</span> : null}
+                  </button>
+                </li>
+              ))}
+              <li>
+                <button type="button" data-quiet="true" onClick={() => setOpenSections(Object.fromEntries(contents.map((item) => [item.key, !anyOpen])) as Record<SectionKey, boolean>)}>
+                  {anyOpen ? "Alle einklappen" : "Alle ausklappen"}
+                </button>
+              </li>
+            </ul>
+          </nav>
+
+          <ReportSection id="registers" title="Kassenbewegungen" count={`${report.registers.length} ${report.registers.length === 1 ? "Kasse" : "Kassen"}`} open={openSections.registers} onToggle={() => toggle("registers")}>
             {report.registers.length ? (
               <div className="kassenbericht__table-wrap">
                 <table className="kassenbericht__table kassenbericht__register-table">
@@ -180,21 +276,16 @@ export function Kassenbericht({ initialResult }: { initialResult: KassenberichtR
                     <th scope="col">Kasse</th><th scope="col" data-align="end">Eröffnung</th><th scope="col" data-align="end">Einnahmen</th>
                     <th scope="col" data-align="end">Ausgaben</th><th scope="col" data-align="end">Überträge rein</th><th scope="col" data-align="end">Überträge raus</th><th scope="col" data-align="end">Schluss</th>
                   </tr></thead>
-                  <tbody>{report.registers.map((register) => <tr key={register.id}>
-                    <th scope="row" data-label="Kasse">{register.name}</th>
-                    <td data-label="Eröffnung" data-align="end">{formatEuro(register.openingMinor)}</td>
-                    <td data-label="Einnahmen" data-align="end">{formatEuro(register.incomeMinor)}</td>
-                    <td data-label="Ausgaben" data-align="end">{formatEuro(register.expensesMinor)}</td>
-                    <td data-label="Überträge rein" data-align="end">{formatEuro(register.transfersInMinor)}</td>
-                    <td data-label="Überträge raus" data-align="end">{formatEuro(register.transfersOutMinor)}</td>
-                    <td data-label="Schluss" data-align="end"><strong>{formatEuro(register.closingMinor)}</strong></td>
-                  </tr>)}</tbody>
+                  <tbody>
+                    {report.registers.map((register) => <RegisterRow key={register.id} label={register.name} register={register} />)}
+                    {report.registers.length > 1 ? <RegisterRow label="Alle Kassen" register={sumRegisters(report.registers)} /> : null}
+                  </tbody>
                 </table>
               </div>
-            ) : <EmptyState size="sm" title="Keine aktive Kasse" description="Für diesen Zeitraum ist keine aktive Kasse vorhanden." />}
-          </Section>
+            ) : <EmptyState size="sm" title="Keine aktive Kasse" description="Lege unter Kassen eine Kasse an, dann erscheinen hier ihre Bewegungen." action={<ButtonLink size="sm" href="/dashboard/funds">Zu den Kassen</ButtonLink>} />}
+          </ReportSection>
 
-          <Section title="Summen nach Kategorie" className="kassenbericht__section">
+          <ReportSection id="categories" title="Summen nach Kategorie" open={openSections.categories} onToggle={() => toggle("categories")}>
             {report.categoryTotals.length ? (
               <div className="kassenbericht__table-wrap">
                 <table className="kassenbericht__table kassenbericht__category-table">
@@ -208,9 +299,9 @@ export function Kassenbericht({ initialResult }: { initialResult: KassenberichtR
                 </table>
               </div>
             ) : <EmptyState size="sm" title="Keine Buchungen nach Kategorie" />}
-          </Section>
+          </ReportSection>
 
-          <Section title="Buchungen" count={report.bookings.length} className="kassenbericht__section">
+          <ReportSection id="bookings" title="Buchungen" count={report.bookings.length} open={openSections.bookings} onToggle={() => toggle("bookings")}>
             {report.bookings.length ? (
               <div className="kassenbericht__table-wrap">
                 <table className="kassenbericht__table kassenbericht__bookings-table">
@@ -230,10 +321,10 @@ export function Kassenbericht({ initialResult }: { initialResult: KassenberichtR
                   </tr>)}</tbody>
                 </table>
               </div>
-            ) : <EmptyState size="sm" title="Keine Buchungen in diesem Zeitraum" description="Sobald Buchungen erfasst wurden, erscheinen sie hier vollständig und prüfbar." />}
-          </Section>
+            ) : <EmptyState size="sm" title="Keine Buchungen in diesem Zeitraum" description="Wähle oben einen anderen Monat oder erfasse eine Buchung." action={<ButtonLink size="sm" href="/dashboard/transactions">Zu den Transaktionen</ButtonLink>} />}
+          </ReportSection>
 
-          <Section title="Kassenstürze" count={report.cashCounts.length} className="kassenbericht__section">
+          <ReportSection id="counts" title="Kassenstürze" count={report.cashCounts.length} open={openSections.counts} onToggle={() => toggle("counts")}>
             {report.cashCounts.length ? (
               <div className="kassenbericht__table-wrap">
                 <table className="kassenbericht__table kassenbericht__counts-table">
@@ -246,28 +337,30 @@ export function Kassenbericht({ initialResult }: { initialResult: KassenberichtR
                     <td data-label="Buch" data-align="end">{formatEuro(count.bookMinor)}</td>
                     <td data-label="Differenz" data-align="end"><strong>{formatEuro(count.differenceMinor)}</strong></td>
                     <td data-label="Erfasst von">{count.countedBy}</td>
-                    <td data-label="Bestätigung">{report.cashCountConfirmationAvailable ? count.confirmedBy ? `Bestätigt von ${count.confirmedBy}` : "Noch nicht bestätigt" : "Angaben noch nicht verfügbar"}</td>
+                    <td data-label="Bestätigung">{report.cashCountConfirmationAvailable ? count.confirmedBy ? `Bestätigt von ${count.confirmedBy}` : "Noch nicht bestätigt" : "Nicht verfügbar"}</td>
                   </tr>)}</tbody>
                 </table>
-                {!report.cashCountConfirmationAvailable ? <p className="kassenbericht__note">Bestätigungsangaben erscheinen, sobald die Spalte „confirmed_by“ in der Datenbank bereitsteht.</p> : null}
               </div>
-            ) : <EmptyState size="sm" title="Keine Kassenstürze in diesem Zeitraum" />}
-          </Section>
+            ) : <EmptyState size="sm" title="Keine Kassenstürze in diesem Zeitraum" description="Zählt eine Kasse unter Kassen, dann steht der Kassensturz im Bericht." action={<ButtonLink size="sm" href="/dashboard/funds">Zu den Kassen</ButtonLink>} />}
+          </ReportSection>
 
-          <Section title="Offene Punkte" count={report.openItems.length} className="kassenbericht__section">
+          <ReportSection id="open" title="Offene Punkte" count={report.openItems.length} open={openSections.open} onToggle={() => toggle("open")}>
             {report.openItems.length ? (
-              <ul className="kassenbericht__open-list">
-                {report.openItems.map((item) => <li key={`${item.kind}-${item.id}`}>
-                  <Badge tone={openItemTone(item.kind)}>{openItemLabel(item)}</Badge>
-                  <div className="kassenbericht__open-copy">
-                    <strong>{item.title}</strong>
-                    <span>{item.detail}</span>
-                    <small>{formatDate(item.date)} · {item.register}{item.amountMinor === null ? "" : ` · ${formatEuro(item.amountMinor)}`}</small>
-                  </div>
-                </li>)}
-              </ul>
+              <>
+                <ul className="kassenbericht__open-list">
+                  {report.openItems.map((item) => <li key={`${item.kind}-${item.id}`}>
+                    <Badge tone={openItemTone(item.kind)}>{openItemLabel(item)}</Badge>
+                    <div className="kassenbericht__open-copy">
+                      <strong>{item.title}</strong>
+                      <span>{item.detail}</span>
+                      <small>{formatDate(item.date)} · {item.register}{item.amountMinor === null ? "" : ` · ${formatEuro(item.amountMinor)}`}</small>
+                    </div>
+                  </li>)}
+                </ul>
+                <div className="kassenbericht__next"><ButtonLink size="sm" href="/dashboard/receipts">Zu den Belegen</ButtonLink></div>
+              </>
             ) : <EmptyState size="sm" title="Keine offenen Belegpunkte" description="Für diesen Zeitraum sind keine ausstehenden oder fehlenden Belege vermerkt." />}
-          </Section>
+          </ReportSection>
 
           <section className="kassenbericht__signatures" aria-label="Unterschriften">
             <div><span className="kassenbericht__signature-line" /><strong>Kassenwart</strong><span>Datum: ____ . ____ . ________</span></div>

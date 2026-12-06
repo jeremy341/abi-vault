@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Alert, Button, Card, Field, Select } from "@/components/kit";
+import { Alert, Button, Card, Field, SkeletonRows } from "@/components/kit";
 import { LoadingStatus } from "@/components/ui/loading-state";
 import { getFinanceControls, saveFinanceControls, type FinanceControlSettings } from "@/features/finance/actions/controls";
 import { useAccess } from "@/components/auth/AccessProvider";
@@ -77,6 +77,11 @@ export function FinanceControlsCard() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editable || saving) return;
+    const days = Number(reminderDays);
+    if (!Number.isInteger(days) || days < 1 || days > 90) {
+      setStatus("Bitte 1 bis 90 Tage eingeben.");
+      return;
+    }
     setSaving(true);
     setStatus("");
     try {
@@ -84,10 +89,10 @@ export function FinanceControlsCard() {
         fourEyes,
         receiptRequiredAboveEuro: receiptEnabled ? receiptEuro : null,
         cashCountConfirmAboveEuro: cashCountEnabled ? cashCountEuro : null,
-        receiptReminderDays: Number(reminderDays),
+        receiptReminderDays: days,
       });
-      setStatus(result.success ? "Kontrollen gespeichert." : "Die Kontrollen konnten nicht gespeichert werden.");
       if (result.success) await loadControls();
+      setStatus(result.success ? "Kontrollen gespeichert." : result.error.message);
     } catch {
       setStatus("Die Kontrollen konnten nicht gespeichert werden.");
     } finally {
@@ -95,84 +100,58 @@ export function FinanceControlsCard() {
     }
   }
 
+  const locked = loading || !editable;
+  const toggle = (title: string, text: string, checked: boolean, apply: (value: boolean) => void) => (
+    <label className="admin-control-toggle">
+      <span className="ui-role">
+        <b>{title}</b>
+        <span className="ui-muted">{text}</span>
+      </span>
+      <input type="checkbox" role="switch" className="ui-switch" checked={checked} disabled={locked} onChange={(event) => { apply(event.target.checked); setStatus(""); }} />
+    </label>
+  );
+  const amount = (label: string, value: string, apply: (value: string) => void, placeholder: string) => (
+    <Field label={label} className="admin-control-value">
+      <input className="ui-input ui-input-on-card" inputMode="decimal" autoComplete="off" placeholder={placeholder} value={value} disabled={locked} onChange={(event) => { apply(event.target.value); setStatus(""); }} />
+    </Field>
+  );
+
   return (
-    <Card title="Kontrollen" description={editable ? "Lege fest, wann eine zweite Person gebraucht wird." : "Die Kontrollen sind für dich nur lesbar."}>
+    <Card title="Finanzkontrollen" description={editable ? "Wann ein Beleg Pflicht ist und wann eine zweite Person gebraucht wird." : "Nur Administratoren ändern diese Regeln."}>
       <LoadingStatus loading={loading} label="Kontrollen werden geladen…" />
       {loadError ? (
         <Alert tone="danger" action={<Button size="sm" onClick={() => { void loadControls(); }}>Erneut laden</Button>}>
           {loadError}
         </Alert>
       ) : null}
+      {loading ? <SkeletonRows rows={4} label="Kontrollen werden geladen…" /> : null}
       {!loadError && !loading ? (
-        <form className="finance-controls-form" onSubmit={(event) => { void submit(event); }} aria-busy={loading || saving}>
-          <label className="finance-control-setting">
-            <span className="finance-control-copy">
-              <b>Vier-Augen-Prinzip</b>
-              <span>Wer einen Beleg hochgeladen oder die Buchung angelegt hat, kann ihn nicht selbst freigeben, solange eine zweite prüfberechtigte Person verfügbar ist.</span>
-            </span>
-            <input type="checkbox" role="switch" className="ui-switch" checked={fourEyes} disabled={loading || !editable} onChange={(event) => { setFourEyes(event.target.checked); setStatus(""); }} />
-          </label>
-
-          <div className="finance-control-setting finance-control-field">
-            <span className="finance-control-copy">
-              <b>Belegpflicht</b>
-              <span>Ausgaben über diesem Betrag brauchen einen geprüften Beleg. „Aus“ schaltet die Pflicht ab.</span>
-            </span>
-            <div className="finance-control-inputs">
-              <Field label="Belege ab">
-                <Select
-                  aria-label="Belege ab"
-                  value={receiptEnabled ? "amount" : "off"}
-                  disabled={loading || !editable}
-                  onChange={(value) => { setReceiptEnabled(value === "amount"); setStatus(""); }}
-                  options={[{ value: "amount", label: "Schwellenwert" }, { value: "off", label: "Aus" }]}
-                />
-              </Field>
-              {receiptEnabled ? (
-                <Field label="Betrag in Euro">
-                  <input className="ui-input" inputMode="decimal" autoComplete="off" placeholder="25,00" value={receiptEuro} disabled={loading || !editable} onChange={(event) => { setReceiptEuro(event.target.value); setStatus(""); }} />
-                </Field>
-              ) : null}
-            </div>
+        <form className="admin-controls" onSubmit={(event) => { void submit(event); }} aria-busy={saving} noValidate>
+          <div className="admin-control">
+            {toggle("Vier-Augen-Prinzip", "Eigene Belege und Buchungen gibt eine zweite prüfberechtigte Person frei, solange es eine gibt.", fourEyes, setFourEyes)}
           </div>
-
-          <div className="finance-control-setting finance-control-field">
-            <span className="finance-control-copy">
-              <b>Kassenbestätigung</b>
-              <span>Bei einer Abweichung oder einem Kassenbestand über diesem Betrag muss eine zweite Person bestätigen. „Aus“ schaltet die Schwelle ab.</span>
-            </span>
-            <div className="finance-control-inputs">
-              <Field label="Bestätigung ab">
-                <Select
-                  aria-label="Bestätigung ab"
-                  value={cashCountEnabled ? "amount" : "off"}
-                  disabled={loading || !editable}
-                  onChange={(value) => { setCashCountEnabled(value === "amount"); setStatus(""); }}
-                  options={[{ value: "amount", label: "Schwellenwert" }, { value: "off", label: "Aus" }]}
-                />
-              </Field>
-              {cashCountEnabled ? (
-                <Field label="Betrag in Euro">
-                  <input className="ui-input" inputMode="decimal" autoComplete="off" placeholder="50,00" value={cashCountEuro} disabled={loading || !editable} onChange={(event) => { setCashCountEuro(event.target.value); setStatus(""); }} />
-                </Field>
-              ) : null}
-            </div>
+          <div className="admin-control">
+            {toggle("Belegpflicht", "Ausgaben ab dem Betrag brauchen einen geprüften Beleg.", receiptEnabled, setReceiptEnabled)}
+            {receiptEnabled ? amount("Beleg ab (Euro)", receiptEuro, setReceiptEuro, "25,00") : null}
           </div>
-
-          <div className="finance-control-setting finance-control-field">
-            <span className="finance-control-copy">
-              <b>Erinnerung bei fehlendem Beleg</b>
-              <span>Nach dieser Anzahl Tagen erscheint der Hinweis „Beleg fehlt seit … Tagen“ in Abi Vault. Es wird keine E-Mail verschickt.</span>
+          <div className="admin-control">
+            {toggle("Kassenbestätigung", "Bei einer Abweichung oder einem Bestand über dem Betrag bestätigt eine zweite Person den Kassensturz.", cashCountEnabled, setCashCountEnabled)}
+            {cashCountEnabled ? amount("Bestätigung ab (Euro)", cashCountEuro, setCashCountEuro, "50,00") : null}
+          </div>
+          <div className="admin-control">
+            <span className="ui-role">
+              <b>Hinweis bei fehlendem Beleg</b>
+              <span className="ui-muted">Erscheint nach dieser Zeit in Abi Vault. Es wird keine E-Mail verschickt.</span>
             </span>
-            <Field label="Tage bis zum Hinweis">
-              <input className="ui-input finance-control-days" type="number" min={1} max={90} step={1} inputMode="numeric" value={reminderDays} disabled={loading || !editable} onChange={(event) => { setReminderDays(event.target.value); setStatus(""); }} />
+            <Field label="Nach Tagen (1 bis 90)" className="admin-control-value">
+              <input className="ui-input ui-input-on-card" inputMode="numeric" autoComplete="off" maxLength={2} value={reminderDays} disabled={locked} onChange={(event) => { setReminderDays(event.target.value.replace(/\D/g, "")); setStatus(""); }} />
             </Field>
           </div>
 
           {editable ? (
-            <div className="finance-control-actions">
-              <span role="status" aria-live="polite">{status}</span>
-              <Button type="submit" variant="primary" disabled={loading || saving} aria-busy={saving}>
+            <div className="ui-form-actions">
+              <span className="ui-card-foot-hint" role="status" aria-live="polite">{status}</span>
+              <Button type="submit" variant="primary" disabled={saving} aria-busy={saving}>
                 {saving ? "Wird gespeichert …" : "Kontrollen speichern"}
               </Button>
             </div>

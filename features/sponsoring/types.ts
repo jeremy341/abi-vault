@@ -58,6 +58,8 @@ export type SponsorTeamMember = {
 };
 
 export type SponsoringData = {
+  /** The signed-in person, so screens can offer "Meine". */
+  viewerId: string;
   companies: SponsorCompany[];
   activities: SponsorActivity[];
   packages: SponsorPackage[];

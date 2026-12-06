@@ -1,102 +1,80 @@
-import Link from "next/link";
-import { Card, EmptyState, Facts, Hero, Page } from "@/components/kit";
+import { Card, List, Metric, Metrics, Row, Status } from "@/components/kit";
 import { AuditError } from "@/components/audit/AuditError";
-import { AuditTabs } from "@/components/audit/AuditTabs";
-import { formatAuditAction, formatAuditDate, formatAuditMoney, formatAuditTableName } from "@/features/audit/format";
-import { getAuditOverview, listAuditLog } from "@/features/audit/actions";
+import { AuditPage } from "@/components/audit/AuditPage";
+import { AuditPrintSheet } from "@/components/audit/AuditPrintSheet";
+import { getAuditOverview, listAuditCashCounts } from "@/features/audit/actions";
+import { buildAuditChecklist } from "@/features/audit/checklist";
+import { formatAuditDate, formatAuditMoney } from "@/features/audit/format";
+import { getOverdueMonthCount } from "@/features/audit/overdue";
+import { getReceiptThreshold } from "@/features/audit/threshold";
+
+const number = (value: number) => value.toLocaleString("de-DE");
 
 export default async function AuditOverviewPage() {
-  const [overviewResult, logResult] = await Promise.all([
+  const [overviewResult, cashResult, receiptThreshold, overdueMonths] = await Promise.all([
     getAuditOverview(),
-    listAuditLog({ limit: 5 }),
+    listAuditCashCounts(),
+    getReceiptThreshold(),
+    getOverdueMonthCount(),
   ]);
+  const description = "Nur lesen. Bankverbindungen, Kontostände und unbestätigte Importe erscheinen hier nicht.";
+
+  if (!overviewResult.ok) {
+    return <AuditPage description={description}><AuditError>Die Prüfdaten konnten nicht geladen werden.</AuditError></AuditPage>;
+  }
+
+  const overview = overviewResult.item;
+  const checks = buildAuditChecklist(overview, { receiptThreshold, overdueMonths });
+  const unsettled = checks.filter((check) => check.state !== "clear").length;
+  const figures = [
+    { label: "Buchungen", value: number(overview.bookingsCount) },
+    { label: "Einnahmen", value: formatAuditMoney(overview.incomeTotalMinor) },
+    { label: "Ausgaben", value: formatAuditMoney(overview.expenseTotalMinor) },
+    { label: "Belege freigegeben", value: number(overview.approvedReceiptsCount), detail: `${number(overview.rejectedReceiptsCount)} abgelehnt` },
+    { label: "Kassenstürze", value: number(overview.cashCountsCount) },
+    { label: "Monate abgeschlossen", value: number(overview.lockedPeriodsCount), detail: `von ${number(overview.lockedPeriodsCount + overview.openPeriodsCount)}` },
+  ];
+  const differences = cashResult.ok
+    ? cashResult.items.filter((item) => BigInt(item.differenceMinor) !== BigInt(0)).map((item) => ({
+        id: item.id,
+        when: formatAuditDate(item.countedAt, true),
+        wallet: item.walletName,
+        difference: formatAuditMoney(item.differenceMinor),
+        person: item.countedByName,
+      }))
+    : [];
 
   return (
-    <Page
-      title="Prüfung"
-      eyebrow="Finanzen · Kassenprüfung"
-      description="Ein transparenter Blick auf Buchungen, Belege, Kassenstürze und Änderungen. Hier lässt sich nichts bearbeiten. Bankverbindungen, Kontostände und unbestätigte Importe werden nicht angezeigt."
+    <AuditPage
+      description={description}
+      actions={
+        <AuditPrintSheet
+          createdOn={formatAuditDate(new Date().toISOString(), true)}
+          figures={figures.map(({ label, value, detail }) => ({ label, value: detail ? `${value} (${detail})` : value }))}
+          checks={checks}
+          differences={differences}
+        />
+      }
     >
-      <AuditTabs active="overview" />
-      {!overviewResult.ok ? (
-        <AuditError>Die Prüfdaten konnten nicht geladen werden.</AuditError>
-      ) : (
-        <>
-          <Hero
-            label="Nachvollziehbare Buchungen"
-            value={overviewResult.item.bookingsCount.toLocaleString("de-DE")}
-            facts={[
-              { label: "Einnahmen", value: formatAuditMoney(overviewResult.item.incomeTotalMinor), detail: "Aktive Buchungen" },
-              { label: "Ausgaben", value: formatAuditMoney(overviewResult.item.expenseTotalMinor), detail: "Aktive Buchungen" },
-              { label: "Belege offen", value: overviewResult.item.pendingReceiptsCount.toLocaleString("de-DE"), href: "/dashboard/audit/receipts" },
-            ]}
-          />
+      <Card title="Prüfpunkte" count={unsettled ? `${unsettled} offen` : "alle in Ordnung"} flush clip>
+        <List>
+          {checks.map((check) => (
+            <Row
+              key={check.id}
+              className="ui-row-wrap audit-check"
+              href={check.href}
+              title={check.title}
+              subtitle={check.detail}
+              trailing={check.state === "clear" ? <span className="ui-label-muted">{check.result}</span> : <Status tone="warning">{check.result}</Status>}
+            />
+          ))}
+        </List>
+      </Card>
 
-          <div className="audit-overview-grid">
-            <Card title="Was zuerst auffällt" description="Hinweise für den Einstieg in die Prüfung.">
-              <ul className="audit-issue-list">
-                <li>
-                  <Link href="/dashboard/audit/transactions">
-                    <span>Ausgaben ohne freigegebenen Beleg (ab Beleggrenze)</span>
-                    <span className="audit-issue-value">{overviewResult.item.bookingsWithoutApprovedReceiptCount.toLocaleString("de-DE")}</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/dashboard/audit/cash">
-                    <span>Kassenstürze mit Abweichung</span>
-                    <span className="audit-issue-value">{overviewResult.item.cashCountDifferencesCount.toLocaleString("de-DE")}</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/dashboard/audit/receipts">
-                    <span>Belege, die die hochladende Person selbst freigegeben hat</span>
-                    <span className="audit-issue-value">{overviewResult.item.samePersonApprovalsCount.toLocaleString("de-DE")}</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/dashboard/audit/transactions">
-                    <span>Offene Zeiträume</span>
-                    <span className="audit-issue-value">{overviewResult.item.openPeriodsCount.toLocaleString("de-DE")}</span>
-                  </Link>
-                </li>
-              </ul>
-            </Card>
-
-            <Card title="Prüfbestand" description="Zähler beziehen sich auf die aktuelle Klasse.">
-              <Facts items={[
-                { label: "Buchungen", value: overviewResult.item.bookingsCount.toLocaleString("de-DE") },
-                { label: "Belege freigegeben", value: overviewResult.item.approvedReceiptsCount.toLocaleString("de-DE") },
-                { label: "Belege abgelehnt", value: overviewResult.item.rejectedReceiptsCount.toLocaleString("de-DE") },
-                { label: "Kassenstürze", value: overviewResult.item.cashCountsCount.toLocaleString("de-DE") },
-                { label: "Zeiträume abgeschlossen", value: overviewResult.item.lockedPeriodsCount.toLocaleString("de-DE") },
-              ]} />
-            </Card>
-
-            <Card
-              title="Letzte Änderungen"
-              description="Das Prüfprotokoll zeigt Ereignisse ohne private Zeileninhalte."
-              actions={<Link href="/dashboard/audit/log">Alle ansehen</Link>}
-              className="audit-overview-wide"
-            >
-              {!logResult.ok ? (
-                <p className="ui-muted">Das Prüfprotokoll konnte nicht geladen werden.</p>
-              ) : logResult.items.length ? (
-                <ul className="audit-recent-list">
-                  {logResult.items.map((entry) => (
-                    <li key={entry.id}>
-                      <strong>{entry.summary}</strong>
-                      <time dateTime={entry.createdAt}>{formatAuditDate(entry.createdAt, true)}</time>
-                      <span>{entry.actorName} · {formatAuditAction(entry.action)} · {formatAuditTableName(entry.tableName)}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <EmptyState title="Noch keine Änderungen" description="Sobald ein Eintrag geändert wird, erscheint er hier." size="sm" />
-              )}
-            </Card>
-          </div>
-        </>
-      )}
-    </Page>
+      <Metrics aria-label="Prüfbestand">
+        {figures.map((figure) => <Metric key={figure.label} label={figure.label} value={figure.value} detail={figure.detail} />)}
+      </Metrics>
+      {!cashResult.ok ? <AuditError>Die Kassenstürze für die Prüfliste konnten nicht geladen werden.</AuditError> : null}
+    </AuditPage>
   );
 }

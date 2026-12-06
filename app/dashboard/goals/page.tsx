@@ -3,58 +3,55 @@
 import { Plus, Target } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
-import { Alert, Button, Card, EmptyState, GoalLine, Hero, List, Meter, Page, SkeletonRows } from "@/components/kit";
+import { Alert, Button, Card, EmptyState, Hero, Meter, Page, SkeletonRows, type HeroFact } from "@/components/kit";
 import { useAccess } from "@/components/auth/AccessProvider";
 import { GoalDialog } from "@/components/goals/GoalDialog";
-import { LoadingStatus, LoadingText } from "@/components/ui/loading-state";
+import { GoalList, type GoalItem } from "@/components/goals/GoalList";
+import { LoadingStatus } from "@/components/ui/loading-state";
 import { getDashboardSnapshot } from "@/features/finance/actions/queries";
+import { getGoalInsights, type GoalInsight } from "@/features/goals/actions/insights";
 import { cachedFinanceQuery, getFinanceCacheState, invalidateFinanceQuery } from "@/lib/finance/client-cache";
 import { planGoal } from "@/lib/finance/goal-plan";
+import { formatEuro } from "@/lib/ledger/format";
 import { todayIso } from "@/lib/ui/calendar";
-
-type Goal = {
-  id: string;
-  title: string;
-  target: number;
-  saved: number;
-  progress: number;
-  date: string;
-  deadline: string;
-  targetMinor: number;
-  savedMinor: number;
-};
 
 type DashboardResult = Awaited<ReturnType<typeof getDashboardSnapshot>>;
 
-function toGoals(result: DashboardResult | undefined): Goal[] {
+function toGoals(result: DashboardResult | undefined): GoalItem[] {
   if (!result?.ok) return [];
-  return result.goals.map((goal) => {
-    const targetMinor = Number(goal.target_amount_minor);
-    const savedMinor = Number(goal.saved_amount_minor);
-    return {
-      id: goal.id,
-      title: goal.title,
-      target: targetMinor / 100,
-      saved: savedMinor / 100,
-      progress: planGoal({ targetMinor, savedMinor, deadline: goal.deadline, today: todayIso() }).percent,
-      date: new Date(`${goal.deadline}T00:00:00`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }),
-      deadline: goal.deadline,
-      targetMinor,
-      savedMinor,
-    };
-  });
+  const today = todayIso();
+  return result.goals
+    .map((goal) => {
+      const targetMinor = Number(goal.target_amount_minor);
+      const savedMinor = Number(goal.saved_amount_minor);
+      return {
+        id: goal.id,
+        title: goal.title,
+        deadline: goal.deadline,
+        targetMinor,
+        savedMinor,
+        plan: planGoal({ targetMinor, savedMinor, deadline: goal.deadline, today }),
+      };
+    })
+    .sort((left, right) => left.deadline.localeCompare(right.deadline));
 }
 
-const euro = new Intl.NumberFormat("de-DE", {
-  style: "currency",
-  currency: "EUR",
-  maximumFractionDigits: 0,
-});
-const euroPrecise = new Intl.NumberFormat("de-DE", {
-  style: "currency",
-  currency: "EUR",
-  minimumFractionDigits: 2,
-});
+function heroFacts(goals: ReadonlyArray<GoalItem>): HeroFact[] {
+  const running = goals.filter((goal) => goal.plan.state === "open" || goal.plan.state === "overdue");
+  const onTime = running.filter((goal) => goal.plan.state === "open" && goal.plan.perWeekMinor !== null);
+  const missing = running.reduce((sum, goal) => sum + goal.plan.remainingMinor, 0);
+  const target = goals.reduce((sum, goal) => sum + goal.targetMinor, 0);
+  return [
+    { label: "Es fehlen", value: formatEuro(missing), detail: `Zielsumme ${formatEuro(target)}` },
+    onTime.length
+      ? {
+        label: "Pro Woche nötig",
+        value: formatEuro(onTime.reduce((sum, goal) => sum + (goal.plan.perWeekMinor ?? 0), 0)),
+        detail: onTime.length === 1 ? "Für 1 Ziel bis zur Frist" : `Für ${onTime.length} Ziele bis zur jeweiligen Frist`,
+      }
+      : { label: "Erreicht", value: `${goals.length - running.length} von ${goals.length}`, detail: "Ziele" },
+  ];
+}
 
 export default function GoalsPage() {
   const { can } = useAccess();
@@ -62,7 +59,8 @@ export default function GoalsPage() {
   const { userId, orgId } = useAuth();
   const cacheScope = `${orgId ?? "no-org"}:${userId ?? "anonymous"}`;
   const initialSnapshot = getFinanceCacheState<DashboardResult>("dashboard-snapshot", cacheScope);
-  const [goals, setGoals] = useState<Goal[]>(() => toGoals(initialSnapshot.data));
+  const [goals, setGoals] = useState<GoalItem[]>(() => toGoals(initialSnapshot.data));
+  const [insights, setInsights] = useState<Record<string, GoalInsight>>();
   const [loading, setLoading] = useState(!initialSnapshot.data?.ok);
   const [loadError, setLoadError] = useState("");
   /* Null: closed. "new" or a goal id: the dialog is open for it. */
@@ -81,34 +79,36 @@ export default function GoalsPage() {
     }
   }, [cacheScope]);
 
+  /* Visibility and estimate are extras: without them the list is still complete. */
+  const loadInsights = useCallback(async () => {
+    if (!mayManage) return;
+    const result = await getGoalInsights().catch(() => null);
+    setInsights(result?.ok ? result.insights : undefined);
+  }, [mayManage]);
+
   useEffect(() => {
     void Promise.resolve().then(load);
   }, [load]);
 
+  useEffect(() => {
+    void Promise.resolve().then(loadInsights);
+  }, [loadInsights]);
+
   function reload() {
     invalidateFinanceQuery("goals", "dashboard-snapshot", "report-snapshot");
     void load();
+    void loadInsights();
   }
 
-  const totalTarget = useMemo(
-    () => goals.reduce((sum, goal) => sum + goal.target, 0),
-    [goals],
-  );
-  const totalSaved = useMemo(
-    () => goals.reduce((sum, goal) => sum + goal.saved, 0),
-    [goals],
-  );
-  const overallProgress = totalTarget
-    ? Math.round((totalSaved / totalTarget) * 100)
-    : 0;
-
-  const pending = loading && !goals.length;
-  const dayOf = (value: string) => {
-    const [day, month, year] = value.split(".").map(Number);
-    return new Date(year, month - 1, day).getTime();
-  };
-  const nextDeadline = goals.filter((goal) => goal.progress < 100).sort((a, b) => dayOf(a.date) - dayOf(b.date))[0];
+  const today = todayIso();
+  const totalTarget = useMemo(() => goals.reduce((sum, goal) => sum + goal.targetMinor, 0), [goals]);
+  const totalSaved = useMemo(() => goals.reduce((sum, goal) => sum + goal.savedMinor, 0), [goals]);
+  const overall = totalTarget ? Math.min(100, Math.floor((totalSaved / totalTarget) * 100)) : 0;
+  const running = goals.filter((goal) => goal.plan.state !== "reached");
+  const reached = goals.filter((goal) => goal.plan.state === "reached");
   const editing = goals.find((goal) => goal.id === open) ?? null;
+  const pending = loading && !goals.length;
+  const onOpen = mayManage ? setOpen : undefined;
 
   return (
     <Page
@@ -121,7 +121,7 @@ export default function GoalsPage() {
       ) : undefined}
     >
       <LoadingStatus loading={loading} label="Ziele werden geladen…" />
-      {loadError ? <Alert tone="danger">{loadError}</Alert> : null}
+      {loadError ? <Alert tone="danger" action={<Button size="sm" onClick={reload}>Erneut laden</Button>}>{loadError}</Alert> : null}
 
       {pending ? (
         <Card flush><SkeletonRows rows={3} label="Ziele werden geladen…" /></Card>
@@ -130,48 +130,23 @@ export default function GoalsPage() {
           <EmptyState
             icon={<Target />}
             title="Noch kein Sparziel"
-            description={mayManage ? "Legt fest, wofür ihr sammelt, und bis wann." : "Sobald das Komitee ein Ziel für alle freigibt, siehst du es hier."}
+            description={mayManage
+              ? "Legt fest, wofür ihr sammelt, wie viel und bis wann. Danach ordnet ihr dem Ziel Einnahmen zu und seht, wie viel pro Woche noch nötig ist."
+              : "Sobald das Komitee ein Ziel für alle sichtbar anlegt, siehst du es hier."}
             action={mayManage ? <Button variant="primary" onClick={() => setOpen("new")}>Ziel hinzufügen</Button> : undefined}
           />
         </Card>
       ) : (
         <>
-          <Hero
-            label="Insgesamt gespart"
-            value={<LoadingText loading={pending}>{euroPrecise.format(totalSaved)}</LoadingText>}
-            facts={[
-              { label: "Erreicht", value: `${overallProgress} %`, detail: `von ${euro.format(totalTarget)} Zielsumme` },
-              { label: "Nächste Frist", value: nextDeadline?.date ?? "–", detail: nextDeadline?.title ?? "Keine offene Frist" },
-            ]}
-          >
-            <Meter value={overallProgress} label={`Alle Ziele: ${overallProgress} Prozent`} />
-          </Hero>
+          {/* A single goal says all of this in its own row. */}
+          {goals.length > 1 ? (
+            <Hero label={`Insgesamt gespart · ${overall} %`} value={formatEuro(totalSaved)} facts={heroFacts(goals)}>
+              <Meter value={overall} label={`Alle Ziele: ${overall} Prozent`} />
+            </Hero>
+          ) : null}
 
-          <Card flush clip>
-            <List>
-              {goals.map((goal) => (
-                mayManage ? (
-                  <button type="button" className="ui-goal-row" key={goal.id} onClick={() => setOpen(goal.id)}>
-                    <GoalLine
-                      title={goal.title}
-                      progress={goal.progress}
-                      tone={goal.progress >= 100 ? "success" : undefined}
-                      detail={`${euroPrecise.format(goal.saved)} von ${euroPrecise.format(goal.target)} · bis ${goal.date}`}
-                    />
-                  </button>
-                ) : (
-                  <div className="ui-goal-row" key={goal.id}>
-                    <GoalLine
-                      title={goal.title}
-                      progress={goal.progress}
-                      tone={goal.progress >= 100 ? "success" : undefined}
-                      detail={`${euroPrecise.format(goal.saved)} von ${euroPrecise.format(goal.target)} · bis ${goal.date}`}
-                    />
-                  </div>
-                )
-              ))}
-            </List>
-          </Card>
+          {running.length ? <GoalList title={reached.length ? "Laufend" : undefined} goals={running} insights={insights} today={today} onOpen={onOpen} /> : null}
+          {reached.length ? <GoalList title="Erreicht" goals={reached} insights={insights} today={today} onOpen={onOpen} /> : null}
         </>
       )}
 

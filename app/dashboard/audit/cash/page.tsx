@@ -1,44 +1,31 @@
-import { Page } from "@/components/kit";
 import { AuditError } from "@/components/audit/AuditError";
-import { AuditTabs } from "@/components/audit/AuditTabs";
-import { FilteredAuditTable, type AuditTableRow } from "@/components/audit/FilteredAuditTable";
+import { AuditList } from "@/components/audit/AuditList";
+import { AuditPage } from "@/components/audit/AuditPage";
 import { listAuditCashCounts } from "@/features/audit/actions";
-import { formatAuditDate, formatAuditMoney } from "@/features/audit/format";
+import { cashCountRow } from "@/features/audit/rows";
 
 const HEADERS = ["Gezählt am", "Kasse", "Buchbestand", "Gezählt", "Abweichung", "Gezählt von"];
 
-export default async function AuditCashPage() {
-  const result = await listAuditCashCounts();
-  const rows: AuditTableRow[] = result.ok ? result.items.map((item) => ({
-    id: item.id,
-    date: item.countedAt,
-    kind: BigInt(item.differenceMinor) === BigInt(0) ? "Ohne Abweichung" : "Mit Abweichung",
-    person: item.countedByName,
-    cells: [
-      formatAuditDate(item.countedAt, true),
-      item.walletName,
-      formatAuditMoney(item.bookAmountMinor),
-      formatAuditMoney(item.countedAmountMinor),
-      formatAuditMoney(item.differenceMinor),
-      item.countedByName,
-    ],
-  })) : [];
+export default async function AuditCashPage({ searchParams }: { searchParams: Promise<{ befund?: string }> }) {
+  const [{ befund }, result] = await Promise.all([searchParams, listAuditCashCounts()]);
 
   return (
-    <Page title="Kassenstürze" eyebrow="Prüfung" description="Erfasste Kassenstände mit Soll, Zählung und Abweichung.">
-      <AuditTabs active="cash" />
+    <AuditPage description="Kassenstürze mit Buchbestand, Zählung und Abweichung.">
       {result.ok ? (
-        <FilteredAuditTable
-          title="Kassenübersicht"
-          description="Es werden ausschließlich Kassen und deren Kassenstürze angezeigt."
+        <AuditList
+          key={befund ?? ""}
+          label="Kassenstürze"
+          noun="Kassenstürze"
           headers={HEADERS}
-          rows={rows}
+          rows={result.items.map(cashCountRow)}
           kindLabel="Abweichung"
+          findings={{ abweichung: "Mit Abweichung" }}
+          initialFinding={befund}
           emptyTitle="Noch keine Kassenstürze"
           emptyDescription="Erfasste Zählungen erscheinen hier."
           csvName="pruefung-kassen.csv"
         />
       ) : <AuditError>Die Kassenstürze konnten nicht geladen werden.</AuditError>}
-    </Page>
+    </AuditPage>
   );
 }

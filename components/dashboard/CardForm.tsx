@@ -2,9 +2,9 @@
 
 import AccountCard, { type AccountCardDetails } from "@/components/dashboard/AccountCard";
 import { Field } from "@/components/kit";
-import { filterLetters, previewCardNumber } from "@/lib/card-format";
+import { filterLetters, isValidFutureExpiry } from "@/lib/card-format";
 
-/* The preview, colour picker and four fields shared by "add" and "edit" cash register. */
+/* The fields shared by "add" and "edit" cash register. Only the name is needed; the card is artwork. */
 
 export const cardColors = [
   { name: "Schwarz", value: "#111114" },
@@ -53,15 +53,28 @@ export function CardForm({
 
   return (
     <>
+      <Field label="Kassenname" error={errors.accountName}>
+        <input
+          className="ui-input"
+          name="accountName"
+          autoComplete="off"
+          required
+          aria-invalid={Boolean(errors.accountName)}
+          maxLength={nameLimit}
+          value={values.accountName}
+          onChange={(event) => onValue("accountName", filterLetters(event.target.value, nameLimit))}
+          placeholder="Zum Beispiel Getränkekasse"
+        />
+      </Field>
+
+      <h3 className="cash-card-heading">Kassenkarte <span>optional, nur zur Darstellung</span></h3>
+
       <div className="ui-card-stage" aria-label="Kartenvorschau">
         <AccountCard
           cardColor={color}
           details={{
             ...values,
             accountName: values.accountName || fallbackName,
-            cardNumber: values.cardNumber || previewCardNumber,
-            holder: values.holder || "Name",
-            expiry: values.expiry || "MM/YY",
           }}
         />
       </div>
@@ -84,26 +97,12 @@ export function CardForm({
       </div>
 
       <div className="ui-field-grid">
-        <Field label="Kassenname" error={errors.accountName} span={2}>
-          <input
-            className="ui-input"
-            name="accountName"
-            autoComplete="off"
-            required
-            aria-invalid={Boolean(errors.accountName)}
-            maxLength={nameLimit}
-            value={values.accountName}
-            onChange={(event) => onValue("accountName", filterLetters(event.target.value, nameLimit))}
-            placeholder="Zum Beispiel Getränkekasse"
-          />
-        </Field>
-        <Field label="Kartennummer" error={errors.cardNumber} span={2} hint="Dient nur der Darstellung der Karte.">
+        <Field label="Kartennummer" error={errors.cardNumber} span={2}>
           <input
             className="ui-input"
             name="cardNumber"
             autoComplete="off"
             inputMode="numeric"
-            required
             aria-invalid={Boolean(errors.cardNumber)}
             maxLength={19}
             value={values.cardNumber}
@@ -111,12 +110,11 @@ export function CardForm({
             placeholder="1234 5678 9012 3456"
           />
         </Field>
-        <Field label="Karteninhaber" error={errors.holder}>
+        <Field label="Verantwortlich" error={errors.holder}>
           <input
             className="ui-input"
             name="holder"
-            autoComplete="name"
-            required
+            autoComplete="off"
             aria-invalid={Boolean(errors.holder)}
             maxLength={nameLimit}
             value={values.holder}
@@ -124,21 +122,30 @@ export function CardForm({
             placeholder="Vor- und Nachname"
           />
         </Field>
-        <Field label="Ablaufdatum" error={errors.expiry}>
+        <Field label="Gültig bis" error={errors.expiry}>
           <input
             className="ui-input"
             name="expiry"
-            autoComplete="cc-exp"
+            autoComplete="off"
             inputMode="numeric"
-            required
             aria-invalid={Boolean(errors.expiry)}
             maxLength={5}
             value={values.expiry}
             onChange={(event) => onExpiry(event.target.value)}
-            placeholder="MM/YY"
+            placeholder="MM/JJ"
           />
         </Field>
       </div>
     </>
   );
+}
+
+/** What stops a register from being saved. Card artwork may stay empty, but not half filled. */
+export function validateCardForm(values: CardFormValues): CardFormErrors {
+  const errors: CardFormErrors = {};
+  const digits = values.cardNumber.replace(/\D/g, "").length;
+  if (!values.accountName.trim()) errors.accountName = "Bitte einen Kassennamen eingeben.";
+  if (digits > 0 && digits !== 16) errors.cardNumber = "Die Kartennummer muss 16 Ziffern enthalten.";
+  if (values.expiry && !isValidFutureExpiry(values.expiry)) errors.expiry = "Ungültiges Ablaufdatum.";
+  return errors;
 }

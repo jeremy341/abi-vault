@@ -28,6 +28,14 @@ function Avatar({ name, imageUrl }: Pick<Props, "name" | "imageUrl">) {
     : initials}</span>;
 }
 
+/** Local demo mode has no profile or sign-out, so this is a label, not a button. */
+export function LocalAccountView() {
+  return <span className="av-account-local" title="Lokales Konto">
+    <span className="av-account-avatar" aria-hidden="true"><UserRound /></span>
+    <span className="av-account-label">Lokales Konto</span>
+  </span>;
+}
+
 /** Phone: a disclosure in the existing modal sheet, never a second focus trap.
  * Desktop: the shared menu handles collision detection, arrows, dismissal and focus return. */
 export function AccountMenuView({ placement, state, name, email, imageUrl, otherSessions, switchSession, signOut, onProfile }: Props) {

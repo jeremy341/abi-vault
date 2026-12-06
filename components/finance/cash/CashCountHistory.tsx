@@ -31,7 +31,6 @@ type CashCountHistoryProps = {
   error: string | null;
   onRetry: () => void;
   onConfirm: (id: string, note: string) => Promise<ConfirmationResult>;
-  onCountCash: () => void;
 };
 
 function formatCountDate(value: string) {
@@ -44,7 +43,7 @@ function formatCountDate(value: string) {
 }
 
 function formatMinorAmount(value: string) {
-  return formatEuro(Number(value));
+  return formatEuro(value);
 }
 
 function statusLabel(status: CashCountConfirmationStatus, confirmerName: string | null) {
@@ -76,7 +75,6 @@ export function CashCountHistory({
   error,
   onRetry,
   onConfirm,
-  onCountCash,
 }: CashCountHistoryProps) {
   const [selectedCount, setSelectedCount] = useState<CashCountWithStatus | null>(null);
   const [confirmationNote, setConfirmationNote] = useState("");
@@ -131,7 +129,7 @@ export function CashCountHistory({
           <List className="finance-cash-count-list">
             {counts.map((count) => {
               const difference = Number(count.differenceMinor);
-              const differenceText = `${difference > 0 ? "+" : ""}${formatMinorAmount(count.differenceMinor)}`;
+              const differenceText = formatEuro(count.differenceMinor, { sign: "always" });
               return (
                 <div className="finance-cash-count-row" key={count.id}>
                   <div className="finance-cash-count-main">
@@ -153,6 +151,7 @@ export function CashCountHistory({
                   </div>
                   <div className="finance-cash-count-values">
                     <span><span>Gezählt</span><strong>{formatMinorAmount(count.countedAmountMinor)}</strong></span>
+                    <span><span>Soll</span><strong>{formatMinorAmount(count.bookAmountMinor)}</strong></span>
                     <span><span>Differenz</span><strong data-tone={difference === 0 ? "success" : "warning"}>{differenceText}</strong></span>
                     {count.status === "pending" && count.canConfirm ? (
                       <Button size="sm" variant="secondary" onClick={() => openConfirmation(count)}>
@@ -169,7 +168,6 @@ export function CashCountHistory({
             icon={<ShieldCheck />}
             title="Noch keine Prüfung"
             description="Jede Zählung wird hier mit Datum, Person und Bestätigungsstatus festgehalten."
-            action={<Button onClick={onCountCash}>Kasse zählen</Button>}
           />
         )}
       </Card>

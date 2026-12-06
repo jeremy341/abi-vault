@@ -2,46 +2,68 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronRight, ChevronsUpDown, MoreHorizontal, Settings, ShieldCheck } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Check, ChevronDown, ChevronsUpDown, Eye, EyeOff, MoreHorizontal, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun } from "lucide-react";
 import AccountMenu from "@/components/account/AccountMenu";
 import { useProfileHandoff } from "@/components/account/use-profile-handoff";
 import { AbiMark } from "@/components/AbiMark";
 import ThemeToggle from "@/components/ThemeToggle";
+import { useTheme } from "@/components/theme-provider";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useAccess } from "@/components/auth/AccessProvider";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { createNavigationPrefetcher, navigationGroups, workspaceNavigation, workspaceOfPath, type NavItem } from "@/components/presentation/navigation";
+import {
+  createNavigationPrefetcher,
+  currentOf,
+  dockSections,
+  locate,
+  visibleSections,
+  workspaceNavigation,
+  workspaceOfPath,
+  type NavTab,
+  type VisibleSection,
+} from "@/components/presentation/navigation";
+import { SectionTabsProvider, type SectionTabsState } from "@/components/presentation/SectionTabs";
+import CommandPalette from "@/components/shell/CommandPalette";
+import { pageCommands, type Command } from "@/components/shell/commands";
+import { togglePrivacy, toggleSidebar, type SidebarState } from "@/components/shell/preferences";
+import { usePagePress } from "@/components/shell/use-page-press";
+import { useShellPreferences } from "@/components/shell/use-shell-preferences";
 import { WORKSPACE_NAMES, type WorkspaceAccess, type WorkspaceKey } from "@/features/workspaces/registry";
 import { usePresentationMode } from "@/hooks/use-presentation-mode";
 
 /*
  * One responsive shell, no topbar:
- *   desktop → 240px sidebar
- *   tablet  → compact 80px navigation rail
- *   phone   → permission-aware tab bar ("Mehr" opens a sheet)
+ *   desktop and iPad → sidebar, either with labels (15rem) or as a slim rail; the person chooses
+ *   phone            → dock with the first sections and a "Mehr" sheet
+ * Sections with several routes show them as tabs under the page title (kit `Page`).
  * The page scrolls; the navigation stays. Routes and permission checks are shared.
  */
 
-function NavLinks({ items, pathname, currentHref, label, compact, prefetchRoute }: { items: NavItem[]; pathname: string; currentHref?: string; label: string; compact: boolean; prefetchRoute: (href: string) => void }) {
+type Prefetch = (href: string) => void;
+type Where = { pathname: string; sections: VisibleSection[]; currentKey?: string; prefetchRoute: Prefetch };
+
+function intent(prefetchRoute: Prefetch, href: string) {
+  return { href, prefetch: false, onMouseEnter: () => prefetchRoute(href), onFocus: () => prefetchRoute(href) } as const;
+}
+
+const subscribeNever = () => () => {};
+const readShortcutKey = () => (/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Strg ");
+
+/** "⌘" on Apple devices, "Strg " elsewhere. */
+function useShortcutKey() {
+  return useSyncExternalStore(subscribeNever, readShortcutKey, () => "Strg ");
+}
+
+function NavLinks({ pathname, sections, currentKey, prefetchRoute, label }: Where & { label: string }) {
   return (
     <nav className="shell-nav" aria-label={label}>
-      {items.map((item) => {
-        const Icon = item.icon;
+      {sections.map((section) => {
+        const Icon = section.icon;
         return (
-          <Link
-            key={item.href}
-            href={item.href}
-            prefetch={false}
-            onMouseEnter={() => prefetchRoute(item.href)}
-            onFocus={() => prefetchRoute(item.href)}
-            className="shell-link"
-            aria-current={currentHref === item.href ? (pathname === item.href ? "page" : "location") : undefined}
-            aria-label={compact ? item.label : undefined}
-            title={compact ? item.label : undefined}
-          >
+          <Link key={section.key} {...intent(prefetchRoute, section.href)} className="shell-link" aria-current={currentOf(section.href, pathname, section.key === currentKey)}>
             <Icon aria-hidden="true" />
-            <span aria-hidden={compact || undefined}>{compact ? item.compactLabel ?? item.label : item.label}</span>
+            <span>{section.label}</span>
           </Link>
         );
       })}
@@ -58,10 +80,22 @@ function AccountFoot({ placement, closeSheetForProfile }: { placement: "sidebar"
   );
 }
 
+/** Blurs every amount, for showing the screen around. */
+function PrivacyToggle({ pressed }: { pressed: boolean }) {
+  const Icon = pressed ? EyeOff : Eye;
+  return (
+    <button type="button" className="shell-row shell-privacy" aria-pressed={pressed} title={pressed ? "Beträge sind verborgen. Antippen zum Anzeigen." : "Beträge verbergen"} onClick={togglePrivacy}>
+      <Icon aria-hidden="true" />
+      <span className="shell-row-label">Beträge verbergen</span>
+      <span className="shell-row-state" aria-hidden="true">{pressed ? "An" : "Aus"}</span>
+    </button>
+  );
+}
+
 type Switch = { active: WorkspaceKey; workspaces: WorkspaceAccess[] };
 
 /* The brand block. With more than one workspace it opens the list of them. */
-function Brand({ active, workspaces, prefetchRoute }: Switch & { prefetchRoute: (href: string) => void }) {
+function Brand({ active, workspaces, prefetchRoute }: Switch & { prefetchRoute: Prefetch }) {
   const name = WORKSPACE_NAMES[active];
   const switchLabel = `Bereich wechseln. Jetzt: ${name}`;
   const content = (
@@ -74,7 +108,7 @@ function Brand({ active, workspaces, prefetchRoute }: Switch & { prefetchRoute: 
     </>
   );
   if (workspaces.length < 2) {
-    return <Link href={workspaceNavigation[active].home} prefetch={false} onMouseEnter={() => prefetchRoute(workspaceNavigation[active].home)} onFocus={() => prefetchRoute(workspaceNavigation[active].home)} className="shell-brand" aria-label="Abi Vault, zur Übersicht">{content}</Link>;
+    return <Link {...intent(prefetchRoute, workspaceNavigation[active].home)} className="shell-brand" aria-label="Abi Vault, zur Übersicht">{content}</Link>;
   }
   return (
     <DropdownMenu>
@@ -84,7 +118,7 @@ function Brand({ active, workspaces, prefetchRoute }: Switch & { prefetchRoute: 
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="shell-switch-menu" aria-label="Bereich wechseln">
         {workspaces.map((workspace) => (
-          <DropdownMenuItem key={workspace.key} render={<Link href={workspaceNavigation[workspace.key].home} prefetch={false} onMouseEnter={() => prefetchRoute(workspaceNavigation[workspace.key].home)} onFocus={() => prefetchRoute(workspaceNavigation[workspace.key].home)} aria-current={workspace.key === active ? "true" : undefined} />}>
+          <DropdownMenuItem key={workspace.key} render={<Link {...intent(prefetchRoute, workspaceNavigation[workspace.key].home)} aria-current={workspace.key === active ? "true" : undefined} />}>
             <span>{workspace.name}</span>
             {workspace.key === active ? <Check aria-hidden="true" /> : null}
           </DropdownMenuItem>
@@ -94,47 +128,14 @@ function Brand({ active, workspaces, prefetchRoute }: Switch & { prefetchRoute: 
   );
 }
 
-/** Native disclosure keeps pointer, keyboard and screen-reader behavior in sync.
- * Save manual choices only: following a deep link must not change the default. */
-function SidebarDisclosure({ group, label, active, pathname, children, compact }: {
-  group: NavItem["group"]; label: string; active: boolean; pathname: string; children: ReactNode; compact: boolean;
-}) {
-  const details = useRef<HTMLDetailsElement>(null);
-  const preference = useRef(false);
-  const key = `abi-vault:sidebar:finance:${group}`;
-  const GroupIcon = group === "administration" ? ShieldCheck : Settings;
-  const compactLabel = group === "administration" ? "Verw." : "Einst.";
-  useEffect(() => {
-    try {
-      preference.current = localStorage.getItem(key) === "open";
-    } catch { /* Storage is optional in private or restricted browsers. */ }
-    if (details.current) details.current.open = active || preference.current;
-  }, [active, pathname, key]);
+type SideProps = Where & Switch & { sidebar: SidebarState; privacy: boolean; openSearch: () => void };
 
-  function rememberToggle() {
-    if (!details.current) return;
-    // The summary's default click action (including keyboard activation) toggles next.
-    preference.current = !details.current.open;
-    try {
-      localStorage.setItem(key, preference.current ? "open" : "closed");
-    } catch { /* The native control still works without persistent storage. */ }
-  }
-
-  return (
-    <details className="shell-disclosure" ref={details} open={active}>
-      <summary aria-label={compact ? label : undefined} title={label} onClick={rememberToggle}>
-        {compact ? <GroupIcon className="shell-disclosure-icon" aria-hidden="true" /> : null}
-        <span className="shell-disclosure-label">{compact ? compactLabel : label}</span>
-        <ChevronRight className="shell-disclosure-chevron" aria-hidden="true" />
-      </summary>
-      {children}
-    </details>
-  );
-}
-
-function SideNavigation({ pathname, currentHref, items, compact, prefetchRoute, ...switcher }: { pathname: string; currentHref?: string; items: NavItem[]; compact: boolean; prefetchRoute: (href: string) => void } & Switch) {
+function SideNavigation({ sidebar, privacy, openSearch, active, workspaces, ...where }: SideProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [hasMoreBelow, setHasMoreBelow] = useState(false);
+  const shortcut = useShortcutKey();
+  const rail = sidebar === "rail";
+  const toggleLabel = rail ? "Menü ausklappen" : "Menü einklappen";
 
   useEffect(() => {
     const scrollRegion = scrollRef.current;
@@ -155,26 +156,32 @@ function SideNavigation({ pathname, currentHref, items, compact, prefetchRoute, 
       scrollRegion.removeEventListener("scroll", updateScrollCue);
       window.removeEventListener("resize", updateScrollCue);
     };
-  }, [items, compact]);
+  }, [where.sections, sidebar]);
 
   return (
-    <aside className="shell-side">
-      <Brand {...switcher} prefetchRoute={prefetchRoute} />
+    <aside className="shell-side" id="shell-sidebar">
+      <div className="shell-side-head">
+        <Brand active={active} workspaces={workspaces} prefetchRoute={where.prefetchRoute} />
+        <button type="button" className="shell-tool shell-collapse" aria-label={toggleLabel} aria-controls="shell-sidebar" aria-keyshortcuts="Control+B Meta+B" title={`${toggleLabel} (${shortcut}B)`} onClick={toggleSidebar}>
+          <PanelLeftClose aria-hidden="true" />
+          <PanelLeftOpen aria-hidden="true" />
+        </button>
+      </div>
+      <button type="button" className="shell-row shell-search" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title={`Suchen (${shortcut}K)`} onClick={openSearch}>
+        <Search aria-hidden="true" />
+        <span className="shell-row-label">Suchen</span>
+        <kbd aria-hidden="true">{shortcut}K</kbd>
+      </button>
       <div className="shell-side-nav-region">
         <div className="shell-side-scroll" ref={scrollRef}>
-          {navigationGroups(switcher.active, items).map(({ key, label, links }) => {
-            const nav = <NavLinks key={key} label={label} compact={compact} pathname={pathname} currentHref={currentHref} items={links} prefetchRoute={prefetchRoute} />;
-            if (key === "main" || switcher.active !== "finance") return nav;
-            return (
-              <SidebarDisclosure key={key} group={key} label={label} compact={compact} pathname={pathname} active={links.some(item => item.href === currentHref)}>
-                {nav}
-              </SidebarDisclosure>
-            );
-          })}
+          <NavLinks {...where} label={WORKSPACE_NAMES[active]} />
         </div>
-        {compact && hasMoreBelow ? <span className="shell-scroll-cue" aria-hidden="true"><ChevronDown /></span> : null}
+        {hasMoreBelow ? <span className="shell-scroll-cue" aria-hidden="true"><ChevronDown /></span> : null}
       </div>
-      <AccountFoot placement="sidebar" />
+      <div className="shell-side-end">
+        <PrivacyToggle pressed={privacy} />
+        <AccountFoot placement="sidebar" />
+      </div>
     </aside>
   );
 }
@@ -215,7 +222,18 @@ function usePhoneDockRef() {
   return ref;
 }
 
-function PhoneNavigation({ pathname, currentHref, items, active, workspaces, prefetchRoute }: { pathname: string; currentHref?: string; items: NavItem[]; prefetchRoute: (href: string) => void } & Switch) {
+type PhoneProps = Where & Switch & { privacy: boolean; openSearch: () => void };
+
+function SheetLink({ tab, pathname, current, prefetchRoute, onNavigate }: { tab: NavTab; pathname: string; current: boolean; prefetchRoute: Prefetch; onNavigate: () => void }) {
+  const Icon = tab.icon;
+  return (
+    <Link {...intent(prefetchRoute, tab.href)} onNavigate={onNavigate} aria-current={currentOf(tab.href, pathname, current)} className="shell-link">
+      <Icon aria-hidden="true" /><span>{tab.label}</span>
+    </Link>
+  );
+}
+
+function PhoneNavigation({ pathname, sections, currentKey, currentHref, privacy, openSearch, active, workspaces, prefetchRoute }: PhoneProps & { currentHref?: string }) {
   const dockRef = usePhoneDockRef();
   const [open, setOpen] = useState(false);
   const leavingForPage = useRef(false);
@@ -224,26 +242,32 @@ function PhoneNavigation({ pathname, currentHref, items, active, workspaces, pre
     setOpen(false);
   }
   const { trigger: triggerRef, queueProfile, afterOpenChange } = useProfileHandoff();
-  function closeSheetForProfile(openProfile: () => void) {
-    queueProfile(openProfile);
+  /* Whatever opens next waits until the sheet and its focus trap are gone. */
+  function closeSheetThen(next: () => void) {
+    queueProfile(next);
     setOpen(false);
   }
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const dockHrefs = workspaceNavigation[active].dock;
-  const dockItems = dockHrefs.flatMap((href) => items.find((item) => item.href === href) ?? []);
-  const sheetItems = items.filter((item) => !dockHrefs.includes(item.href));
+  const { dock, more } = dockSections(sections);
+  /* A section with several routes gets its own heading; single routes share one list. */
+  const grouped = more.filter((section) => section.tabs.length > 1);
+  const single = more.filter((section) => section.tabs.length === 1);
   const otherWorkspaces = workspaces.filter((workspace) => workspace.key !== active);
-  const sheetActive = sheetItems.some((item) => item.href === currentHref);
+  const sheetActive = more.some((section) => section.key === currentKey);
+  const moreLabel = ["Mehr", sheetActive ? "aktueller Bereich" : null, privacy ? "Beträge verborgen" : null].filter(Boolean).join(", ");
+  const link = (tab: NavTab) => (
+    <SheetLink key={tab.href} tab={tab} pathname={pathname} current={tab.href === currentHref} prefetchRoute={prefetchRoute} onNavigate={closeForNavigation} />
+  );
 
   return (
     <nav ref={dockRef} className="shell-dock" aria-label="Hauptnavigation">
-      {dockItems.map((item) => {
-        const Icon = item.icon;
-        const isCurrent = currentHref === item.href;
+      {dock.map((section) => {
+        const Icon = section.icon;
+        const isCurrent = section.key === currentKey;
         return (
-          <Link key={item.href} href={item.href} prefetch={false} onMouseEnter={() => prefetchRoute(item.href)} onFocus={() => prefetchRoute(item.href)} aria-current={isCurrent ? (pathname === item.href ? "page" : "location") : undefined} className="shell-dock-item" data-active={isCurrent || undefined}>
+          <Link key={section.key} {...intent(prefetchRoute, section.href)} aria-current={currentOf(section.href, pathname, isCurrent)} className="shell-dock-item" data-active={isCurrent || undefined}>
             <span className="shell-dock-icon"><Icon aria-hidden="true" /></span>
-            <span className="shell-dock-label">{item.shortLabel ?? item.label}</span>
+            <span className="shell-dock-label">{section.label}</span>
           </Link>
         );
       })}
@@ -251,45 +275,112 @@ function PhoneNavigation({ pathname, currentHref, items, active, workspaces, pre
         if (next) leavingForPage.current = false;
         setOpen(next);
       }}>
-        <SheetTrigger ref={triggerRef} className="shell-dock-item" data-active={sheetActive || undefined} aria-label={sheetActive ? "Mehr, aktueller Bereich" : "Mehr"}>
-          <span className="shell-dock-icon"><MoreHorizontal aria-hidden="true" /></span>
+        <SheetTrigger ref={triggerRef} className="shell-dock-item" data-active={sheetActive || undefined} aria-label={moreLabel}>
+          <span className="shell-dock-icon">
+            <MoreHorizontal aria-hidden="true" />
+            {privacy ? <EyeOff className="shell-dock-badge" aria-hidden="true" /> : null}
+          </span>
           <span className="shell-dock-label">Mehr</span>
         </SheetTrigger>
         <SheetContent side="bottom" className="shell-sheet" initialFocus={titleRef} finalFocus={() => leavingForPage.current ? document.getElementById("dashboard-content") : triggerRef.current} dragDismiss showCloseButton={false}>
           <SheetHeader className="shell-sheet-header">
-            <SheetTitle ref={titleRef} tabIndex={-1}>Navigation</SheetTitle>
+            <SheetTitle ref={titleRef} tabIndex={-1}>Mehr</SheetTitle>
             <SheetClose className="shell-sheet-done">Fertig</SheetClose>
           </SheetHeader>
           <div className="shell-sheet-scroll">
-            {navigationGroups(active, sheetItems).map(({ key, label, links }) => (
-              <nav key={key} className="shell-nav" aria-label={label}>
-                <h3 className="shell-sheet-section">{label}</h3>
-                {links.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <Link key={item.href} href={item.href} prefetch={false} onMouseEnter={() => prefetchRoute(item.href)} onFocus={() => prefetchRoute(item.href)} onNavigate={closeForNavigation} aria-current={currentHref === item.href ? (pathname === item.href ? "page" : "location") : undefined} className="shell-link">
-                      <Icon aria-hidden="true" /><span>{item.label}</span>
-                    </Link>
-                  );
-                })}
+            <button type="button" className="shell-sheet-search" aria-haspopup="dialog" onClick={() => closeSheetThen(openSearch)}>
+              <Search aria-hidden="true" /><span>Seite oder Aktion suchen</span>
+            </button>
+            {grouped.map((section) => (
+              <nav key={section.key} className="shell-nav" aria-label={section.label}>
+                <h3 className="shell-sheet-section">{section.label}</h3>
+                <div className="shell-sheet-links">{section.tabs.map(link)}</div>
               </nav>
             ))}
+            {single.length > 0 && (
+              <nav className="shell-nav" aria-label="Weitere Seiten">
+                <h3 className="shell-sheet-section">Weitere Seiten</h3>
+                <div className="shell-sheet-links">{single.map((section) => link({ ...section.tabs[0], label: section.label }))}</div>
+              </nav>
+            )}
             {otherWorkspaces.length > 0 && (
               <nav className="shell-nav" aria-label="Bereich wechseln">
                 <h3 className="shell-sheet-section">Bereich wechseln</h3>
                 {otherWorkspaces.map((workspace) => (
-                  <Link key={workspace.key} href={workspaceNavigation[workspace.key].home} prefetch={false} onMouseEnter={() => prefetchRoute(workspaceNavigation[workspace.key].home)} onFocus={() => prefetchRoute(workspaceNavigation[workspace.key].home)} onNavigate={closeForNavigation} className="shell-link">
+                  <Link key={workspace.key} {...intent(prefetchRoute, workspaceNavigation[workspace.key].home)} onNavigate={closeForNavigation} className="shell-link">
                     <ChevronsUpDown aria-hidden="true" /><span>Zu {workspace.name} wechseln</span>
                   </Link>
                 ))}
               </nav>
             )}
-            <AccountFoot placement="sheet" closeSheetForProfile={closeSheetForProfile} />
+            <div className="shell-sheet-end">
+              <PrivacyToggle pressed={privacy} />
+              <AccountFoot placement="sheet" closeSheetForProfile={closeSheetThen} />
+            </div>
           </div>
         </SheetContent>
       </Sheet>
     </nav>
   );
+}
+
+const MODAL = ".ui-dialog-overlay, .ui-sheet-content, .cl-modalBackdrop, .av-account-dialog-overlay";
+
+function isTyping(target: EventTarget | null) {
+  return target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select"));
+}
+
+/** Quick search, its keyboard shortcuts, and what happens when an entry is chosen. */
+function useQuickSearch({ pathname, phone, privacy, sidebar, showReimbursements }: { pathname: string; phone: boolean; privacy: boolean; sidebar: SidebarState; showReimbursements: boolean }) {
+  const { can, workspaces } = useAccess();
+  const { dark, toggleTheme } = useTheme();
+  const router = useRouter();
+  const press = usePagePress(pathname);
+  const [open, setOpen] = useState(false);
+  const openSearch = useCallback(() => setOpen(true), []);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.repeat || event.defaultPrevented) return;
+      const key = event.key.toLowerCase();
+      if (key === "k") {
+        event.preventDefault();
+        /* Never on top of a form: navigating away from there would throw its input away. */
+        if (open) setOpen(false);
+        else if (!document.querySelector(MODAL)) setOpen(true);
+      } else if (key === "b" && !phone && !isTyping(event.target) && !document.querySelector(MODAL)) {
+        event.preventDefault();
+        toggleSidebar();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, phone]);
+
+  const commands = useMemo<Command[]>(() => {
+    if (!open) return [];
+    const view: Command[] = [
+      { id: "view:privacy", group: "Ansicht", label: privacy ? "Beträge anzeigen" : "Beträge verbergen", icon: privacy ? Eye : EyeOff, keywords: "privat unscharf sichtschutz geld", run: "privacy" },
+      { id: "view:theme", group: "Ansicht", label: dark ? "Helles Design" : "Dunkles Design", icon: dark ? Sun : Moon, keywords: "dark light modus farbe", run: "theme" },
+    ];
+    if (!phone) view.push({ id: "view:sidebar", group: "Ansicht", label: sidebar === "rail" ? "Menü ausklappen" : "Menü einklappen", icon: sidebar === "rail" ? PanelLeftOpen : PanelLeftClose, keywords: "seitenleiste sidebar navigation", run: "sidebar" });
+    return [...pageCommands(workspaces.map((workspace) => workspace.key), { can, showReimbursements }), ...view];
+  }, [open, privacy, dark, sidebar, phone, workspaces, can, showReimbursements]);
+
+  function run(command: Command) {
+    setOpen(false);
+    if (command.run === "privacy") togglePrivacy();
+    else if (command.run === "theme") toggleTheme();
+    else if (command.run === "sidebar") toggleSidebar();
+    else if (command.href) {
+      if (command.href !== pathname) router.push(command.href);
+      if (command.press) press({ href: command.href, press: command.press });
+      /* After the dialog has handed focus back, move it on to the page. An action opens its own dialog. */
+      else if (command.group === "Seiten") window.setTimeout(() => document.getElementById("dashboard-content")?.focus({ preventScroll: true }), 60);
+    }
+  }
+
+  return { openSearch, palette: open ? <CommandPalette commands={commands} onClose={() => setOpen(false)} onRun={run} /> : null };
 }
 
 export default function ResponsiveDashboardShell({ children, showReimbursements }: { children: ReactNode; showReimbursements: boolean }) {
@@ -300,27 +391,35 @@ export default function ResponsiveDashboardShell({ children, showReimbursements 
   const prefetchRoute = useMemo(() => createNavigationPrefetcher(
     (href) => router.prefetch(href),
   ), [router]);
+  const { sidebar, privacy } = useShellPreferences();
+  const { openSearch, palette } = useQuickSearch({ pathname, phone: mode === "phone", privacy, sidebar, showReimbursements });
 
   const active = workspaceOfPath(pathname);
-  const { home, items } = workspaceNavigation[active];
-  const visibleItems = items.filter((item) => can(item.permission) && (item.permission !== "viewReimbursements" || showReimbursements));
-  const currentHref = visibleItems
-    .map((item) => item.href)
-    .filter((href) => pathname === href || (href !== home && pathname.startsWith(`${href}/`)))
-    .sort((a, b) => b.length - a.length)[0];
+  const sections = useMemo(() => visibleSections(active, { can, showReimbursements }), [active, can, showReimbursements]);
+  const here = locate(sections, workspaceNavigation[active].home, pathname);
+  const currentKey = here?.section.key;
+  const currentHref = here?.tab.href;
+
+  const sectionTabs = useMemo<SectionTabsState | null>(() => {
+    const section = sections.find((candidate) => candidate.key === currentKey);
+    return section && currentHref ? { section: section.label, tabs: section.tabs, activeHref: currentHref, pathname, prefetch: prefetchRoute } : null;
+  }, [sections, currentKey, currentHref, pathname, prefetchRoute]);
+
+  const where = { pathname, sections, currentKey, prefetchRoute, active, workspaces, privacy, openSearch };
 
   return (
     <div className="shell" data-presentation={mode}>
       <a className="shell-skip" href="#dashboard-content">
         Zum Inhalt springen
       </a>
-      {mode === "phone" ? null : <SideNavigation pathname={pathname} currentHref={currentHref} items={visibleItems} compact={mode === "tablet"} active={active} workspaces={workspaces} prefetchRoute={prefetchRoute} />}
+      {mode === "phone" ? null : <SideNavigation {...where} sidebar={sidebar} />}
       <main id="dashboard-content" className="shell-main" tabIndex={-1}>
-        {children}
+        <SectionTabsProvider value={sectionTabs}>{children}</SectionTabsProvider>
       </main>
       {/* The same tab bar is in the first HTML on phones; CSS picks the frame before hydration.
           A route or breakpoint change also unmounts any outstanding modal/focus trap. */}
-      <PhoneNavigation key={`${mode}:${pathname}`} pathname={pathname} currentHref={currentHref} items={visibleItems} active={active} workspaces={workspaces} prefetchRoute={prefetchRoute} />
+      <PhoneNavigation key={`${mode}:${pathname}`} {...where} currentHref={currentHref} />
+      {palette}
     </div>
   );
 }

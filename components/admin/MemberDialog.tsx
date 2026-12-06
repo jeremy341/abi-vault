@@ -3,9 +3,9 @@
 import { useState, type FormEvent } from "react";
 import { Alert, Button, Facts, Field, FormError, List, ModalBody, ModalCancel, ModalFooter, ModalHeader, Row, Select, Tabs } from "@/components/kit";
 import { Dialog } from "@/components/ui/dialog";
-import { liftRestriction, restrictMember, type AdminMember, type AdminRestriction } from "@/features/admin/actions/admin";
+import { liftRestriction, restrictMember, type AdminMember } from "@/features/admin/actions/admin";
 import { LOCK_DURATIONS, type LockDuration } from "@/features/admin/schemas/restrictions";
-import { ROLE_NAMES, shortDay } from "./AdminDashboard";
+import { ROLE_NAMES, restrictionLabel, shortDay } from "./format";
 
 const ERRORS: Record<string, string> = {
   FORBIDDEN: "Nur Administratoren dürfen das.",
@@ -15,11 +15,6 @@ const ERRORS: Record<string, string> = {
   RESTRICTION_NOT_FOUND: "Die Einschränkung wurde bereits aufgehoben.",
   INVALID_RESTRICTION: "Bitte prüfe deine Eingaben.",
 };
-
-export function restrictionLabel(restriction: Pick<AdminRestriction, "kind" | "until">) {
-  if (restriction.kind === "banned") return "Gebannt";
-  return restriction.until ? `Gesperrt bis ${shortDay(restriction.until)}` : "Gesperrt";
-}
 
 /** One member: what they recorded, past measures, and locking, banning or unlocking them. */
 export function MemberDialog({ member, onClose, onDone }: { member: AdminMember; onClose: () => void; onDone: (message: string) => void }) {

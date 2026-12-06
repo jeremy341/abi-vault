@@ -1,44 +1,32 @@
-import { Page } from "@/components/kit";
 import { AuditError } from "@/components/audit/AuditError";
-import { AuditTabs } from "@/components/audit/AuditTabs";
-import { FilteredAuditTable, type AuditTableRow } from "@/components/audit/FilteredAuditTable";
+import { AuditList } from "@/components/audit/AuditList";
+import { AuditPage } from "@/components/audit/AuditPage";
 import { listAuditLog } from "@/features/audit/actions";
-import { formatAuditAction, formatAuditDate, formatAuditTableName } from "@/features/audit/format";
+import { collectByTime, AUDIT_PAGE } from "@/features/audit/collect";
+import { logRow } from "@/features/audit/rows";
 
 const HEADERS = ["Zeit", "Tabelle", "Aktion", "Zusammenfassung", "Person", "Grund"];
 
 export default async function AuditLogPage() {
-  const result = await listAuditLog({ limit: 200, before: null });
-  const rows: AuditTableRow[] = result.ok ? result.items.map((item) => ({
-    id: item.id,
-    date: item.createdAt,
-    kind: formatAuditAction(item.action),
-    person: item.actorName,
-    cells: [
-      formatAuditDate(item.createdAt, true),
-      formatAuditTableName(item.tableName),
-      formatAuditAction(item.action),
-      item.summary,
-      item.actorName,
-      item.reason ?? "–",
-    ],
-  })) : [];
+  const result = await collectByTime(async (before) => listAuditLog({ before, limit: AUDIT_PAGE }));
 
   return (
-    <Page title="Prüfprotokoll" eyebrow="Prüfung" description="Wer hat wann welche Art von Änderung vorgenommen? Private Zeileninhalte werden ausgeblendet.">
-      <AuditTabs active="log" />
+    <AuditPage description="Wer wann was geändert hat. Zeileninhalte und Begründungstexte bleiben verborgen.">
       {result.ok ? (
-        <FilteredAuditTable
-          title="Änderungen"
-          description="E-Mail-Adressen, Speicherpfade und rohe Datensatzinhalte werden nicht ausgegeben."
+        <AuditList
+          label="Änderungen"
+          noun="Änderungen"
           headers={HEADERS}
-          rows={rows}
+          rows={result.items.map(logRow)}
           kindLabel="Aktion"
+          extraLabel="Bereich"
           emptyTitle="Noch keine Änderungen"
           emptyDescription="Protokollierte Änderungen erscheinen hier."
           csvName="pruefung-protokoll.csv"
+          capped={result.capped}
+          incomplete={result.incomplete}
         />
       ) : <AuditError>Das Prüfprotokoll konnte nicht geladen werden.</AuditError>}
-    </Page>
+    </AuditPage>
   );
 }

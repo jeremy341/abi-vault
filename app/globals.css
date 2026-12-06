@@ -26,6 +26,11 @@
 @import "./styles/contributions.css";
 @import "./styles/reimbursements.css";
 @import "./styles/clerk.css";
+@import "./styles/ux-overview.css";
+@import "./styles/ux-ledger.css";
+@import "./styles/ux-planning.css";
+@import "./styles/ux-admin.css";
+@import "./styles/ux-sponsoring.css";
 
 @custom-variant dark (&:is(.dark *));
 

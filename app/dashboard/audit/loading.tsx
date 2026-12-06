@@ -1,11 +1,10 @@
-import { Page, SkeletonRows } from "@/components/kit";
-import { AuditTabs } from "@/components/audit/AuditTabs";
+import { Card, SkeletonRows } from "@/components/kit";
+import { AuditPage } from "@/components/audit/AuditPage";
 
 export default function AuditLoading() {
   return (
-    <Page title="Prüfung" eyebrow="Finanzen" description="Prüfdaten werden geladen …">
-      <AuditTabs active="overview" />
-      <SkeletonRows rows={5} label="Prüfdaten werden geladen …" />
-    </Page>
+    <AuditPage aria-busy>
+      <Card flush><SkeletonRows rows={6} label="Prüfdaten werden geladen …" /></Card>
+    </AuditPage>
   );
 }

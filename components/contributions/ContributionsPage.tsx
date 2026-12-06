@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Archive, ClipboardCopy, Download, Plus, UserRoundPlus } from "lucide-react";
+import { Archive, BellRing, Download, Plus, UserRoundPlus } from "lucide-react";
 import {
   Alert,
   Button,
@@ -9,16 +9,23 @@ import {
   EmptyState,
   Field,
   Hero,
+  List,
+  Meter,
   Page,
+  Row,
   Select,
   SkeletonRows,
+  Tabs,
 } from "@/components/kit";
 import { useAccess } from "@/components/auth/AccessProvider";
 import type { ContributionDue } from "@/features/contributions/actions/contributions";
 import { buildContributionCsv } from "@/features/contributions/export/csv";
-import type { ContributionStatus } from "@/features/contributions/status";
-import { contributionViewMode } from "@/features/contributions/status";
+import { filterDues, peopleWithOpenDues, summarizeDues, type DueFilter, type PersonBalance } from "@/features/contributions/overview";
+import { classReminder, openList, personReminder } from "@/features/contributions/reminders";
+import { berlinTodayIso, contributionViewMode } from "@/features/contributions/status";
+import { downloadCsv } from "@/features/reports/download";
 import { ContributionDialogs, type ContributionDialogRequest } from "./ContributionDialogs";
+import { ShareTextDialog, type ShareVariant } from "./ShareTextDialog";
 import { StudentContributions } from "./StudentContributions";
 import {
   contributionDate,
@@ -27,127 +34,121 @@ import {
   useContributionsData,
 } from "./shared";
 
-type StatusFilter = "all" | ContributionStatus;
+const ALL_PLANS = "all-plans";
 
-const STATUS_FILTERS: ReadonlyArray<{ value: StatusFilter; label: string }> = [
-  { value: "all", label: "Alle Status" },
-  { value: "offen", label: "Offen" },
-  { value: "teilweise", label: "Teilweise bezahlt" },
-  { value: "bezahlt", label: "Bezahlt" },
-  { value: "überfällig", label: "Überfällig" },
-  { value: "erlassen", label: "Erlassen" },
-];
-
-function currentPlanMetrics(dues: ReadonlyArray<ContributionDue>) {
-  const expectedMinor = dues.reduce((sum, due) => sum + due.dueAmountMinor, 0);
-  const paidMinor = dues.reduce((sum, due) => sum + due.paidAmountMinor, 0);
-  const openDues = dues.filter((due) => due.openAmountMinor > 0);
-  const overdueDues = dues.filter((due) => due.status === "überfällig");
-  return {
-    expectedMinor,
-    paidMinor,
-    openMinor: dues.reduce((sum, due) => sum + due.openAmountMinor, 0),
-    overdueMinor: overdueDues.reduce((sum, due) => sum + due.openAmountMinor, 0),
-    expectedCount: dues.filter((due) => due.status !== "erlassen").length,
-    paidCount: dues.filter((due) => due.status === "bezahlt").length,
-    openCount: openDues.length,
-    overdueCount: overdueDues.length,
-  };
-}
+type Reminder = { title: string; description?: string; variants: ShareVariant[] };
 
 function csvFileName(title: string) {
   const label = title.toLocaleLowerCase("de-DE").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   return `beitraege-${label || "plan"}.csv`;
 }
 
+const people = (count: number) => `${count} ${count === 1 ? "Person" : "Personen"}`;
+
+function personReminderOf(dues: ReadonlyArray<ContributionDue>): Reminder {
+  return {
+    title: "Zahlungserinnerung",
+    description: `Für ${dues[0]?.personName ?? "diese Person"}`,
+    variants: [{ value: "person", label: "Persönlich", text: personReminder(dues, berlinTodayIso()) }],
+  };
+}
+
+function groupReminderOf(dues: ReadonlyArray<ContributionDue>): Reminder {
+  const today = berlinTodayIso();
+  return {
+    title: "Erinnerung an alle offenen",
+    description: `${people(peopleWithOpenDues(dues).length)} noch offen`,
+    variants: [
+      { value: "class", label: "Ohne Namen", text: classReminder(dues, today), note: "Für den Klassenchat: ohne Namen und ohne persönliche Beträge." },
+      { value: "team", label: "Mit Namen", text: openList(dues, today), note: "Nur für das Finanzteam. Namen und offene Beträge gehören nicht in den Klassenchat." },
+    ],
+  };
+}
+
 export default function ContributionsPage() {
   const { can } = useAccess();
   const { data, error, loading, reload } = useContributionsData();
   const [requestedPlanId, setRequestedPlanId] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [filter, setFilter] = useState<DueFilter>("open");
   const [search, setSearch] = useState("");
   const [dialog, setDialog] = useState<ContributionDialogRequest | null>(null);
+  const [reminder, setReminder] = useState<Reminder | null>(null);
   const [notice, setNotice] = useState("");
   const canManage = can("manageContributions");
   const mode = contributionViewMode(canManage);
-  const plan = data?.plans.find((item) => item.id === requestedPlanId) ?? data?.plans[0] ?? null;
-  const planDues = useMemo(
-    () => data && plan ? data.dues.filter((due) => due.planId === plan.id) : [],
-    [data, plan],
-  );
-  const planMetrics = useMemo(() => currentPlanMetrics(planDues), [planDues]);
-  const visibleDues = useMemo(() => {
-    const term = search.trim().toLocaleLowerCase("de-DE");
-    return planDues.filter((due) =>
-      (statusFilter === "all" || due.status === statusFilter)
-      && (!term || due.personName.toLocaleLowerCase("de-DE").includes(term)),
-    );
-  }, [planDues, search, statusFilter]);
-  const visiblePayments = useMemo(() => {
-    const ids = new Set(visibleDues.map((due) => due.dueId));
-    return (data?.payments ?? []).filter((payment) => ids.has(payment.dueId));
-  }, [data?.payments, visibleDues]);
+
+  const plans = useMemo(() => data?.plans ?? [], [data]);
+  /* Dues of archived plans stay in the history but not on this page. */
+  const activeDues = useMemo(() => {
+    const ids = new Set(plans.map((plan) => plan.id));
+    return (data?.dues ?? []).filter((due) => ids.has(due.planId));
+  }, [data, plans]);
+  const allPlans = requestedPlanId === ALL_PLANS && plans.length > 1;
+  const plan = allPlans
+    ? null
+    : plans.find((item) => item.id === requestedPlanId)
+      ?? plans.find((item) => activeDues.some((due) => due.planId === item.id && due.openAmountMinor > 0))
+      ?? plans[0]
+      ?? null;
+  const scopeDues = useMemo(() => (plan ? activeDues.filter((due) => due.planId === plan.id) : activeDues), [activeDues, plan]);
+  const summary = useMemo(() => summarizeDues(scopeDues), [scopeDues]);
+  const visibleDues = useMemo(() => filterDues(scopeDues, filter, search), [scopeDues, filter, search]);
+  const balances = useMemo(() => peopleWithOpenDues(activeDues, search), [activeDues, search]);
+  const openPeople = useMemo(() => peopleWithOpenDues(scopeDues).length, [scopeDues]);
+
+  function paymentsOf(dueId: string) {
+    return (data?.payments ?? []).filter((payment) => payment.dueId === dueId);
+  }
+
+  function openDetails(due: ContributionDue) {
+    setDialog({ kind: "details", due, payments: paymentsOf(due.dueId) });
+  }
+
+  function choosePlan(id: string) {
+    setRequestedPlanId(id);
+    setFilter("open");
+    setSearch("");
+    setNotice("");
+  }
 
   function saved(createdPlanId?: string) {
     setDialog(null);
     setNotice("Änderung gespeichert.");
+    /* Stay on this plan, also when the last open amount was just paid. */
+    setRequestedPlanId(createdPlanId ?? (allPlans ? ALL_PLANS : plan?.id ?? ""));
     if (createdPlanId) {
-      setRequestedPlanId(createdPlanId);
-      setStatusFilter("all");
+      setFilter("open");
       setSearch("");
     }
     reload();
   }
 
-  function duePayments(dueId: string) {
-    return (data?.payments ?? []).filter((payment) => payment.dueId === dueId);
-  }
-
-  function openPaymentHistory(due: ContributionDue) {
-    setDialog({ kind: "payments", due, payments: duePayments(due.dueId) });
-  }
-
-  async function copyOverdueNames() {
-    const names = visibleDues.map((due) => due.personName).join("\n");
-    if (!names) {
-      setNotice("In dieser Ansicht gibt es keine überfälligen Beiträge.");
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(names);
-      setNotice("Namen kopiert. Es wurde keine Nachricht versendet.");
-    } catch {
-      setNotice("Die Namen konnten nicht kopiert werden. Bitte prüfe die Browserberechtigung.");
-    }
-  }
-
   function exportCurrentView() {
     if (!plan) return;
-    const csv = buildContributionCsv(visibleDues, visiblePayments);
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = csvFileName(plan.title);
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    const ids = new Set(visibleDues.map((due) => due.dueId));
+    downloadCsv(csvFileName(plan.title), buildContributionCsv(visibleDues, (data?.payments ?? []).filter((payment) => ids.has(payment.dueId))));
   }
 
   if (!can("viewContributions")) {
     return (
-      <Page title="Beiträge" eyebrow="Finanzen">
+      <Page title="Beiträge">
         <Alert tone="danger">Du hast keinen Zugriff auf die Beitragsübersicht.</Alert>
       </Page>
     );
   }
 
+  const planOptions = [
+    ...plans.map((item) => {
+      const open = summarizeDues(activeDues.filter((due) => due.planId === item.id)).openMinor;
+      return { value: item.id, label: `${item.title} · ${open ? `${contributionEuro(open)} offen` : "nichts offen"}` };
+    }),
+    ...(plans.length > 1 ? [{ value: ALL_PLANS, label: "Alle Pläne, nach Person" }] : []),
+  ];
+
   return (
     <Page
       className="contributions-page"
       title="Beiträge"
-      eyebrow="Finanzen"
-      description={mode === "committee" ? "Beitragspläne und erfasste Zahlungen der Klasse." : undefined}
       aria-busy={loading}
       actions={canManage ? <Button variant="primary" onClick={() => setDialog({ kind: "new-plan" })}><Plus aria-hidden="true" /> Beitragsplan anlegen</Button> : undefined}
     >
@@ -161,141 +162,169 @@ export default function ContributionsPage() {
       {loading && !data ? (
         <Card flush><SkeletonRows rows={5} label="Beiträge werden geladen …" /></Card>
       ) : !data ? (
-        <Card><EmptyState title="Beiträge nicht verfügbar" description="Die Beitragsdaten konnten nicht geladen werden. Bitte lade die Seite erneut." action={<Button onClick={reload}>Erneut laden</Button>} /></Card>
+        <Card><EmptyState title="Beiträge nicht verfügbar" description="Die Beitragsdaten konnten nicht geladen werden." action={<Button onClick={reload}>Erneut laden</Button>} /></Card>
       ) : mode === "student" ? (
-        <StudentContributions dues={data.dues} payments={data.payments} />
-      ) : data.plans.length === 0 ? (
+        <StudentContributions dues={activeDues} payments={data.payments} />
+      ) : plans.length === 0 ? (
         <Card>
-          <EmptyState title="Noch kein Beitragsplan" description="Wenn ein Plan angelegt wurde, erscheint hier die Übersicht der eingetragenen Beiträge." />
-        </Card>
-      ) : plan ? (
-        <>
-          <Alert tone="warning">Diese Übersicht erfasst, dass jemand bezahlt hat. Das Geld wird dadurch nicht in Finanzen gebucht; das Finanzteam übernimmt diese Buchung separat.</Alert>
-          <Hero
-            className="contribution-hero"
-            label={`Erwartet · ${planMetrics.expectedCount} Personen`}
-            value={contributionEuro(planMetrics.expectedMinor)}
-            facts={[
-              { label: "Bezahlt", value: contributionEuro(planMetrics.paidMinor), detail: `${planMetrics.paidCount} vollständig bezahlt`, tone: "success" },
-              { label: "Offen", value: contributionEuro(planMetrics.openMinor), detail: `${planMetrics.openCount} Beiträge noch offen`, tone: planMetrics.openCount ? "warning" : undefined },
-              { label: "Überfällig", value: contributionEuro(planMetrics.overdueMinor), detail: `${planMetrics.overdueCount} überfällig`, tone: planMetrics.overdueCount ? "danger" : undefined },
-            ]}
+          <EmptyState
+            title="Noch kein Beitragsplan"
+            description="Lege fest, wie viel jede Person bis wann zahlt. Danach hakst du Zahlungen ab, siehst, wer noch offen ist, und kopierst fertige Erinnerungen."
+            action={<Button variant="primary" onClick={() => setDialog({ kind: "new-plan" })}>Beitragsplan anlegen</Button>}
           />
+        </Card>
+      ) : (
+        <>
+          {plans.length > 1 ? (
+            <Field label="Beitragsplan" className="contribution-plan-picker">
+              <Select aria-label="Beitragsplan" value={allPlans ? ALL_PLANS : plan?.id ?? ""} onChange={choosePlan} options={planOptions} />
+            </Field>
+          ) : null}
 
-          <div className="contribution-plan-toolbar">
-            <Field label="Beitragsplan">
-              <Select
-                aria-label="Beitragsplan"
-                value={plan.id}
-                onChange={(value) => { setRequestedPlanId(value); setStatusFilter("all"); setSearch(""); setNotice(""); }}
-                options={data.plans.map((item) => ({ value: item.id, label: `${item.title} · ${contributionDate(item.dueOn)}` }))}
+          {scopeDues.length ? (
+            <Hero
+              label={plan ? `Noch offen · ${plan.title}` : "Noch offen in allen Plänen"}
+              value={contributionEuro(summary.openMinor)}
+              facts={[
+                {
+                  label: "Bezahlt",
+                  value: contributionEuro(summary.paidMinor),
+                  detail: `von ${contributionEuro(summary.expectedMinor)} erwartet`,
+                  tone: "success",
+                },
+                {
+                  label: "Überfällig",
+                  value: contributionEuro(summary.overdueMinor),
+                  detail: summary.overdueCount ? `${summary.overdueCount} ${summary.overdueCount === 1 ? "Beitrag" : "Beiträge"} nach Fälligkeit` : "Nichts nach Fälligkeit",
+                  tone: summary.overdueCount ? "danger" : undefined,
+                },
+              ]}
+            >
+              <Meter value={summary.percent} label={`${summary.percent} Prozent sind nicht mehr offen`} />
+            </Hero>
+          ) : null}
+
+          <div className="ui-toolbar contribution-toolbar">
+            {plan ? (
+              <Tabs
+                label="Beiträge filtern"
+                value={filter}
+                onChange={setFilter}
+                items={[
+                  { value: "open", label: "Offen", count: summary.openCount },
+                  { value: "done", label: "Erledigt", count: scopeDues.length - summary.openCount },
+                  { value: "all", label: "Alle", count: scopeDues.length },
+                ]}
               />
-            </Field>
-            <div className="contribution-plan-actions">
-              <Button size="sm" variant="secondary" onClick={() => { setStatusFilter("überfällig"); setNotice("Überfällige Beiträge werden angezeigt. Es wird keine Nachricht versendet."); }}>
-                Überfällige Beiträge anzeigen
+            ) : null}
+            <input className="ui-input contribution-search" aria-label="Person suchen" placeholder="Person suchen" value={search} onChange={(event) => setSearch(event.target.value)} autoComplete="off" />
+          </div>
+
+          <Card
+            title={plan ? plan.title : "Wer noch offen ist"}
+            count={plan ? visibleDues.length : balances.length}
+            description={plan ? `${contributionEuro(plan.amountMinor)} pro Person · fällig am ${contributionDate(plan.dueOn)}` : undefined}
+            actions={openPeople ? (
+              <Button size="sm" variant="secondary" onClick={() => setReminder(groupReminderOf(scopeDues))}>
+                <BellRing aria-hidden="true" /> Alle erinnern
               </Button>
-              {statusFilter === "überfällig" ? <Button size="sm" variant="secondary" onClick={() => { void copyOverdueNames(); }}><ClipboardCopy aria-hidden="true" /> Namen kopieren</Button> : null}
-              <Button size="sm" variant="secondary" onClick={exportCurrentView}><Download aria-hidden="true" /> CSV exportieren</Button>
-              <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: "add-due", plan, assignedUserIds: planDues.map((due) => due.clerkUserId) })}><UserRoundPlus aria-hidden="true" /> Person hinzufügen</Button>
-              <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: "archive-plan", plan })}><Archive aria-hidden="true" /> Plan archivieren</Button>
-            </div>
-          </div>
-
-          <div className="contribution-list-toolbar ui-toolbar">
-            <Field label="Person suchen" className="contribution-search-field">
-              <input className="ui-input" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name eingeben" autoComplete="off" />
-            </Field>
-            <Field label="Status" className="contribution-filter-field">
-              <Select aria-label="Status" value={statusFilter} onChange={setStatusFilter} options={STATUS_FILTERS} />
-            </Field>
-            {search || statusFilter !== "all" ? <Button size="sm" variant="ghost" onClick={() => { setSearch(""); setStatusFilter("all"); setNotice(""); }}>Filter zurücksetzen</Button> : null}
-          </div>
-
-          <Card title={statusFilter === "überfällig" ? "Überfällige Beiträge" : "Beitragsregister"} count={visibleDues.length} flush>
-            {planDues.length === 0 ? (
-              <EmptyState size="sm" title="Noch keine Personen zugeordnet" description="Füge einzelne Personen hinzu oder lege den nächsten Beitragsplan für alle aktiven Mitglieder an." action={<Button size="sm" onClick={() => setDialog({ kind: "add-due", plan, assignedUserIds: [] })}>Person hinzufügen</Button>} />
-            ) : visibleDues.length === 0 ? (
-              <EmptyState size="sm" title="Keine passenden Beiträge" description="Ändere die Suche oder den Statusfilter." action={<Button size="sm" onClick={() => { setSearch(""); setStatusFilter("all"); }}>Filter zurücksetzen</Button>} />
-            ) : (
+            ) : undefined}
+            footer={plan ? (
               <>
-                <div className="contribution-table-wrap">
-                  <table className="ui-table contribution-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Person</th>
-                        <th scope="col">Status</th>
-                        <th scope="col" data-align="end">Bezahlt</th>
-                        <th scope="col" data-align="end">Offen</th>
-                        <th scope="col" data-hide="narrow">Fällig am</th>
-                        <th scope="col">Zahlungen</th>
-                        <th scope="col">Aktionen</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {visibleDues.map((due) => (
-                        <tr key={due.dueId}>
-                          <td><b className="contribution-person-name">{due.personName}</b></td>
-                          <td><ContributionStatusBadge status={due.status} /></td>
-                          <td data-align="end">{contributionEuro(due.paidAmountMinor)}</td>
-                          <td data-align="end">{contributionEuro(due.openAmountMinor)}</td>
-                          <td data-hide="narrow" data-late={due.status === "überfällig" || undefined}>{contributionDate(due.dueOn)}</td>
-                          <td><Button size="sm" variant="ghost" onClick={() => openPaymentHistory(due)}>Ansehen ({duePayments(due.dueId).length})</Button></td>
-                          <td><DueActions due={due} onRecord={() => setDialog({ kind: "record-payment", due })} onWaive={() => setDialog({ kind: "waive-due", due })} onReduce={() => setDialog({ kind: "reduce-due", due })} /></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <ul className="contribution-mobile-list">
-                  {visibleDues.map((due) => (
-                    <li className="contribution-mobile-item" key={due.dueId}>
-                      <div className="contribution-mobile-heading">
-                        <b>{due.personName}</b>
-                        <ContributionStatusBadge status={due.status} />
-                      </div>
-                      <dl className="contribution-mobile-facts">
-                        <div><dt>Bezahlt</dt><dd>{contributionEuro(due.paidAmountMinor)}</dd></div>
-                        <div><dt>Offen</dt><dd>{contributionEuro(due.openAmountMinor)}</dd></div>
-                        <div><dt>Fällig am</dt><dd data-late={due.status === "überfällig" || undefined}>{contributionDate(due.dueOn)}</dd></div>
-                      </dl>
-                      <div className="contribution-mobile-secondary">
-                        <Button size="sm" variant="ghost" onClick={() => openPaymentHistory(due)}>Zahlungen ansehen ({duePayments(due.dueId).length})</Button>
-                      </div>
-                      <DueActions due={due} onRecord={() => setDialog({ kind: "record-payment", due })} onWaive={() => setDialog({ kind: "waive-due", due })} onReduce={() => setDialog({ kind: "reduce-due", due })} />
-                    </li>
-                  ))}
-                </ul>
+                <span className="ui-card-foot-hint">Erfasste Zahlungen buchen kein Geld in Finanzen.</span>
+                <Button size="sm" onClick={() => setDialog({ kind: "add-due", plan, assignedUserIds: scopeDues.map((due) => due.clerkUserId) })}><UserRoundPlus aria-hidden="true" /> Person hinzufügen</Button>
+                <Button size="sm" onClick={exportCurrentView} disabled={!visibleDues.length}><Download aria-hidden="true" /> Ansicht als CSV</Button>
+                <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: "archive-plan", plan })}><Archive aria-hidden="true" /> Plan archivieren</Button>
               </>
+            ) : undefined}
+            flush
+          >
+            {plan ? (
+              scopeDues.length === 0 ? (
+                <EmptyState size="sm" title="Noch keine Personen zugeordnet" description="Füge einzelne Personen hinzu. Beim nächsten Plan kannst du alle aktiven Mitglieder auf einmal anlegen." action={<Button size="sm" onClick={() => setDialog({ kind: "add-due", plan, assignedUserIds: [] })}>Person hinzufügen</Button>} />
+              ) : visibleDues.length === 0 ? (
+                search ? (
+                  <EmptyState size="sm" title="Niemand mit diesem Namen" action={<Button size="sm" onClick={() => setSearch("")}>Suche leeren</Button>} />
+                ) : filter === "open" ? (
+                  <EmptyState size="sm" title="Niemand ist offen" description="Alle Beiträge dieses Plans sind bezahlt oder erlassen." action={<Button size="sm" onClick={() => setFilter("done")}>Erledigte anzeigen</Button>} />
+                ) : (
+                  <EmptyState size="sm" title="Noch nichts erledigt" description="Bezahlte und erlassene Beiträge erscheinen hier." action={<Button size="sm" onClick={() => setFilter("open")}>Offene anzeigen</Button>} />
+                )
+              ) : (
+                <List>
+                  {visibleDues.map((due) => (
+                    <Row
+                      key={due.dueId}
+                      className="contribution-row"
+                      title={due.personName}
+                      subtitle={<DueLine due={due} />}
+                      onClick={() => openDetails(due)}
+                      actions={due.openAmountMinor > 0 ? (
+                        <>
+                          <Button size="sm" variant="ghost" iconOnly onClick={() => setReminder(personReminderOf([due]))} aria-label={`Erinnerung für ${due.personName}`}><BellRing aria-hidden="true" /></Button>
+                          <Button size="sm" onClick={() => setDialog({ kind: "record-payment", due })} aria-label={`Zahlung von ${due.personName} erfassen`}>Zahlung</Button>
+                        </>
+                      ) : undefined}
+                    />
+                  ))}
+                </List>
+              )
+            ) : balances.length === 0 ? (
+              <EmptyState size="sm" title={search ? "Niemand mit diesem Namen" : "Niemand ist offen"} description={search ? undefined : "Alle Beiträge sind bezahlt oder erlassen."} />
+            ) : (
+              <List>
+                {balances.map((person) => (
+                  <PersonRow
+                    key={person.clerkUserId}
+                    person={person}
+                    onOpen={() => setDialog({ kind: "person", person })}
+                    onRemind={() => setReminder(personReminderOf(person.dues))}
+                  />
+                ))}
+              </List>
             )}
           </Card>
         </>
-      ) : null}
+      )}
 
       <ContributionDialogs
         request={dialog}
         onClose={() => setDialog(null)}
         onSaved={saved}
-        onRequestVoid={(payment) => setDialog({ kind: "void-payment", payment })}
+        onRequest={setDialog}
+        onOpenDue={openDetails}
+        onRemind={(dues) => { setDialog(null); setReminder(personReminderOf(dues)); }}
       />
+      {reminder ? <ShareTextDialog {...reminder} onClose={() => setReminder(null)} /> : null}
     </Page>
   );
 }
 
-function DueActions({ due, onRecord, onWaive, onReduce }: {
-  due: ContributionDue;
-  onRecord: () => void;
-  onWaive: () => void;
-  onReduce: () => void;
-}) {
-  const canChange = due.status !== "bezahlt" && due.status !== "erlassen" && due.dueAmountMinor > 0;
-  const canWaive = canChange && due.paidAmountMinor === 0;
+/** What is open comes first, so it survives when a narrow row cuts the line short. */
+function DueLine({ due }: { due: ContributionDue }) {
   return (
-    <div className="contribution-row-actions">
-      {due.openAmountMinor > 0 ? <Button size="sm" variant="primary" onClick={onRecord}>Zahlung erfassen</Button> : null}
-      {canChange ? <Button size="sm" variant="secondary" onClick={onReduce}>Anpassen</Button> : null}
-      {canWaive ? <Button size="sm" variant="ghost" onClick={onWaive}>Erlassen</Button> : null}
-    </div>
+    <span className="contribution-due-line">
+      {due.openAmountMinor > 0 ? <b>{contributionEuro(due.openAmountMinor)} offen</b> : due.status === "bezahlt" ? <span>{contributionEuro(due.paidAmountMinor)}</span> : null}
+      <ContributionStatusBadge status={due.status} />
+      {due.openAmountMinor > 0 && due.paidAmountMinor > 0 ? <span>{contributionEuro(due.paidAmountMinor)} bezahlt</span> : null}
+    </span>
+  );
+}
+
+function PersonRow({ person, onOpen, onRemind }: { person: PersonBalance; onOpen: () => void; onRemind: () => void }) {
+  return (
+    <Row
+      className="contribution-row"
+      title={person.personName}
+      subtitle={(
+        <span className="contribution-due-line">
+          <b>{contributionEuro(person.openMinor)} offen</b>
+          {person.overdueMinor ? <ContributionStatusBadge status="überfällig" /> : null}
+          <span>{person.dues.map((due) => due.planTitle).join(", ")}</span>
+        </span>
+      )}
+      onClick={onOpen}
+      actions={<Button size="sm" variant="ghost" iconOnly onClick={onRemind} aria-label={`Erinnerung für ${person.personName}`}><BellRing aria-hidden="true" /></Button>}
+    />
   );
 }

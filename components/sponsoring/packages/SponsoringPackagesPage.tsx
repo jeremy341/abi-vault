@@ -128,11 +128,10 @@ export function SponsoringPackagesPage({ initialData }: { initialData: Sponsorin
 
   return (
     <Page
-      title="Pakete"
+      title="Angebote"
       eyebrow="Sponsoring"
-      description="Beiträge, Leistungen und die Firmen, die sie ausgewählt haben."
       aria-busy={packagesLoading || companiesLoading}
-      actions={canManage ? <Button variant="primary" onClick={openCreate}>Paket anlegen</Button> : undefined}
+      actions={canManage && packages?.length ? <Button variant="primary" onClick={openCreate}>Paket anlegen</Button> : undefined}
       className="sponsor-packages"
     >
       {packagesError || companyError ? (
@@ -153,7 +152,7 @@ export function SponsoringPackagesPage({ initialData }: { initialData: Sponsorin
         <Card>
           <EmptyState
             title="Noch keine Pakete"
-            description="Lege Sponsoring-Beiträge und die passenden Leistungen fest."
+            description={canManage ? "Lege fest, was eine Firma für welchen Beitrag bekommt. Die Standard-Pakete lassen sich danach ändern." : "Die Sponsoring-Leitung hat noch keine Pakete angelegt."}
             action={canManage ? (
               <>
                 <Button variant="primary" onClick={addDefaults} disabled={creatingDefaults} aria-busy={creatingDefaults}>

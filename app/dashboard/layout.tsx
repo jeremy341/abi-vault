@@ -2,6 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import ResponsiveDashboardShell from "@/components/presentation/ResponsiveDashboardShell";
+import { BootScript } from "@/components/shell/BootScript";
 import { FinanceCacheLifecycle } from "@/components/finance-cache-lifecycle";
 import { AccessProvider } from "@/components/auth/AccessProvider";
 import { Page } from "@/components/kit";
@@ -58,6 +59,8 @@ async function DashboardContent({ children }: Readonly<{ children: React.ReactNo
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <ClerkThemeProvider>
+      {/* Sidebar width and hidden amounts apply before the first paint. */}
+      <BootScript />
       <Suspense fallback={<AuthFrame><WorkspaceOpening /></AuthFrame>}>
         <DashboardContent>{children}</DashboardContent>
       </Suspense>

@@ -1,13 +1,6 @@
 "use client";
 
-import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
-
-type ThemeContextValue = {
-  dark: boolean;
-  toggleTheme: () => void;
-};
-
-const ThemeContext = createContext<ThemeContextValue | null>(null);
+import { useSyncExternalStore } from "react";
 
 /* The <html> class is the source of truth. The script in app/layout.tsx sets it before
    first paint, so a dark-mode user never sees a light frame. */
@@ -35,14 +28,9 @@ function toggleTheme() {
   listeners.forEach((listener) => listener());
 }
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
-  const dark = useSyncExternalStore(subscribe, readDark, () => false);
-  const value = useMemo(() => ({ dark, toggleTheme }), [dark]);
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
-}
-
+/* Each caller subscribes for itself. A part that hydrates late, behind Suspense, then first renders
+   what the server rendered; a value handed down by a provider would already be the browser's. */
 export function useTheme() {
-  const context = useContext(ThemeContext);
-  if (!context) throw new Error("useTheme must be used inside ThemeProvider");
-  return context;
+  const dark = useSyncExternalStore(subscribe, readDark, () => false);
+  return { dark, toggleTheme };
 }

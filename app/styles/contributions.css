@@ -3,43 +3,19 @@
 @layer components {
   .contributions-page { min-width: 0; }
 
-  .contribution-plan-toolbar {
-    display: grid;
-    grid-template-columns: minmax(12rem, 0.7fr) minmax(0, 2fr);
-    align-items: end;
-    gap: var(--ui-compact-gap, 0.75rem);
-    min-width: 0;
-  }
+  .contribution-plan-picker { max-width: 28rem; }
+  .contribution-toolbar > .contribution-search { margin-left: auto; }
 
-  .contribution-plan-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: 0.375rem;
-    min-width: 0;
-  }
+  /* Under a name: the open amount first, then the state. A narrow row wraps instead of cutting. */
+  .contribution-due-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.125rem 0.625rem; min-width: 0; white-space: normal; }
+  .contribution-due-line > * { min-width: 0; overflow-wrap: anywhere; }
+  .contribution-due-line > b { color: var(--text); font-weight: var(--w-medium); font-variant-numeric: tabular-nums; }
 
-  .contribution-list-toolbar { align-items: end; }
-  .contribution-list-toolbar .contribution-search-field { flex: 1 1 16rem; }
-  .contribution-list-toolbar .contribution-filter-field { flex: 0 1 13rem; }
-
-  .contribution-table-wrap { width: 100%; min-width: 0; overflow-x: auto; }
-  .contribution-table { min-width: 54rem; }
-  .contribution-table th,
-  .contribution-table td { padding-inline: 0.625rem; }
-  .contribution-table .contribution-person-name { overflow-wrap: anywhere; }
-  .contribution-table .contribution-row-actions { flex-wrap: nowrap; }
-
-  .contribution-row-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-    min-width: 0;
-  }
-
-  .contribution-mobile-list { display: none; }
+  .contribution-history,
+  .contribution-student-payments { min-width: 0; }
+  .contribution-history h3 { font-size: var(--fs-callout); font-weight: var(--w-semibold); }
+  .contribution-detail-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .contribution-person-dues { --card-pad: 0rem; }
 
   .contribution-student-list,
   .contribution-history-list {
@@ -51,17 +27,12 @@
     list-style: none;
   }
 
-  .contribution-student-item,
-  .contribution-mobile-item {
-    min-width: 0;
-    padding: 1rem var(--card-pad, 1.5rem);
-  }
+  .contribution-student-item { min-width: 0; padding: 1rem var(--card-pad, 1.5rem); }
 
   .contribution-student-item + .contribution-student-item,
   .contribution-history-list > li + li { border-top: 1px solid var(--ui-table-border, var(--rule)); }
 
-  .contribution-student-heading,
-  .contribution-mobile-heading {
+  .contribution-student-heading {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
@@ -71,23 +42,17 @@
 
   .contribution-student-title { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
   .contribution-student-title h2 { font-size: var(--fs-headline); font-weight: var(--w-semibold); overflow-wrap: anywhere; }
-  .contribution-student-title > span { color: var(--ui-muted-ink, var(--text-muted)); font-size: var(--ui-meta-size, var(--fs-callout)); }
 
-  .contribution-student-facts,
-  .contribution-mobile-facts {
+  .contribution-student-facts {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.75rem 1rem;
     margin: 1rem 0;
   }
 
-  .contribution-student-facts > div,
-  .contribution-mobile-facts > div { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
-  .contribution-student-facts dt,
-  .contribution-mobile-facts dt { color: var(--ui-muted-ink, var(--text-muted)); font-size: var(--ui-meta-size, var(--fs-caption)); }
-  .contribution-student-facts dd,
-  .contribution-mobile-facts dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: var(--w-medium); overflow-wrap: anywhere; }
-  .contribution-student-facts dd { font-size: var(--fs-body); }
+  .contribution-student-facts > div { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+  .contribution-student-facts dt { color: var(--ui-muted-ink, var(--text-muted)); font-size: var(--ui-meta-size, var(--fs-caption)); }
+  .contribution-student-facts dd { margin: 0; font-size: var(--fs-body); font-variant-numeric: tabular-nums; font-weight: var(--w-medium); overflow-wrap: anywhere; }
 
   .contribution-pay-guidance {
     max-width: 70ch;
@@ -96,9 +61,10 @@
     background: var(--ui-surface-muted, var(--bg-sunken));
     color: var(--ui-ink, var(--text));
     overflow-wrap: anywhere;
+    white-space: pre-line;
   }
 
-  .contribution-student-payments { margin-top: 1rem; min-width: 0; }
+  .contribution-student-payments { margin-top: 1rem; }
   .contribution-student-payments h3 { margin-bottom: 0.5rem; font-size: var(--fs-callout); font-weight: var(--w-semibold); }
   .contribution-student-payments > ul { display: flex; flex-direction: column; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
   .contribution-student-payments > ul > li {
@@ -131,41 +97,14 @@
     padding: 0.875rem 0;
   }
   .contribution-history-list > li[data-voided="true"] { opacity: 0.78; }
-  .contribution-history-empty { padding-block: 1.5rem; }
   .contribution-include-all { align-items: flex-start; }
 }
 
 @media (max-width: 767px), (max-width: 950px) and (max-height: 600px) {
-  .contribution-plan-toolbar { grid-template-columns: minmax(0, 1fr); }
-  .contribution-plan-actions { justify-content: flex-start; }
-  .contribution-plan-actions > .ui-btn { flex: 1 1 9rem; white-space: normal; line-height: 1.2; }
-  .contribution-list-toolbar { align-items: stretch; }
-  .contribution-list-toolbar .contribution-search-field,
-  .contribution-list-toolbar .contribution-filter-field { flex: 1 1 100%; }
-  .contribution-table-wrap { display: none; }
-  .contribution-mobile-list {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .contribution-mobile-item + .contribution-mobile-item { border-top: 1px solid var(--ui-table-border, var(--rule)); }
-  .contribution-mobile-heading { align-items: center; }
-  .contribution-mobile-heading > b { min-width: 0; overflow-wrap: anywhere; }
-  .contribution-mobile-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0.875rem 0 0.5rem; }
-  .contribution-mobile-secondary { margin-bottom: 0.375rem; }
-  .contribution-row-actions { align-items: stretch; }
-  .contribution-row-actions > .ui-btn { flex: 1 1 8rem; white-space: normal; line-height: 1.15; }
-  .contribution-student-item,
-  .contribution-mobile-item { padding: 1rem var(--card-pad, 1.125rem); }
+  .contribution-plan-picker { max-width: none; }
+  .contribution-toolbar > .contribution-search { flex: 1 1 100%; margin-left: 0; }
+  .contribution-student-item { padding: 1rem var(--card-pad, 1.125rem); }
   .contribution-student-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .contribution-student-payments > ul > li { flex-direction: column; }
   .contribution-payment-void { align-items: flex-start; text-align: left; }
-  .contribution-history-list > li { align-items: flex-start; flex-direction: column; }
-  .contributions-page .ui-input { min-height: var(--ui-control-height, 3rem); font-size: max(1rem, var(--fs-input)); }
-  .contributions-page .ui-btn { min-height: var(--ui-control-height, 2.75rem); }
-  .contributions-page .ui-select { min-height: var(--ui-control-height, 3rem); }
-  .contributions-page .ui-date-trigger { min-height: var(--ui-control-height, 2.75rem); }
 }

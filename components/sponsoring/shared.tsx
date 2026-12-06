@@ -5,6 +5,7 @@ import { Status } from "@/components/kit";
 import { getSponsoringData } from "@/features/sponsoring/actions/sponsoring";
 import { SPONSOR_STATUS_LABELS, type SponsorStatus } from "@/features/sponsoring/schemas/sponsoring";
 import type { SponsorCompany, SponsoringData } from "@/features/sponsoring/types";
+import type { CompanyInput } from "@/features/sponsoring/schemas/sponsoring";
 import { parseEuroToMinor } from "@/lib/finance/money";
 import { formatEuro } from "@/lib/ledger/format";
 import { formatGermanDate, todayIso } from "@/lib/ui/calendar";
@@ -26,7 +27,7 @@ export function useSponsoring(initialData?: SponsoringData | null) {
       .then((result) => {
         if (!active) return;
         if (!result.ok) { setError("Die Sponsoring-Daten konnten nicht geladen werden."); return; }
-        setData({ companies: result.companies, activities: result.activities, packages: result.packages });
+        setData({ viewerId: result.viewerId, companies: result.companies, activities: result.activities, packages: result.packages });
         setError("");
       })
       .catch(() => { if (active) setError("Die Sponsoring-Daten konnten nicht geladen werden."); })
@@ -75,3 +76,24 @@ export const isOpen = (company: SponsorCompany) => company.status !== "paid" && 
 
 /** Companies whose next step is still to do: open ones that are not already pledged. */
 export const needsAction = (company: SponsorCompany) => isOpen(company) && company.status !== "pledged" && Boolean(company.nextStep || company.nextStepOn);
+
+/** A stored company as the save action expects it, for changing one or two fields. */
+export function companyInput(company: SponsorCompany): CompanyInput {
+  return {
+    id: company.id,
+    name: company.name,
+    branch: company.branch,
+    contactName: company.contactName,
+    contactEmail: company.contactEmail,
+    contactPhone: company.contactPhone,
+    website: company.website,
+    status: company.status,
+    ownerId: company.ownerId,
+    askedMinor: company.askedMinor,
+    pledgedMinor: company.pledgedMinor,
+    nextStep: company.nextStep,
+    nextStepOn: company.nextStepOn,
+    notes: company.notes,
+    packageId: company.packageId,
+  };
+}

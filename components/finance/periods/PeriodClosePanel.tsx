@@ -8,6 +8,7 @@ import { useAccess } from "@/components/auth/AccessProvider";
 import type { AccountingPeriodListItem } from "@/features/finance/actions/queries";
 import { getPeriodCloseCheck, lockPeriodChecked, unlockPeriodChecked } from "@/features/finance/actions/period-close";
 import type { PeriodCloseCheck } from "@/features/finance/schemas/period-close";
+import { PERIOD_STATE_LABEL, openPoints, periodState } from "./period-state";
 
 const monthFormatter = new Intl.DateTimeFormat("de-DE", {
   month: "long",
@@ -79,10 +80,13 @@ function PeriodCloseSummary({ check, period }: { check: PeriodCloseCheck; period
 
 export function PeriodClosePanel({
   period,
+  summary,
   onPeriodChanged,
   onNotice,
 }: {
   period: AccountingPeriodListItem;
+  /** The result of "check all due months", shown without opening the month. */
+  summary?: PeriodCloseCheck;
   onPeriodChanged: (periodId: string, status: AccountingPeriodListItem["status"], reason: string) => void;
   onNotice: (notice: string) => void;
 }) {
@@ -100,6 +104,8 @@ export function PeriodClosePanel({
   const label = periodLabel(period);
   const canForce = can("lockPeriods");
   const canUnlock = can("unlockPeriods");
+  const state = periodState(period);
+  const points = summary && state === "due" ? openPoints(summary) : null;
 
   const applyCheckResult = useCallback((result: Awaited<ReturnType<typeof getPeriodCloseCheck>>) => {
     if (result.success) {
@@ -194,9 +200,13 @@ export function PeriodClosePanel({
   return (
     <div className="finance-period-item">
       <Row
+        className="ui-row-wrap"
         title={label}
+        subtitle={points === null ? undefined : points || "Keine offenen Punkte"}
         trailing={<>
-          <Status>{period.status === "locked" ? "Gesperrt" : "Offen"}</Status>
+          {points === "" ? <Status tone="success">Bereit</Status>
+            : state === "due" ? <Status tone="warning">{points ? "Offene Punkte" : PERIOD_STATE_LABEL.due}</Status>
+              : <span className="ui-label-muted">{PERIOD_STATE_LABEL[state]}</span>}
           <ChevronDown className="finance-period-chevron" aria-hidden="true" size={16} />
         </>}
         aria-expanded={expanded}

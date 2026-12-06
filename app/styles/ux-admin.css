@@ -1,0 +1,18 @@
+/* UX pass: admin. Screen-specific layouts only; the kit stays in kit.css. */
+
+/* Zugänge, Personen and Einstellungen */
+.admin-controls { display: flex; flex-direction: column; min-width: 0; }
+.admin-control { display: flex; flex-direction: column; gap: 0.75rem; padding-block: 1rem; border-top: 1px solid var(--rule); }
+.admin-control:first-child { padding-top: 0; border-top: 0; }
+.admin-control-toggle { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.75rem; cursor: pointer; }
+.admin-control-toggle > .ui-switch { flex: none; }
+.admin-control-value { max-width: 15rem; }
+.admin-controls > .ui-form-actions { padding-top: 1rem; border-top: 1px solid var(--rule); }
+.admin-class-fields { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.people-row .ui-row-sub { white-space: normal; }
+
+@media (max-width: 767px) {
+  .admin-class-fields { grid-template-columns: minmax(0, 1fr); }
+  .admin-control-value { max-width: none; }
+  .admin-controls > .ui-form-actions > .ui-btn { width: 100%; }
+}

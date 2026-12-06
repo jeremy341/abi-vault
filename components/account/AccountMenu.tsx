@@ -2,7 +2,7 @@
 
 import { useClerk, useSession, useSessionList, useUser } from "@clerk/nextjs";
 import { useAccess } from "@/components/auth/AccessProvider";
-import { AccountMenuView, type Placement } from "./AccountMenuView";
+import { AccountMenuView, LocalAccountView, type Placement } from "./AccountMenuView";
 
 type Props = {
   placement?: Placement;
@@ -11,7 +11,7 @@ type Props = {
 
 export default function AccountMenu({ placement = "sidebar", closeSheetForProfile }: Props) {
   const { localMode } = useAccess();
-  return localMode ? <span className="av-account-local">Lokales Konto</span> : <ClerkAccountMenu placement={placement} closeSheetForProfile={closeSheetForProfile} />;
+  return localMode ? <LocalAccountView /> : <ClerkAccountMenu placement={placement} closeSheetForProfile={closeSheetForProfile} />;
 }
 
 function ClerkAccountMenu({ placement, closeSheetForProfile }: Props & { placement: Placement }) {

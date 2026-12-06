@@ -6,12 +6,6 @@ import { Badge, Button, Card, Facts } from "@/components/kit";
 import type { SponsorPackage } from "@/features/sponsoring/actions/packages";
 import { euroOrDash } from "../shared";
 
-function audienceFor(packageItem: SponsorPackage) {
-  if (packageItem.amountMinor <= 25_000) return "Für lokale Betriebe und Unternehmen mit kleinerem Sponsoringbudget.";
-  if (packageItem.amountMinor <= 50_000) return "Für regionale Unternehmen, die euch sichtbar unterstützen möchten.";
-  return "Für größere Unterstützer, die Abizeitung und Abiball mittragen möchten.";
-}
-
 export function PackageCard({
   packageItem,
   companyCount,
@@ -43,7 +37,7 @@ export function PackageCard({
       className="sponsor-package-card"
       title={<span className="sponsor-package-title">{packageItem.name}{archived ? <Badge tone="warning">Archiviert</Badge> : null}</span>}
       description={<span className="sponsor-package-price">{euroOrDash(packageItem.amountMinor)}</span>}
-      actions={canManage && !archived ? (
+      footer={canManage && !archived ? (
         <div className="sponsor-package-actions" aria-label={`Aktionen für ${packageItem.name}`}>
           <Button
             size="sm"
@@ -71,6 +65,7 @@ export function PackageCard({
             variant={confirmArchive ? "danger" : "ghost"}
             aria-label={confirmArchive ? `${packageItem.name} endgültig archivieren` : `${packageItem.name} archivieren`}
             disabled={pending}
+            onBlur={() => setConfirmArchive(false)}
             onClick={() => {
               if (confirmArchive) onArchive();
               else setConfirmArchive(true);
@@ -90,10 +85,6 @@ export function PackageCard({
           <div>
             <h3>Leistungen</h3>
             <p>{packageItem.benefits || "Noch keine Leistungen eingetragen."}</p>
-          </div>
-          <div>
-            <h3>Für wen</h3>
-            <p>{audienceFor(packageItem)}</p>
           </div>
         </div>
       </div>

@@ -86,7 +86,7 @@ export async function loadSponsoringData() {
       authorName: people.get(item.created_by) ?? "Unbekannt",
       canDelete: lead || item.created_by === context.clerkUserId,
     }));
-  return { ok: true as const, companies: items, activities: history, packages: sponsorPackages };
+  return { ok: true as const, viewerId: context.clerkUserId, companies: items, activities: history, packages: sponsorPackages };
 }
 
 /** Who is in the workspace, and for leads who could be added. */

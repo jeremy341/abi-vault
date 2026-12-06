@@ -1,23 +1,27 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 const tabs = [
-  { href: "/dashboard/audit", label: "Übersicht", value: "overview" },
-  { href: "/dashboard/audit/transactions", label: "Buchungen", value: "transactions" },
-  { href: "/dashboard/audit/receipts", label: "Belege", value: "receipts" },
-  { href: "/dashboard/audit/cash", label: "Kassen", value: "cash" },
-  { href: "/dashboard/audit/log", label: "Prüfprotokoll", value: "log" },
+  { href: "/dashboard/audit", label: "Übersicht" },
+  { href: "/dashboard/audit/transactions", label: "Buchungen" },
+  { href: "/dashboard/audit/receipts", label: "Belege" },
+  { href: "/dashboard/audit/cash", label: "Kassen" },
+  { href: "/dashboard/audit/log", label: "Protokoll" },
 ] as const;
 
-export function AuditTabs({ active }: { active: (typeof tabs)[number]["value"] }) {
+/** The views inside Prüfung. Quieter than the section tabs above them. */
+export function AuditTabs() {
+  const pathname = usePathname();
   return (
-    <nav className="ui-tabs audit-tabs" aria-label="Bereich Prüfung">
+    <nav className="audit-tabs" aria-label="Ansichten der Prüfung">
       {tabs.map((tab) => (
         <Link
-          key={tab.value}
+          key={tab.href}
           href={tab.href}
-          className="ui-tab"
-          data-active={tab.value === active || undefined}
-          aria-current={tab.value === active ? "page" : undefined}
+          className="audit-tab"
+          aria-current={tab.href === pathname ? "page" : undefined}
         >
           {tab.label}
         </Link>

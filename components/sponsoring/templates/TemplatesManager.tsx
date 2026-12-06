@@ -9,6 +9,10 @@ import { createExampleTemplates, deleteTemplate, getTemplateContext, listSponsor
 import { type SponsorTemplateKind } from "@/features/sponsoring/schemas/templates";
 import { fillTemplate } from "@/features/sponsoring/templates/fill";
 import { TemplateEditorDialog } from "./TemplateEditorDialog";
+import { UseTemplateDialog } from "./UseTemplateDialog";
+import { useSponsoring } from "../shared";
+import { useSponsorDialogs } from "../useDialogs";
+import type { SponsoringData } from "@/features/sponsoring/types";
 import { TEMPLATE_SAMPLE_VALUES } from "./sample";
 
 type Filter = "all" | SponsorTemplateKind;
@@ -25,16 +29,21 @@ function firstLine(text: string) {
 }
 
 export function TemplatesManager({
+  initialData,
   initialTemplates,
   initialSenderName,
   initialLoadError,
 }: {
+  initialData: SponsoringData | null;
   initialTemplates: SponsorTemplate[] | null;
   initialSenderName: string;
   initialLoadError: string;
 }) {
   const { can } = useAccess();
   const mayEdit = can("sponsoring:edit");
+  const { data, reload: reloadCompanies } = useSponsoring(initialData ?? undefined);
+  const { openNew, openLog, dialogs } = useSponsorDialogs(data, () => { void reloadCompanies(); });
+  const [using, setUsing] = useState<SponsorTemplate | null>(null);
   const [templates, setTemplates] = useState<SponsorTemplate[] | null>(initialTemplates);
   const [senderName, setSenderName] = useState(initialSenderName);
   const [loading, setLoading] = useState(false);
@@ -119,10 +128,10 @@ export function TemplatesManager({
 
   return (
     <Page
-      title="Vorlagen"
+      title="Angebote"
       eyebrow="Sponsoring"
       aria-busy={loading}
-      actions={mayEdit ? <Button variant="primary" onClick={() => openEditor(null)}><Plus aria-hidden="true" /> Vorlage erstellen</Button> : undefined}
+      actions={mayEdit && templates?.length ? <Button variant="primary" onClick={() => openEditor(null)}><Plus aria-hidden="true" /> Vorlage erstellen</Button> : undefined}
       className="sponsor-templates-page"
     >
       {loadError ? <Alert tone="danger" action={<Button size="sm" onClick={reload}>Erneut laden</Button>}>{loadError}</Alert> : null}
@@ -134,8 +143,13 @@ export function TemplatesManager({
         <Card>
           <EmptyState
             title="Noch keine Vorlagen"
-            description={mayEdit ? "Lege Vorlagen für eure Sponsoring-Anfragen und Danksagungen an." : "Für dieses Sponsoring-Team sind noch keine Vorlagen hinterlegt."}
-            action={mayEdit ? <Button variant="primary" onClick={createExamples} disabled={busy} aria-busy={busy}>{busy ? "Vorlagen werden angelegt …" : "Beispielvorlagen anlegen"}</Button> : undefined}
+            description={mayEdit ? "Vorlagen setzen Firma, Ansprechperson und Betrag selbst ein. Starte mit Beispielen oder schreibe eine eigene." : "Für dieses Sponsoring-Team sind noch keine Vorlagen hinterlegt."}
+            action={mayEdit ? (
+              <>
+                <Button variant="primary" onClick={createExamples} disabled={busy} aria-busy={busy}>{busy ? "Vorlagen werden angelegt …" : "Beispielvorlagen anlegen"}</Button>
+                <Button onClick={() => openEditor(null)}>Eigene Vorlage schreiben</Button>
+              </>
+            ) : undefined}
           />
         </Card>
       ) : templates ? (
@@ -166,10 +180,15 @@ export function TemplatesManager({
                       subtitle={preview}
                       aria-label={mayEdit ? `Vorlage ${template.name} bearbeiten` : `Vorlage ${template.name}`}
                       onClick={mayEdit ? () => openEditor(template) : undefined}
-                      actions={template.canDelete ? (
-                        <Button variant="ghost" size="sm" iconOnly aria-label={`Vorlage ${template.name} löschen`} onClick={() => setPendingDelete(template)}>
-                          <Trash2 aria-hidden="true" />
-                        </Button>
+                      actions={mayEdit ? (
+                        <>
+                          <Button size="sm" aria-label={`Vorlage ${template.name} für eine Firma verwenden`} onClick={() => setUsing(template)}>Verwenden</Button>
+                          {template.canDelete ? (
+                            <Button variant="ghost" size="sm" iconOnly aria-label={`Vorlage ${template.name} löschen`} onClick={() => setPendingDelete(template)}>
+                              <Trash2 aria-hidden="true" />
+                            </Button>
+                          ) : null}
+                        </>
                       ) : undefined}
                     />
                   );
@@ -180,6 +199,18 @@ export function TemplatesManager({
             <Card><EmptyState size="sm" title="Keine Vorlagen in dieser Kategorie" description="Wähle einen anderen Filter aus." /></Card>
           )}
         </>
+      ) : null}
+
+      {using && templates ? (
+        <UseTemplateDialog
+          template={using}
+          templates={templates}
+          companies={data?.companies ?? []}
+          senderName={senderName}
+          onClose={() => setUsing(null)}
+          onLog={(companyId, preset) => { setUsing(null); openLog(companyId, preset); }}
+          onNewCompany={() => { setUsing(null); openNew(); }}
+        />
       ) : null}
 
       {editorOpen ? (
@@ -205,6 +236,7 @@ export function TemplatesManager({
           </ModalFooter>
         </Dialog>
       ) : null}
+      {dialogs}
     </Page>
   );
 }

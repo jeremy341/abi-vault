@@ -1,0 +1,10 @@
+/* UX pass: planning. Screen-specific layouts only; the kit stays in kit.css. */
+
+@layer components {
+  /* Under a goal's bar: figures, what it takes, and quieter notes, one per line. */
+  .planning-goal-detail { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; }
+  .planning-goal-pace { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.625rem; font-size: var(--fs-callout); }
+  .planning-goal-pace > b { color: var(--text); font-weight: var(--w-medium); }
+  .planning-goal-static { cursor: default; }
+  .planning-goal-static:hover { background: none; }
+}

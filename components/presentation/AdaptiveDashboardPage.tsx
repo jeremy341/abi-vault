@@ -22,9 +22,12 @@ import {
   type HeroFact,
 } from "@/components/kit";
 import { useAccess } from "@/components/auth/AccessProvider";
-import { useDashboardSnapshot, type DashboardSnapshotResult } from "@/hooks/use-dashboard-snapshot";
+import { TodoCard } from "@/components/dashboard/TodoCard";
+import type { FinanceTodoResult } from "@/features/finance/actions/todo";
+import { useDashboardSnapshot, useFinanceTodo, type DashboardSnapshotResult } from "@/hooks/use-dashboard-snapshot";
 import { formatEuro } from "@/lib/ledger/format";
 import { balanceHistory } from "@/lib/ledger/history";
+import { buildTodoItems } from "@/lib/finance/todo";
 import { todayIso } from "@/lib/ui/calendar";
 import { BalanceSpark } from "@/components/reports/BalanceSpark";
 
@@ -41,7 +44,7 @@ function fullDay(date: string | null) {
   return parseDay(date)?.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) ?? date;
 }
 
-export default function AdaptiveDashboardPage({ initialResult }: { initialResult?: DashboardSnapshotResult }) {
+export default function AdaptiveDashboardPage({ initialResult, initialTodo }: { initialResult?: DashboardSnapshotResult; initialTodo?: FinanceTodoResult }) {
   const { snapshot: clientSnapshot, loading, error, retry } = useDashboardSnapshot(initialResult);
   /* Do not hydrate server error markup with a browser-only cached snapshot. */
   const snapshot = initialResult && !initialResult.ok && error ? null : clientSnapshot;
@@ -49,10 +52,10 @@ export default function AdaptiveDashboardPage({ initialResult }: { initialResult
   /* Students see the public view: the result, public bookings and goals, not registers or receipt checks. */
   const committee = can("viewOperationalTransactions");
   const [selectedWalletId, setSelectedWalletId] = useState<string | null>(null);
+  const todo = useFinanceTodo(initialTodo, committee);
 
   const transactions = snapshot?.transactions ?? [];
   const transactionCount = snapshot?.transactionCount ?? 0;
-  const missingReceiptCount = committee ? snapshot?.missingReceiptCount ?? 0 : 0;
   const goals = (snapshot?.goals ?? []).map((goal) => {
     const target = Number(goal.target_amount_minor);
     const saved = Number(goal.saved_amount_minor);
@@ -71,36 +74,23 @@ export default function AdaptiveDashboardPage({ initialResult }: { initialResult
   const expenseMinor = committee ? cashWallet?.expenseMinor : snapshot?.expenseMinor;
   const income = Number(incomeMinor ?? "0");
   const expenses = Number(expenseMinor ?? "0");
-  const hasCount = Boolean(cashWallet?.lastCountAt);
-  const countMatches = hasCount && Math.abs(Number(cashWallet?.lastCountDifferenceMinor ?? 0)) < 0.01;
   const pending = loading && !snapshot;
 
-  /* Until a snapshot arrives nothing is known, so no fact may claim otherwise. */
-  const unknown = !snapshot;
-  const placeholder = loading ? "…" : "–";
-  const knownFacts: HeroFact[] = committee ? [
-    {
-      label: "Kassenprüfung",
-      value: !hasCount ? "Offen" : countMatches ? "Stimmt" : "Abweichung",
-      tone: !hasCount ? "warning" : countMatches ? "success" : "danger",
-      detail: cashWallet?.lastCountAt ? `Zuletzt am ${fullDay(cashWallet.lastCountAt)}` : "Noch nie gezählt",
-      href: "/dashboard/funds",
-    },
-    {
-      label: "Ohne geprüften Beleg",
-      value: String(snapshot?.unreviewedTransactionCount ?? 0),
-      tone: snapshot?.unreviewedTransactionCount ? "warning" : undefined,
-      detail: snapshot?.unreviewedTransactionCount ? "Buchungen" : "Alles geprüft",
-      href: "/dashboard/transactions",
-    },
-  ] : [
-    { label: "Buchungen", value: String(transactionCount), detail: "Öffentlich sichtbar", href: "/dashboard/transactions" },
-    { label: "Ziele", value: String(goals.length), detail: goals.length ? "Im Blick" : "Noch keine", href: "/dashboard/goals" },
+  /* The committee's open work stands in its own list. Students get two public counts instead.
+     Until a snapshot arrives nothing is known, so no fact may claim otherwise. */
+  const publicFacts: HeroFact[] | undefined = committee ? undefined : [
+    { label: "Buchungen", value: snapshot ? String(transactionCount) : loading ? "…" : "–", detail: snapshot ? "Öffentlich sichtbar" : undefined, href: "/dashboard/transactions" },
+    { label: "Ziele", value: snapshot ? String(goals.length) : loading ? "…" : "–", detail: !snapshot ? undefined : goals.length ? "Im Blick" : "Noch keine", href: "/dashboard/goals" },
   ];
-
-  const facts: HeroFact[] = unknown
-    ? knownFacts.map(({ label, href }) => ({ label, href, value: placeholder }))
-    : knownFacts;
+  const todoItems = committee && snapshot
+    ? buildTodoItems({
+        wallets: cashWallets,
+        missingReceiptCount: snapshot.missingReceiptCount,
+        sources: todo.sources,
+        now: new Date(),
+        canCount: can("createTransactions"),
+      })
+    : [];
 
   const today = new Date().toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", weekday: "long", day: "numeric", month: "long" });
 
@@ -111,8 +101,8 @@ export default function AdaptiveDashboardPage({ initialResult }: { initialResult
       eyebrow={today}
       aria-label="Finanzübersicht"
       aria-busy={loading}
-      actions={
-        <>
+      actions={can("createTransactions") || can("uploadReceipts") ? (
+        <div className="overview-actions">
           {can("createTransactions") ? (
             <ButtonLink href="/dashboard/transactions" variant="primary">
               <Plus aria-hidden="true" /> Transaktion erfassen
@@ -123,8 +113,8 @@ export default function AdaptiveDashboardPage({ initialResult }: { initialResult
               <ReceiptText aria-hidden="true" /> Beleg hochladen
             </ButtonLink>
           ) : null}
-        </>
-      }
+        </div>
+      ) : undefined}
     >
       <LoadingStatus loading={loading} label="Finanzübersicht wird geladen…" />
       {error ? (
@@ -133,44 +123,49 @@ export default function AdaptiveDashboardPage({ initialResult }: { initialResult
         </Alert>
       ) : null}
 
-      <Hero
-        label={
-          !committee ? <span>Ergebnis</span> : cashWallets.length > 1 ? (
-            <>
-              <span>Kassenbestand</span>
-              <Select
-                variant="hero"
-                aria-label="Kasse auswählen"
-                value={cashWallet?.id ?? ""}
-                onChange={setSelectedWalletId}
-                options={cashWallets.map((wallet) => ({ value: wallet.id, label: wallet.name }))}
-              />
-            </>
-          ) : (
-            <span>Kassenbestand{cashWallet ? ` · ${cashWallet.name}` : ""}</span>
-          )
-        }
-        value={
-          <LoadingText loading={pending}>
-            {!committee ? formatEuro((BigInt(incomeMinor ?? "0") - BigInt(expenseMinor ?? "0")).toString()) : cashWallet ? formatEuro(cashWallet.balanceMinor) : pending ? "0,00 €" : error ? "–" : "Keine Kasse"}
-          </LoadingText>
-        }
-        facts={facts}
-      >
-        {unknown || !committee || !cashWallet ? null : (
-          <BalanceSpark
-            points={balanceHistory({ walletId: cashWallet.id, balanceMinor: Number(cashWallet.balanceMinor), movements: cashWallet.historyMovements, today: todayIso(), days: SPARK_DAYS })}
-          />
-        )}
-        {unknown ? null : (
-          <Ratio
-            a={{ label: "Einnahmen", amount: income, text: formatEuro(incomeMinor ?? "0") }}
-            b={{ label: "Ausgaben", amount: expenses, text: formatEuro(expenseMinor ?? "0") }}
-          />
-        )}
-      </Hero>
+      <div className="overview-top" data-todo={committee || undefined}>
+        <Hero
+          label={
+            !committee ? <span>Ergebnis</span> : cashWallets.length > 1 ? (
+              <>
+                <span>Kassenbestand</span>
+                <Select
+                  variant="hero"
+                  aria-label="Kasse auswählen"
+                  value={cashWallet?.id ?? ""}
+                  onChange={setSelectedWalletId}
+                  options={cashWallets.map((wallet) => ({ value: wallet.id, label: wallet.name }))}
+                />
+              </>
+            ) : (
+              <span>Kassenbestand{cashWallet ? ` · ${cashWallet.name}` : ""}</span>
+            )
+          }
+          value={
+            <LoadingText loading={pending}>
+              {!committee ? formatEuro((BigInt(incomeMinor ?? "0") - BigInt(expenseMinor ?? "0")).toString()) : cashWallet ? formatEuro(cashWallet.balanceMinor) : pending ? "0,00 €" : error ? "–" : "Keine Kasse"}
+            </LoadingText>
+          }
+          facts={publicFacts}
+        >
+          {!snapshot || !committee || !cashWallet ? null : (
+            <BalanceSpark
+              points={balanceHistory({ walletId: cashWallet.id, balanceMinor: Number(cashWallet.balanceMinor), movements: cashWallet.historyMovements, today: todayIso(), days: SPARK_DAYS })}
+            />
+          )}
+          {!snapshot ? null : (
+            <Ratio
+              a={{ label: "Einnahmen", amount: income, text: formatEuro(incomeMinor ?? "0") }}
+              b={{ label: "Ausgaben", amount: expenses, text: formatEuro(expenseMinor ?? "0") }}
+            />
+          )}
+        </Hero>
+        {committee && (snapshot || loading) ? (
+          <TodoCard items={todoItems} loading={!snapshot || todo.loading} incomplete={Boolean(snapshot) && todo.incomplete} onRetry={todo.retry} />
+        ) : null}
+      </div>
 
-      {unknown && !loading ? null : (
+      {!snapshot && !loading ? null : (
       <div className="ui-split">
         <Card
           title="Letzte Transaktionen"
@@ -197,6 +192,8 @@ export default function AdaptiveDashboardPage({ initialResult }: { initialResult
                           </span>
                           {committee && item.receipt && item.reviewStatus !== "Geprüft" ? (
                             <Status tone={item.reviewStatus === "Ungültig" ? "danger" : "warning"}>{item.reviewStatus}</Status>
+                          ) : committee && item.receiptMissing ? (
+                            <Status tone="warning">Beleg fehlt</Status>
                           ) : null}
                         </>
                       }
@@ -216,13 +213,6 @@ export default function AdaptiveDashboardPage({ initialResult }: { initialResult
         </Card>
 
         <div className="ui-stack">
-          {committee && missingReceiptCount > 0 ? (
-            <Card title="Fehlende Belege" description="Für diese Ausgaben fehlt noch ein geprüfter Beleg.">
-              <ButtonLink href="/dashboard/transactions?filter=receipt-missing" variant="ghost">
-                {missingReceiptCount === 1 ? "1 Beleg fehlt" : `${missingReceiptCount} Belege fehlen`}
-              </ButtonLink>
-            </Card>
-          ) : null}
           <Card title="Ausgaben nach Kategorie">
             <LoadingCollection loading={loading} knownItemCount={categories.length} label="Ausgaben werden geladen…">
               {categories.length ? (

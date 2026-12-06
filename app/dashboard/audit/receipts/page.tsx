@@ -1,46 +1,36 @@
-import { Page } from "@/components/kit";
 import { AuditError } from "@/components/audit/AuditError";
-import { AuditTabs } from "@/components/audit/AuditTabs";
-import { FilteredAuditTable, type AuditTableRow } from "@/components/audit/FilteredAuditTable";
+import { AuditList } from "@/components/audit/AuditList";
+import { AuditPage } from "@/components/audit/AuditPage";
 import { listAuditReceipts } from "@/features/audit/actions";
-import { formatAuditDate, formatReceiptStatus } from "@/features/audit/format";
+import { collectByOffset, AUDIT_PAGE } from "@/features/audit/collect";
+import { receiptRow } from "@/features/audit/rows";
 
 const HEADERS = ["Datei", "Status", "Hochgeladen von", "Geprüft von", "Hochgeladen", "Geprüft", "Eigene Freigabe", "Archiviert"];
 
-export default async function AuditReceiptsPage() {
-  const result = await listAuditReceipts({ limit: 200, offset: 0 });
-  const rows: AuditTableRow[] = result.ok ? result.items.map((item) => ({
-    id: item.id,
-    date: item.uploadedAt,
-    kind: formatReceiptStatus(item.status),
-    person: item.uploadedByName,
-    cells: [
-      item.fileName,
-      formatReceiptStatus(item.status),
-      item.uploadedByName,
-      item.reviewedByName ?? "–",
-      formatAuditDate(item.uploadedAt, true),
-      formatAuditDate(item.reviewedAt, true),
-      item.samePersonApproval ? "Ja" : "Nein",
-      item.archived ? "Ja" : "Nein",
-    ],
-  })) : [];
+export default async function AuditReceiptsPage({ searchParams }: { searchParams: Promise<{ befund?: string }> }) {
+  const [{ befund }, result] = await Promise.all([
+    searchParams,
+    collectByOffset(async (offset) => listAuditReceipts({ offset, limit: AUDIT_PAGE })),
+  ]);
 
   return (
-    <Page title="Belege" eyebrow="Prüfung" description="Metadaten zu Belegen, Freigaben und Archivierungen. Dateien und Speicherorte bleiben geschlossen.">
-      <AuditTabs active="receipts" />
+    <AuditPage description="Prüfstand der Belege. Die Dateien selbst bleiben geschlossen.">
       {result.ok ? (
-        <FilteredAuditTable
-          title="Belegübersicht"
-          description="Die Tabelle enthält Dateinamen und Prüfzeitpunkte, aber keine Vorschau und keinen Speicherpfad."
+        <AuditList
+          key={befund ?? ""}
+          label="Belege"
+          noun="Belege"
           headers={HEADERS}
-          rows={rows}
+          rows={result.items.map(receiptRow)}
           kindLabel="Status"
+          findings={{ wartet: "Warten auf Prüfung", "selbst-freigegeben": "Selbst freigegeben" }}
+          initialFinding={befund}
           emptyTitle="Noch keine Belege"
           emptyDescription="Hochgeladene Belege erscheinen mit ihrem Prüfstatus."
           csvName="pruefung-belege.csv"
+          capped={result.capped}
         />
       ) : <AuditError>Die Belege konnten nicht geladen werden.</AuditError>}
-    </Page>
+    </AuditPage>
   );
 }

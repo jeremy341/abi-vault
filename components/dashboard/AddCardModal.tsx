@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { AccountCardDetails } from "@/components/dashboard/AccountCard";
-import { CardForm, cardColors, formatExpiry, type CardFormErrors, type CardFormValues } from "@/components/dashboard/CardForm";
+import { CardForm, cardColors, formatExpiry, validateCardForm, type CardFormErrors, type CardFormValues } from "@/components/dashboard/CardForm";
 import { Alert, Button, ModalBody, ModalCancel, ModalFooter, ModalHeader } from "@/components/kit";
 import { Dialog } from "@/components/ui/dialog";
 import { isValidFutureExpiry } from "@/lib/card-format";
@@ -60,20 +60,7 @@ export default function AddCardModal({
   }
 
   function validate() {
-    const nextErrors: FormErrors = {};
-
-    if (!values.accountName.trim()) {
-      nextErrors.accountName = "Bitte einen Kassennamen eingeben.";
-    }
-    if (values.cardNumber.replace(/\D/g, "").length !== 16) {
-      nextErrors.cardNumber = "Die Kartennummer muss 16 Ziffern enthalten.";
-    }
-    if (!values.holder.trim()) {
-      nextErrors.holder = "Bitte den Karteninhaber eingeben.";
-    }
-    if (!isValidFutureExpiry(values.expiry)) {
-      nextErrors.expiry = "Ungültiges Ablaufdatum.";
-    }
+    const nextErrors = validateCardForm(values);
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {

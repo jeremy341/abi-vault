@@ -11,15 +11,17 @@ import { ContactsSection } from "./detail/ContactsSection";
 import { DocumentsSection } from "./detail/DocumentsSection";
 import { FinanceSection } from "./detail/FinanceSection";
 import { TemplatesSection } from "./detail/TemplatesSection";
-import { StatusBadge, dateOrDash, euroOrDash } from "./shared";
+import { StatusBadge, dateOrDash, euroOrDash, isOpen } from "./shared";
+import type { ActivityPreset } from "./follow-up";
 
 /** One company with everything known about it and every contact so far. */
-export function CompanyDetail({ company, activities, onClose, onEdit, onLog, onChanged }: {
+export function CompanyDetail({ company, activities, onClose, onEdit, onLog, onPlan, onChanged }: {
   company: SponsorCompany;
   activities: SponsorActivity[];
   onClose: () => void;
   onEdit: () => void;
-  onLog: () => void;
+  onLog: (preset?: ActivityPreset) => void;
+  onPlan: () => void;
   onChanged: () => void;
 }) {
   const { can } = useAccess();
@@ -41,7 +43,10 @@ export function CompanyDetail({ company, activities, onClose, onEdit, onLog, onC
     <Dialog dialogClassName="sponsor-dialog" label={company.name} size="lg" onClose={onClose}>
       <ModalHeader title={<span className="sponsor-company-detail-title">{company.name}</span>} description={company.branch || undefined} />
       <ModalBody className="ui-form">
-        <div><StatusBadge status={company.status} /></div>
+        <div className="sponsor-detail-status">
+          <StatusBadge status={company.status} />
+          {can("sponsoring:edit") && isOpen(company) ? <Button size="sm" onClick={onPlan}>{company.nextStep || company.nextStepOn ? "Schritt ändern" : "Nächsten Schritt planen"}</Button> : null}
+        </div>
         <Facts
           items={[
             { label: "Ansprechperson", value: company.contactName || "–" },
@@ -60,7 +65,7 @@ export function CompanyDetail({ company, activities, onClose, onEdit, onLog, onC
         {/* Each section is its own file under ./detail and renders nothing until it has something to show. */}
         <ContactsSection company={company} onChanged={onChanged} />
         <FinanceSection company={company} onChanged={onChanged} />
-        <TemplatesSection company={company} onChanged={onChanged} />
+        <TemplatesSection company={company} onLog={onLog} />
         <DocumentsSection company={company} onChanged={onChanged} />
 
         <section aria-label="Verlauf">
@@ -87,7 +92,7 @@ export function CompanyDetail({ company, activities, onClose, onEdit, onLog, onC
       <ModalFooter>
         <Button onClick={onClose}>Schließen</Button>
         {can("sponsoring:edit") ? <Button onClick={onEdit}>Bearbeiten</Button> : null}
-        {can("sponsoring:edit") ? <Button variant="primary" onClick={onLog}>Kontakt erfassen</Button> : null}
+        {can("sponsoring:edit") ? <Button variant="primary" onClick={() => onLog()}>Kontakt erfassen</Button> : null}
       </ModalFooter>
     </Dialog>
   );

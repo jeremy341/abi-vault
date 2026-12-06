@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { getFinanceOverviewSnapshot } from "@/features/finance/actions/queries";
+import { getFinanceTodo, type FinanceTodoResult } from "@/features/finance/actions/todo";
 import {
   cachedFinanceQuery,
   getFinanceCacheState,
+  invalidateFinanceQuery,
   subscribeFinanceQuery,
 } from "@/lib/finance/client-cache";
 
@@ -55,4 +57,33 @@ export function useDashboardSnapshot(initialResult?: DashboardSnapshotResult) {
     return () => { active = false; unsubscribe(); };
   }, [retryToken, scope, initialResult]);
   return { snapshot, loading, refreshing, error, retry };
+}
+
+/** The open work beside the snapshot. Only the committee asks; the server render usually brings it. */
+export function useFinanceTodo(initialResult: FinanceTodoResult | undefined, enabled: boolean) {
+  const { userId, orgId } = useAuth();
+  const scope = `${orgId ?? "no-org"}:${userId ?? "anonymous"}`;
+  const [fetched, setFetched] = useState<FinanceTodoResult | null>(null);
+  const [retryToken, setRetryToken] = useState(0);
+  const needsFetch = enabled && (retryToken > 0 || !initialResult?.ok);
+  useEffect(() => {
+    if (!needsFetch) return;
+    let active = true;
+    cachedFinanceQuery("finance-todo", getFinanceTodo, { scope })
+      .then((result) => { if (active) setFetched(result); })
+      .catch(() => { if (active) setFetched({ ok: false }); });
+    return () => { active = false; };
+  }, [needsFetch, retryToken, scope]);
+  const result = fetched ?? (initialResult?.ok ? initialResult : null);
+  const retry = () => {
+    invalidateFinanceQuery("finance-todo");
+    setFetched(null);
+    setRetryToken((value) => value + 1);
+  };
+  return {
+    sources: result?.ok ? result.sources : null,
+    loading: enabled && !result,
+    incomplete: result ? !result.ok || result.incomplete : false,
+    retry,
+  };
 }

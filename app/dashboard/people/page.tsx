@@ -1,12 +1,15 @@
 "use client";
 
-import { Copy, Plus, Search, Share2, ShieldCheck, Trash2, UserMinus, MoreVertical } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { Alert, Button, Card, EmptyState, Field, List, ModalBody, ModalCancel, ModalFooter, ModalHeader, Page, Row, Status, Tabs, Tile } from "@/components/kit";
+import { Activity, Copy, Plus, Search, Share2, ShieldCheck, Trash2, UserMinus, MoreVertical } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Alert, Badge, Button, Card, EmptyState, Field, List, ModalBody, ModalCancel, ModalFooter, ModalHeader, Page, Row, Status, Tabs, Tile } from "@/components/kit";
+import { MemberDialog } from "@/components/admin/MemberDialog";
+import { activeRestriction, activityLine, restrictionLabel } from "@/components/admin/format";
 import { Dialog } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { LoadingCollection, LoadingStatus } from "@/components/ui/loading-state";
 import { useAccess } from "@/components/auth/AccessProvider";
+import { getAdminMembers, type AdminMember } from "@/features/admin/actions/admin";
 import { listAuditorAssignments, setFinanceAuditor } from "@/features/audit/actions";
 import { listMembersForCurrentOrganization } from "@/features/finance/actions/queries";
 import { createRoleInviteLink, revokeRoleInviteLink } from "@/features/people/actions/invite-links";
@@ -31,7 +34,14 @@ type RoleInviteLink = {
 };
 
 export default function PeoplePage() {
-  const canManageAuditors = useAccess().can("manageAuditors");
+  const { can } = useAccess();
+  const canManageAuditors = can("manageAuditors");
+  /* Inviting, roles, removal and locks are for admins; supervisors read the list. */
+  const canManage = can("manageMemberships");
+  const [records, setRecords] = useState<ReadonlyMap<string, AdminMember>>(new Map());
+  const [recordsError, setRecordsError] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [auditorTarget, setAuditorTarget] = useState<Person | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -80,10 +90,26 @@ export default function PeoplePage() {
       active = false;
     };
   }, [canManageAuditors]);
+  const loadRecords = useCallback(async () => {
+    if (!canManage) return;
+    try {
+      const result = await getAdminMembers();
+      if (!result.ok) throw new Error("load");
+      setRecords(new Map(result.members.map((member) => [member.id, member])));
+      setRecordsError("");
+    } catch {
+      setRecordsError("Aktivität und Sperren konnten nicht geladen werden.");
+    }
+  }, [canManage]);
+
+  useEffect(() => {
+    void Promise.resolve().then(loadRecords);
+  }, [loadRecords]);
+
   const filteredPeople = useMemo(
     () =>
       people.filter((person) =>
-        `${person.name} ${person.role}`
+        `${person.name} ${person.role} ${person.auditor ? "Kassenprüfer" : ""}`
           .toLowerCase()
           .includes(query.trim().toLowerCase()),
       ),
@@ -256,59 +282,72 @@ export default function PeoplePage() {
   }
 
   const link = roleLinks[linkRole];
+  const open = openId ? records.get(openId) ?? null : null;
+  const auditorMissing = canManageAuditors && !auditorError && !loading
+    && !people.some((person) => person.auditor)
+    && people.some((person) => person.classRole === "student" && person.status === "Aktiv");
 
   return (
     <Page
       title="Personen"
       width="narrow"
       aria-busy={loading}
-      actions={
+      actions={canManage ? (
         <Button variant="primary" onClick={openInviteModal} disabled={loading}>
           <Plus aria-hidden="true" /> Person einladen
         </Button>
-      }
+      ) : undefined}
     >
       <LoadingStatus loading={loading} label="Mitglieder werden geladen…" />
       {loadError ? <Alert tone="danger">{loadError}</Alert> : null}
       {auditorError ? <Alert tone="danger">{auditorError}</Alert> : null}
+      {recordsError ? <Alert tone="danger">{recordsError}</Alert> : null}
       {message && !modalOpen ? <Alert>{message}</Alert> : null}
 
-      {canManageAuditors ? (
-        <Card title="Kassenprüfer" description="Kann die Prüfdaten der Klasse ansehen, aber nichts ändern. Die Studentenansicht bleibt erhalten.">
-          <p className="ui-muted">Nur aktive Mitglieder mit der Rolle Student können eingesetzt werden. Die Buchungsrolle bleibt unverändert; selbst buchen muss die Person nicht.</p>
-        </Card>
-      ) : null}
-
       <div className="ui-stack">
-          <label className="ui-input-wrap">
-            <Search aria-hidden="true" />
-            <input
-              className="ui-input"
-              type="search"
-              aria-label="Mitglieder suchen"
-              placeholder="Name oder Rolle suchen …"
-              value={query}
-              disabled={loading}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </label>
-          <Card flush clip>
-            <LoadingCollection loading={loading} knownItemCount={people.length} label="Mitglieder werden geladen…">
-              {filteredPeople.length ? (
-                <List>
-                  {filteredPeople.map((person) => (
+        <label className="ui-input-wrap">
+          <Search aria-hidden="true" />
+          <input
+            className="ui-input"
+            type="search"
+            aria-label="Mitglieder suchen"
+            placeholder="Name oder Rolle suchen …"
+            value={query}
+            disabled={loading}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+        <Card
+          flush
+          clip
+          footer={auditorMissing ? <span className="ui-card-foot-hint">Noch kein Kassenprüfer. Einsetzen lässt er sich im Menü eines Studenten.</span> : undefined}
+        >
+          <LoadingCollection loading={loading} knownItemCount={people.length} label="Mitglieder werden geladen…">
+            {filteredPeople.length ? (
+              <List>
+                {filteredPeople.map((person) => {
+                  const record = typeof person.id === "string" ? records.get(person.id) : undefined;
+                  const restriction = record ? activeRestriction(record) : null;
+                  const active = person.status !== "Nicht aktiv";
+                  const eligible = person.classRole === "student" && person.status === "Aktiv";
+                  return (
                     <Row
                       key={person.id}
+                      className="people-row"
+                      onClick={record ? () => { setMessage(""); setOpenId(record.id); } : undefined}
                       leading={<Tile>{person.initials}</Tile>}
-                      title={person.name}
-                      subtitle={`${person.role} · ${person.access}`}
+                      title={record?.isSelf ? `${person.name} (du)` : person.name}
+                      subtitle={record ? `${person.role} · ${activityLine(record)}` : `${person.role} · ${person.access}`}
                       trailing={(
                         <>
-                          {person.classRole === "student" && person.status === "Aktiv" && person.auditor ? <Status>Kassenprüfer</Status> : null}
-                          {person.status === "Aktiv" ? null : <Status tone="warning">{person.status}</Status>}
+                          {eligible && person.auditor ? <Badge>Kassenprüfer</Badge> : null}
+                          {restriction ? <Status tone={restriction.kind === "banned" ? "danger" : "warning"}>{restrictionLabel(restriction)}</Status>
+                            : person.status === "Einladung offen" ? <Status tone="warning">{person.status}</Status>
+                              : !active ? <span className="ui-label-muted">Entfernt</span>
+                                : null}
                         </>
                       )}
-                      actions={
+                      actions={canManage && (active || record) ? (
                         <DropdownMenu>
                           <DropdownMenuTrigger
                             render={<button type="button" className="ui-btn" data-variant="ghost" data-size="sm" data-icon="true" aria-label={`${person.name} Optionen`} />}
@@ -316,33 +355,68 @@ export default function PeoplePage() {
                             <MoreVertical aria-hidden="true" />
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            {canManageAuditors && !auditorError && person.classRole === "student" && person.status === "Aktiv" ? (
-                              <DropdownMenuItem disabled={busyPersonId === person.id} onClick={() => { void toggleAuditor(person); }}>
+                            {record ? (
+                              <DropdownMenuItem onClick={() => { setMessage(""); setOpenId(record.id); }}>
+                                <Activity aria-hidden="true" />
+                                {record.isSelf ? "Aktivität ansehen" : "Aktivität und Sperre"}
+                              </DropdownMenuItem>
+                            ) : null}
+                            {canManageAuditors && !auditorError && eligible ? (
+                              <DropdownMenuItem disabled={busyPersonId === person.id} onClick={() => { if (person.auditor) void toggleAuditor(person); else setAuditorTarget(person); }}>
                                 <ShieldCheck aria-hidden="true" />
                                 {person.auditor ? "Kassenprüfer entfernen" : "Als Kassenprüfer einsetzen"}
                               </DropdownMenuItem>
                             ) : null}
-                            <DropdownMenuItem disabled={busyPersonId === person.id} onClick={() => setRoleTarget(person)}>
-                              <ShieldCheck aria-hidden="true" />
-                              {person.role === "Administrator" ? "Zu Supervisor machen" : "Zum Administrator machen"}
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem variant="destructive" disabled={busyPersonId === person.id} onClick={() => setRemoveTarget(person)}>
-                              <UserMinus aria-hidden="true" />
-                              Person entfernen
-                            </DropdownMenuItem>
+                            {active ? (
+                              <>
+                                <DropdownMenuItem disabled={busyPersonId === person.id} onClick={() => setRoleTarget(person)}>
+                                  <ShieldCheck aria-hidden="true" />
+                                  {person.classRole === "admin" ? "Zu Supervisor machen" : "Zum Administrator machen"}
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem variant="destructive" disabled={busyPersonId === person.id} onClick={() => setRemoveTarget(person)}>
+                                  <UserMinus aria-hidden="true" />
+                                  Person entfernen
+                                </DropdownMenuItem>
+                              </>
+                            ) : null}
                           </DropdownMenuContent>
                         </DropdownMenu>
-                      }
+                      ) : undefined}
                     />
-                  ))}
-                </List>
-              ) : (
-                <EmptyState icon={<Search />} title={loadError ? "Mitglieder nicht geladen" : "Keine Mitglieder gefunden"} />
-              )}
-            </LoadingCollection>
-          </Card>
+                  );
+                })}
+              </List>
+            ) : (
+              <EmptyState icon={<Search />} title={loadError ? "Mitglieder nicht geladen" : "Keine Mitglieder gefunden"} />
+            )}
+          </LoadingCollection>
+        </Card>
       </div>
+
+      {open ? (
+        <MemberDialog
+          key={open.id}
+          member={open}
+          onClose={() => setOpenId(null)}
+          onDone={(done) => { setOpenId(null); setMessage(done); void loadRecords(); }}
+        />
+      ) : null}
+
+      {auditorTarget ? (
+        <Dialog label="Kassenprüfer einsetzen" size="sm" onClose={() => setAuditorTarget(null)}>
+          <ModalHeader
+            title="Als Kassenprüfer einsetzen?"
+            description={`${auditorTarget.name} kann dann die Prüfdaten der Klasse ansehen, aber nichts ändern. Die Rolle Student und die Studentenansicht bleiben.`}
+          />
+          <ModalFooter>
+            <ModalCancel />
+            <Button variant="primary" onClick={() => { const target = auditorTarget; setAuditorTarget(null); void toggleAuditor(target); }}>
+              Einsetzen
+            </Button>
+          </ModalFooter>
+        </Dialog>
+      ) : null}
 
       {modalOpen ? (
         <Dialog dialogClassName="finance-dialog" label="Einladungslink erstellen" onClose={closeModal}>

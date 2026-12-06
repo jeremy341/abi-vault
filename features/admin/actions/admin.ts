@@ -6,7 +6,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { describeAudit, type AuditRow } from "@/lib/admin/audit";
 import { restrictSchema, liftSchema, untilFor } from "@/features/admin/schemas/restrictions";
 
-const AUDIT_LIMIT = 300;
+const AUDIT_CHUNK = 1000;
+const AUDIT_CAP = 5000;
 
 export type AdminRestriction = {
   id: string;
@@ -47,30 +48,29 @@ export type AdminAuditEntry = {
   reason: string | null;
 };
 
-export async function getAdminOverview() {
+/** Everyone in the class with what they recorded and any lock or ban. */
+export async function getAdminMembers() {
   const context = await requirePermission("manageMemberships");
   const supabase = await createSupabaseServerClient();
   const org = context.organizationId;
 
-  const [memberships, restrictions, activity, audit] = await Promise.all([
+  const [memberships, restrictions, activity] = await Promise.all([
     supabase.from("committee_memberships").select("clerk_user_id, role, status, created_at").eq("organization_id", org).order("created_at"),
     supabase.from("member_restrictions").select("id, clerk_user_id, kind, reason, until_at, created_at, created_by, lifted_at, lifted_by, lift_reason").eq("organization_id", org).order("created_at", { ascending: false }),
     supabase.rpc("member_activity", { p_organization_id: org }),
-    supabase.from("audit_logs").select("id, table_name, action, old_values, new_values, actor_clerk_user_id, reason, created_at").eq("organization_id", org).order("created_at", { ascending: false }).limit(AUDIT_LIMIT),
   ]);
-  if (memberships.error || restrictions.error || activity.error || audit.error) return { ok: false as const };
+  if (memberships.error || restrictions.error || activity.error) return { ok: false as const };
 
   const ids = [...new Set([
     ...(memberships.data ?? []).map((item) => item.clerk_user_id),
-    ...(audit.data ?? []).map((item) => item.actor_clerk_user_id).filter(Boolean) as string[],
+    ...(restrictions.data ?? []).flatMap((item) => [item.created_by, item.lifted_by]).filter(Boolean) as string[],
   ])];
   const profiles = ids.length
     ? await supabase.from("profiles").select("clerk_user_id, display_name, email").in("clerk_user_id", ids)
     : { data: [], error: null };
   if (profiles.error) return { ok: false as const };
   const profileById = new Map((profiles.data ?? []).map((item) => [item.clerk_user_id, item]));
-  const names = new Map(ids.map((id) => [id, profileById.get(id)?.display_name || profileById.get(id)?.email || "Unbekannt"]));
-  const nameOf = (id: string | null) => (id ? names.get(id) ?? "Unbekannt" : "System");
+  const nameOf = (id: string | null) => (id ? profileById.get(id)?.display_name || profileById.get(id)?.email || "Unbekannt" : "System");
 
   type Activity = { clerk_user_id: string; bookings: number; receipts: number; cash_counts: number; last_activity_at: string | null };
   const activityById = new Map(((activity.data ?? []) as Activity[]).map((item) => [item.clerk_user_id, item]));
@@ -105,16 +105,52 @@ export async function getAdminOverview() {
     };
   });
 
-  const entries: AdminAuditEntry[] = ((audit.data ?? []) as AuditRow[]).map((row) => ({
+  return { ok: true as const, members };
+}
+
+/** The full change log with names and reasons, which only admins may read. */
+export async function getAdminProtocol() {
+  const context = await requirePermission("manageMemberships");
+  const supabase = await createSupabaseServerClient();
+  const org = context.organizationId;
+
+  const rows: AuditRow[] = [];
+  for (let from = 0; rows.length <= AUDIT_CAP; from += AUDIT_CHUNK) {
+    const page = await supabase
+      .from("audit_logs")
+      .select("id, table_name, action, old_values, new_values, actor_clerk_user_id, reason, created_at")
+      .eq("organization_id", org)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + AUDIT_CHUNK - 1);
+    if (page.error) return { ok: false as const };
+    rows.push(...(page.data ?? []) as AuditRow[]);
+    if ((page.data ?? []).length < AUDIT_CHUNK) break;
+  }
+
+  const memberships = await supabase.from("committee_memberships").select("clerk_user_id").eq("organization_id", org);
+  if (memberships.error) return { ok: false as const };
+  const ids = [...new Set([
+    ...(memberships.data ?? []).map((item) => item.clerk_user_id),
+    ...rows.map((item) => item.actor_clerk_user_id).filter(Boolean) as string[],
+  ])];
+  const profiles = ids.length
+    ? await supabase.from("profiles").select("clerk_user_id, display_name, email").in("clerk_user_id", ids)
+    : { data: [], error: null };
+  if (profiles.error) return { ok: false as const };
+  const names = new Map((profiles.data ?? []).map((item) => [item.clerk_user_id, item.display_name || item.email || "Unbekannt"]));
+  for (const id of ids) if (!names.has(id)) names.set(id, "Unbekannt");
+
+  const entries: AdminAuditEntry[] = rows.slice(0, AUDIT_CAP).map((row) => ({
     id: row.id,
     at: row.created_at,
     ...describeAudit(row, names),
     actorId: row.actor_clerk_user_id,
-    actor: nameOf(row.actor_clerk_user_id),
+    actor: row.actor_clerk_user_id ? names.get(row.actor_clerk_user_id) ?? "Unbekannt" : "System",
     reason: row.reason,
   }));
 
-  return { ok: true as const, members, entries, truncated: entries.length === AUDIT_LIMIT };
+  return { ok: true as const, entries, capped: rows.length > AUDIT_CAP };
 }
 
 const DATABASE_ERRORS = ["FORBIDDEN", "SELF_RESTRICTION_NOT_ALLOWED", "LAST_ADMIN_REQUIRED", "MEMBERSHIP_NOT_FOUND", "INVALID_RESTRICTION", "RESTRICTION_NOT_FOUND"] as const;

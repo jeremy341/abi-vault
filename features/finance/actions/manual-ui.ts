@@ -28,7 +28,7 @@ export async function createManualTransactionFromUi(input: unknown) {
     // would refuse a new booking. The previous request may already have succeeded.
     const { data: existing, error: lookupError } = await supabase.from("transactions").select("id")
       .eq("organization_id", context.organizationId).eq("idempotency_key", parsed.data.idempotencyKey).maybeSingle();
-    if (existing) return { ok: true as const, id: existing.id };
+    if (existing) return { ok: true as const, id: String(existing.id) };
     if (lookupError || periodError) return { ok: false as const, error: "TRANSACTION_CREATE_FAILED" };
     if (!period) return { ok: false as const, error: "PERIOD_NOT_FOUND" };
     if (period.status !== "open") return { ok: false as const, error: "PERIOD_NOT_OPEN" };

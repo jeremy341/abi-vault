@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { HelpHint } from "@/components/help/HelpHint";
 import { useAuth } from "@clerk/nextjs";
 import { Check, FileText, ListChecks, Search, Upload, X } from "lucide-react";
 import { useAccess } from "@/components/auth/AccessProvider";
@@ -205,7 +206,7 @@ export function ReceiptsView() {
     <Page
       className="ledger-page"
       title="Belege"
-      description={mayUpload ? "Hier liegen die Belege zu euren Buchungen. Fotografiere einen Kassenbon und hänge ihn an die passende Buchung." : "Hier liegen die Belege zu euren Buchungen."}
+      description={<>{mayUpload ? "Hier liegen die Belege zu euren Buchungen. Fotografiere einen Kassenbon und hänge ihn an die passende Buchung." : "Hier liegen die Belege zu euren Buchungen."} <HelpHint topic="belege" /></>}
       aria-busy={loading}
       actions={mayUpload ? (
         <Button variant="primary" onClick={openUpload}>

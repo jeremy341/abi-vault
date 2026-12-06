@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useId, useState } from "react";
 import { AlertTriangle, ChevronDown, CircleCheck, RefreshCw } from "lucide-react";
-import { Alert, Button, ButtonLink, Field, ModalBody, ModalCancel, ModalFooter, ModalHeader, Row, Section, Status } from "@/components/kit";
+import { Alert, Button, ButtonLink, Field, ModalBody, ModalCancel, ModalFooter, ModalHeader, Row, Status } from "@/components/kit";
 import { Dialog } from "@/components/ui/dialog";
 import { useAccess } from "@/components/auth/AccessProvider";
 import type { AccountingPeriodListItem } from "@/features/finance/actions/queries";
 import { getPeriodCloseCheck, lockPeriodChecked, unlockPeriodChecked } from "@/features/finance/actions/period-close";
 import type { PeriodCloseCheck } from "@/features/finance/schemas/period-close";
-import { PERIOD_STATE_LABEL, closeSteps, nextStep, openPoints, periodState } from "./period-state";
+import { PERIOD_STATE_LABEL, closeSteps, openPoints, periodState } from "./period-state";
 
 const monthFormatter = new Intl.DateTimeFormat("de-DE", {
   month: "long",
@@ -26,18 +26,16 @@ function monthEnd(period: AccountingPeriodListItem) {
   return endFormatter.format(Date.UTC(period.year, period.month, 0));
 }
 
-/** What the person has to check before closing, each line with the place where it is fixed. */
+/** What the person has to check before closing, one short line each with the place where it is fixed. */
 function PeriodChecklist({ check, period }: { check: PeriodCloseCheck; period: AccountingPeriodListItem }) {
-  const steps = closeSteps(check, monthEnd(period));
+  /* The month's end is said once, in the line above the list. */
+  const steps = closeSteps(check, monthEnd(period)).filter((step) => step.key !== "ended");
   return (
     <ol className="period-checklist" aria-label="Vor dem Abschließen prüfen">
       {steps.map((step) => (
         <li key={step.key} data-done={step.done}>
           <span className="period-checklist-mark" aria-hidden="true">{step.done ? "✓" : "!"}</span>
-          <span className="period-checklist-copy">
-            <b>{step.title}</b>
-            <span>{step.detail}</span>
-          </span>
+          <span className="period-checklist-copy">{step.title}</span>
           {!step.done && step.href ? (
             <ButtonLink size="sm" variant="secondary" href={step.href}>{step.linkLabel}</ButtonLink>
           ) : (
@@ -49,23 +47,19 @@ function PeriodChecklist({ check, period }: { check: PeriodCloseCheck; period: A
   );
 }
 
+/** One line on where the month stands, then the checklist. */
 function PeriodCloseSummary({ check, period }: { check: PeriodCloseCheck; period: AccountingPeriodListItem }) {
   return (
     <>
       {!check.monthEnded ? (
         <Alert>
-          Der Monat ist erst nach seinem Ende abschließbar, also ab dem <time dateTime={check.closesAt}>{endFormatter.format(Date.UTC(period.year, period.month, 1))}</time>.
-          Bis dahin kannst du schon alles vorbereiten.
+          Erst nach seinem Ende abschließbar, ab dem <time dateTime={check.closesAt}>{endFormatter.format(Date.UTC(period.year, period.month, 1))}</time>.
         </Alert>
       ) : check.canLock ? (
         <Alert tone="success" icon={<CircleCheck aria-hidden="true" />}>
-          <strong>Alles erledigt.</strong> Du kannst den Monat jetzt abschließen.
+          Alles erledigt.
         </Alert>
-      ) : (
-        <Alert tone="warning" icon={<AlertTriangle aria-hidden="true" />}>
-          Ein paar Dinge sind noch offen. Erledige sie, dann lässt sich der Monat abschließen.
-        </Alert>
-      )}
+      ) : null}
       <PeriodChecklist check={check} period={period} />
     </>
   );
@@ -101,7 +95,8 @@ export function PeriodClosePanel({
   const canForce = can("lockPeriods");
   const canUnlock = can("unlockPeriods");
   const state = periodState(period);
-  const points = summary && state === "due" ? openPoints(summary) : null;
+  const known = check ?? summary;
+  const points = known && state === "due" ? openPoints(known) : null;
 
   const applyCheckResult = useCallback((result: Awaited<ReturnType<typeof getPeriodCloseCheck>>) => {
     if (result.success) {
@@ -163,8 +158,8 @@ export function PeriodClosePanel({
       setDialog(null);
       onPeriodChanged(period.id, "locked", reason.trim());
       onNotice(force
-        ? `${label} ist abgeschlossen, obwohl noch Punkte offen waren. Das steht im Änderungsverlauf.`
-        : `${label} ist abgeschlossen. Dort kann niemand mehr etwas ändern.`);
+        ? `${label} ist abgeschlossen, obwohl noch etwas offen war.`
+        : `${label} ist abgeschlossen.`);
     } else {
       setActionError(result.error.message);
       if (result.error.code === "PERIOD_HAS_OPEN_ITEMS" || result.error.code === "PERIOD_NOT_ENDED") {
@@ -186,7 +181,7 @@ export function PeriodClosePanel({
       setCheckError("");
       setCheckLoading(true);
       onPeriodChanged(period.id, "open", reason.trim());
-      onNotice(`${label} ist wieder offen. Es lässt sich dort wieder buchen.`);
+      onNotice(`${label} ist wieder offen.`);
     } else {
       setActionError(result.error.message);
     }
@@ -198,10 +193,12 @@ export function PeriodClosePanel({
       <Row
         className="ui-row-wrap"
         title={label}
-        subtitle={state === "locked" && period.lockedByName ? `Abgeschlossen von ${period.lockedByName}` : points === null ? undefined : points || "Nichts mehr offen"}
+        subtitle={state === "locked" && period.lockedByName ? `Abgeschlossen von ${period.lockedByName}`
+          : state === "running" || state === "upcoming" ? "Erst nach Monatsende abschließbar"
+            : points === null ? undefined : points || "Nichts mehr offen"}
         trailing={<>
-          {points === "" ? <Status tone="success">Bereit zum Abschließen</Status>
-            : state === "due" ? <Status tone="warning">{points ? "Noch etwas offen" : PERIOD_STATE_LABEL.due}</Status>
+          {points === "" ? <Status tone="success">Bereit</Status>
+            : state === "due" ? <Status tone="warning">{points ? "Offen" : PERIOD_STATE_LABEL.due}</Status>
               : <span className="ui-label-muted">{PERIOD_STATE_LABEL[state]}</span>}
           <ChevronDown className="finance-period-chevron" aria-hidden="true" size={16} />
         </>}
@@ -215,7 +212,7 @@ export function PeriodClosePanel({
 
       <div id={contentId} hidden={!expanded}>
         {expanded && period.status === "open" ? (
-          <Section title="Vor dem Abschließen" className="finance-period-check">
+          <div className="finance-period-check">
             {checkLoading ? (
               <span className="ui-inline-loading" role="status">
                 <span className="ui-spinner" aria-hidden="true" /> Wird geprüft …
@@ -229,31 +226,27 @@ export function PeriodClosePanel({
               </Alert>
             ) : check ? (
               <>
-                <p className="ui-muted">Wenn ihr einen Monat abschließt, kann danach niemand mehr Buchungen in diesem Monat anlegen, ändern oder löschen. Prüfe deshalb vorher diese Liste.</p>
                 <PeriodCloseSummary check={check} period={period} />
                 {check.monthEnded && canForce ? <div className="finance-period-check-actions">
-                  {!check.canLock && nextStep(closeSteps(check, monthEnd(period))) ? (
-                    <span>Nächster Schritt: {nextStep(closeSteps(check, monthEnd(period)))?.linkLabel}.</span>
-                  ) : null}
                   <Button variant={check.canLock ? "primary" : "secondary"} onClick={() => openDialog("lock")}>
                     {check.canLock ? "Monat abschließen" : "Trotzdem abschließen …"}
                   </Button>
                 </div> : null}
               </>
             ) : null}
-          </Section>
+          </div>
         ) : expanded && period.status === "locked" ? (
-          <Section title="Dieser Monat ist abgeschlossen" className="finance-period-check">
-            <p>Dort kann niemand mehr Buchungen anlegen, ändern oder löschen.</p>
-            {period.lockedByName ? <p>Abgeschlossen von {period.lockedByName}.</p> : null}
-            {period.lockReason ? <p>Grund: {period.lockReason}</p> : null}
+          <div className="finance-period-check">
+            <p>
+              Abgeschlossen{period.lockedByName ? ` von ${period.lockedByName}` : ""}.
+              {period.lockReason ? ` Grund: ${period.lockReason}` : ""}
+            </p>
             {canUnlock ? (
               <div className="finance-period-check-actions">
-                <span>Nur wenn wirklich etwas korrigiert werden muss. Du musst dafür einen Grund angeben.</span>
-                <Button size="sm" onClick={() => openDialog("unlock")}>Monat wieder öffnen</Button>
+                <Button size="sm" onClick={() => openDialog("unlock")}>Wieder öffnen</Button>
               </div>
             ) : null}
-          </Section>
+          </div>
         ) : null}
       </div>
 
@@ -266,8 +259,8 @@ export function PeriodClosePanel({
           <ModalHeader
             title={dialog === "lock" ? `${label} abschließen?` : `${label} wieder öffnen?`}
             description={dialog === "lock"
-              ? "Danach kann niemand mehr Buchungen in diesem Monat anlegen, ändern oder löschen. Nur ein Administrator kann ihn wieder öffnen, und das steht im Änderungsverlauf."
-              : "Danach kann in diesem Monat wieder gebucht und geändert werden. Bereits gespeicherte Buchungen bleiben, wie sie sind."}
+              ? "Danach kann niemand mehr etwas in diesem Monat ändern."
+              : "Danach kann in diesem Monat wieder gebucht werden."}
             closeDisabled={saving}
           />
           <ModalBody className="ui-form finance-period-dialog-body">
@@ -285,15 +278,18 @@ export function PeriodClosePanel({
                 </Alert>
               ) : check ? (
                 <>
-                  <PeriodCloseSummary check={check} period={period} />
+                  {!check.canLock ? (
+                    <Alert tone="warning" icon={<AlertTriangle aria-hidden="true" />}>
+                      {check.monthEnded
+                        ? `Noch offen: ${openPoints(check)}.`
+                        : "Erst nach seinem Ende abschließbar."}
+                    </Alert>
+                  ) : null}
                   {check.monthEnded && forceMode ? (
                     <>
-                      <Alert tone="warning" icon={<AlertTriangle aria-hidden="true" />}>
-                        <strong>Du schließt ab, obwohl noch etwas offen ist.</strong> Das ist eine Ausnahme. Sie wird mit den offenen Punkten und deinem Grund im Änderungsverlauf festgehalten.
-                      </Alert>
                       <Field
                         label="Warum schließt ihr trotzdem ab?"
-                        hint="Mindestens zehn Zeichen. Der Grund steht im Änderungsverlauf."
+                        hint="Mindestens zehn Zeichen. Steht im Änderungsverlauf."
                       >
                         <textarea
                           className="ui-input"
@@ -309,7 +305,7 @@ export function PeriodClosePanel({
                       </Field>
                     </>
                   ) : check.canLock ? (
-                    <Field label="Notiz zum Abschluss" hint="Ein kurzer Satz genügt. Er steht im Änderungsverlauf.">
+                    <Field label="Notiz" hint="Ein kurzer Satz. Steht im Änderungsverlauf.">
                       <textarea
                         className="ui-input"
                         rows={3}
@@ -325,10 +321,7 @@ export function PeriodClosePanel({
               ) : null
             ) : (
               <>
-                <Alert tone="warning" icon={<AlertTriangle aria-hidden="true" />}>
-                  Der Monat wird wieder geöffnet. Alle Änderungen danach stehen wieder im Änderungsverlauf.
-                </Alert>
-                <Field label="Warum öffnet ihr den Monat wieder?" hint="Mindestens zehn Zeichen. Der Grund steht im Änderungsverlauf.">
+                <Field label="Warum öffnet ihr den Monat wieder?" hint="Mindestens zehn Zeichen. Steht im Änderungsverlauf.">
                   <textarea
                     className="ui-input"
                     rows={3}

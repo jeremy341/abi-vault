@@ -4,7 +4,9 @@ import {
   RECOMMENDED_CONTROLS,
   cashCountExample,
   describeChanges,
-  describeRules,
+  changeSentence,
+  describeValues,
+  recommendedValues,
   euroInputFromMinor,
   formFromSettings,
   matchesRecommended,
@@ -121,19 +123,31 @@ describe("examples", () => {
   });
 });
 
-describe("describeRules", () => {
-  it("lists the rules in plain sentences", () => {
-    const lines = describeRules(saved);
-    expect(lines).toHaveLength(4);
-    expect(lines[0]).toContain("über 25,00");
-    expect(lines[1]).toContain("zweite Person");
+describe("describeValues", () => {
+  it("shows each rule as a short value", () => {
+    expect(describeValues(saved)).toEqual({
+      receipt: `über 25,00${nbsp}€`,
+      reminder: "Nach 7 Tagen",
+      cashCount: `Ab mehr als 50,00${nbsp}€`,
+      fourEyes: "Ja",
+    });
   });
 
-  it("says so when rules are off", () => {
-    const lines = describeRules({ ...saved, receiptEnabled: false, cashCountEnabled: false, fourEyes: false });
-    expect(lines.join(" ")).toContain("Kein Beleg ist Pflicht");
-    expect(lines.join(" ")).toContain("Kein Kassensturz muss bestätigt werden");
-    expect(lines.join(" ")).toContain("eigenen Belege");
+  it("says so when rules are off or strict", () => {
+    const off = describeValues({ ...saved, receiptEnabled: false, cashCountEnabled: false, fourEyes: false, reminderDays: "1" });
+    expect(off).toEqual({ receipt: "Kein Beleg nötig", reminder: "Nach 1 Tag", cashCount: "Nie nötig", fourEyes: "Nein" });
+    expect(describeValues({ ...saved, receiptEuro: "0" }).receipt).toBe("jede Ausgabe");
+  });
+
+  it("does not invent a value for an unreadable amount or day count", () => {
+    const broken = describeValues({ ...saved, receiptEuro: "abc", cashCountEuro: "", reminderDays: "" });
+    expect(broken.receipt).toBe("Kein Beleg nötig");
+    expect(broken.cashCount).toBe("Nie nötig");
+    expect(broken.reminder).toBe("–");
+  });
+
+  it("gives the recommended values for the marker", () => {
+    expect(recommendedValues()).toEqual(describeValues(RECOMMENDED_CONTROLS));
   });
 });
 
@@ -169,5 +183,16 @@ describe("describeChanges", () => {
   it("lists every change in a fixed order", () => {
     const keys = describeChanges(saved, { fourEyes: false, receiptEnabled: false, receiptEuro: "25,00", cashCountEnabled: false, cashCountEuro: "50,00", reminderDays: "3" }).map((change) => change.key);
     expect(keys).toEqual(["fourEyes", "receipt", "cashCount", "reminder"]);
+  });
+
+  it("keeps every change to one short sentence for the save bar", () => {
+    const loosened = describeChanges(saved, { ...saved, fourEyes: false })[0];
+    expect(changeSentence(loosened)).toBe(`${loosened.text} ${loosened.consequence}`);
+    const stricter = describeChanges(saved, { ...saved, reminderDays: "3" })[0];
+    expect(changeSentence(stricter)).toBe(stricter.text);
+    for (const change of describeChanges(saved, { fourEyes: false, receiptEnabled: false, receiptEuro: "25,00", cashCountEnabled: false, cashCountEuro: "50,00", reminderDays: "3" })) {
+      expect(change.text.length).toBeLessThan(90);
+      expect((change.consequence ?? "").length).toBeLessThan(90);
+    }
   });
 });

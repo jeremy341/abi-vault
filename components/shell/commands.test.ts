@@ -41,9 +41,9 @@ describe("quick search contents", () => {
   it("offers the committee actions and audit pages only to who may open them", () => {
     const supervisor = labels(pageCommands(["finance"], viewer("supervisor")));
     expect(supervisor).toEqual(expect.arrayContaining(["Einnahme erfassen", "Ausgabe erfassen", "Beleg hochladen", "Kasse zählen", "Ziel hinzufügen"]));
-    expect(supervisor).not.toContain("Prüfprotokoll");
+    expect(supervisor).not.toContain("Änderungsverlauf");
     expect(supervisor).not.toContain("Firma hinzufügen");
-    expect(labels(pageCommands(["finance"], viewer("admin")))).toContain("Prüfprotokoll");
+    expect(labels(pageCommands(["finance"], viewer("admin")))).toContain("Änderungsverlauf");
   });
 
   it("includes another workspace according to the workspace role", () => {
@@ -76,12 +76,12 @@ describe("quick search matching", () => {
 
   it("treats umlauts, their spellings and plain letters alike", () => {
     expect(normalizeQuery("Prüfung")).toBe(normalizeQuery("pruefung"));
-    expect(searchCommands(commands, "zeitraume")[0].label).toBe("Zeiträume");
+    expect(searchCommands(commands, "zeitraume")[0].label).toBe("Monatsabschluss");
   });
 
   it("finds pages by keyword and requires every word", () => {
     expect(labels(searchCommands(commands, "quittung"))).toContain("Belege");
-    expect(labels(searchCommands(commands, "prüfung kassen"))).toContain("Prüfung: Kassenstürze");
+    expect(labels(searchCommands(commands, "prüfung kassen"))).toContain("Prüfung: Kassenzählungen");
     expect(searchCommands(commands, "gibtesnicht")).toEqual([]);
   });
 

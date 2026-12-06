@@ -48,7 +48,7 @@ export function Page({
         <div className="ui-page-heading">
           {eyebrow ? <p className="ui-page-eyebrow">{eyebrow}</p> : null}
           <h1 className="ui-page-title">{title}</h1>
-          {description ? <p className="ui-page-desc">{description}</p> : null}
+          {description ? <div className="ui-page-desc">{description}</div> : null}
         </div>
         {actions ? <div className="ui-page-actions">{actions}</div> : null}
       </header>

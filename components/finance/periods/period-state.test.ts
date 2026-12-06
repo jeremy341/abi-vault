@@ -35,7 +35,7 @@ describe("closeSteps and nextStep", () => {
   it("counts what is open and points to where it is fixed", () => {
     const steps = closeSteps({ monthEnded: true, pendingReceipts: some(1), missingReceipts: some(3), pendingBankSuggestions: none }, "30. November 2026");
     expect(steps.map((step) => step.done)).toEqual([true, false, false, true]);
-    expect(steps[1].title).toBe("1 hochgeladener Beleg wartet auf Prüfung");
+    expect(steps[1].title).toBe("1 Beleg wartet auf Prüfung");
     expect(steps[2].title).toBe("Bei 3 Ausgaben fehlt der Beleg");
     expect(nextStep(steps)).toMatchObject({ key: "pendingReceipts", href: "/dashboard/receipts" });
   });
@@ -43,6 +43,7 @@ describe("closeSteps and nextStep", () => {
   it("states the window rule plainly while the month is still running", () => {
     const steps = closeSteps({ monthEnded: false, pendingReceipts: none, missingReceipts: none, pendingBankSuggestions: none }, "31. Dezember 2026");
     expect(steps[0]).toMatchObject({ done: false });
+    expect(steps[0].title).toBe("Läuft noch bis 31. Dezember 2026");
     expect(steps[0].detail).toContain("erst nach seinem Ende abschließbar");
     expect(nextStep(steps)).toBeNull();
   });

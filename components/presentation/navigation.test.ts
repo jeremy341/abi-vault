@@ -20,8 +20,10 @@ describe("information architecture", () => {
       Belege: ["Belege"],
       Kassen: ["Kassen", "Bankverbindungen"],
       Planung: ["Ziele", "Beiträge"],
-      Berichte: ["Auswertung", "Kassenbericht", "Zeiträume", "Prüfung"],
-      Verwaltung: ["Personen", "Zugänge", "Einstellungen"],
+      Berichte: ["Auswertung", "Kassenbericht"],
+      Abschluss: ["Monatsabschluss"],
+      Prüfung: ["Prüfung"],
+      Verwaltung: ["Personen", "Sperren und Verlauf", "Einstellungen"],
     });
   });
 
@@ -48,7 +50,7 @@ describe("information architecture", () => {
       Planung: ["Ziele", "Beiträge"],
       Berichte: ["Auswertung"],
     });
-    expect(outline(visibleSections("finance", viewer("student", { auditor: true }))).Berichte).toEqual(["Auswertung", "Prüfung"]);
+    expect(outline(visibleSections("finance", viewer("student", { auditor: true }))).Prüfung).toEqual(["Prüfung"]);
   });
 
   it("offers reimbursements only where the feature is on", () => {
@@ -58,7 +60,7 @@ describe("information architecture", () => {
 
   it("sends a section to the first tab the viewer may open", () => {
     const onlyAudit = visibleSections("finance", { can: (permission) => permission === "viewAuditArea", showReimbursements: false });
-    expect(onlyAudit.map((section) => [section.label, section.href])).toEqual([["Berichte", "/dashboard/audit"]]);
+    expect(onlyAudit.map((section) => [section.label, section.href])).toEqual([["Prüfung", "/dashboard/audit"]]);
     expect(visibleSections("finance", { can: () => false, showReimbursements: true })).toEqual([]);
   });
 
@@ -96,11 +98,11 @@ describe("where a route belongs", () => {
     ["/dashboard/contributions", "Planung / Beiträge"],
     ["/dashboard/reports", "Berichte / Auswertung"],
     ["/dashboard/reports/kassenbericht", "Berichte / Kassenbericht"],
-    ["/dashboard/periods", "Berichte / Zeiträume"],
-    ["/dashboard/audit", "Berichte / Prüfung"],
-    ["/dashboard/audit/log", "Berichte / Prüfung"],
+    ["/dashboard/periods", "Abschluss / Monatsabschluss"],
+    ["/dashboard/audit", "Prüfung / Prüfung"],
+    ["/dashboard/audit/log", "Prüfung / Prüfung"],
     ["/dashboard/people", "Verwaltung / Personen"],
-    ["/dashboard/admin", "Verwaltung / Zugänge"],
+    ["/dashboard/admin", "Verwaltung / Sperren und Verlauf"],
     ["/dashboard/settings", "Verwaltung / Einstellungen"],
   ])("%s is %s", (pathname, expected) => expect(at(pathname)).toBe(expected));
 
@@ -156,7 +158,7 @@ describe("phone dock", () => {
   };
 
   it("takes the first four sections the viewer has and leaves the rest to Mehr", () => {
-    expect(labels("admin")).toEqual([["Übersicht", "Buchungen", "Belege", "Kassen"], ["Planung", "Berichte", "Verwaltung"]]);
+    expect(labels("admin")).toEqual([["Übersicht", "Buchungen", "Belege", "Kassen"], ["Planung", "Berichte", "Abschluss", "Prüfung", "Verwaltung"]]);
     expect(labels("student")).toEqual([["Übersicht", "Buchungen", "Planung", "Berichte"], []]);
   });
 });

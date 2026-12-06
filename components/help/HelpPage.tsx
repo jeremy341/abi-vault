@@ -9,6 +9,7 @@ import { useEffect } from "react";
 import { Button, ButtonLink, Card, EmptyState, List, Page, Tile } from "@/components/kit";
 import { useAccess } from "@/components/auth/AccessProvider";
 import { requestTour } from "@/components/onboarding/tour-events";
+import { restoreGettingStarted, restoreStudentGuide } from "@/components/dashboard/device-flag";
 import { topicsForRole, type HelpIcon, type HelpTopic } from "@/features/help/content";
 import { openablePaths, visibleLinks } from "@/features/help/links";
 import { searchTopics } from "@/features/help/search";
@@ -119,6 +120,12 @@ export function HelpPage({ showReimbursements = false }: { showReimbursements?: 
   const results = useMemo(() => searchTopics(topics, screen.query), [topics, screen.query]);
   const searching = screen.query.trim().length > 0;
   const target = topics.some((topic) => topic.id === hash) ? hash : "";
+  const [restored, setRestored] = useState(false);
+  const isStudent = role === "student";
+  const restore = () => {
+    if (isStudent) restoreStudentGuide(); else restoreGettingStarted();
+    setRestored(true);
+  };
 
   useEffect(() => {
     if (!target) return;
@@ -134,7 +141,16 @@ export function HelpPage({ showReimbursements = false }: { showReimbursements?: 
     <Page
       title="Hilfe"
       width="narrow"
-      actions={<Button variant="secondary" onClick={(event) => requestTour(event.currentTarget)}>Rundgang nochmal ansehen</Button>}
+      actions={(
+        <>
+          <Button variant="secondary" onClick={(event) => requestTour(event.currentTarget)}>Rundgang nochmal ansehen</Button>
+          {role ? (
+            <Button variant="secondary" onClick={restore} disabled={restored}>
+              {restored ? "Steht wieder auf der Übersicht" : isStudent ? "„So liest du diese Seite“ wieder anzeigen" : "„Erste Schritte“ wieder anzeigen"}
+            </Button>
+          ) : null}
+        </>
+      )}
       description="So funktioniert Abi Vault: Hier erklären wir dir in einfachen Worten, was du tun kannst und warum.">
       {searching ? null : (
         <Card title="Der Weg des Geldes" description="Das ist alles, was in der Klassenkasse passiert.">

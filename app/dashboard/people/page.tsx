@@ -560,7 +560,7 @@ export default function PeoplePage() {
               </>
             ) : null}
             {roleTarget.person.auditor ? <p className="ui-muted">Die Aufgabe „Kassenprüfer“ endet dabei.</p> : null}
-            <p className="ui-muted">Die Änderung gilt sofort und steht im Änderungsverlauf unter Zugänge. Danach kannst du die Rolle nur noch zwischen Admin und Finanzteam wechseln.</p>
+            <p className="ui-muted">Die Änderung gilt sofort und steht im Änderungsverlauf unter „Sperren und Verlauf“. Danach kannst du die Rolle nur noch zwischen Admin und Finanzteam wechseln.</p>
           </ModalBody>
           <ModalFooter>
             <ModalCancel />

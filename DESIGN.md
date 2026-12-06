@@ -142,7 +142,7 @@ are 16px, so iOS does not zoom on focus.
 ## Shell
 
 No topbar. `components/presentation/navigation.ts` is the only navigation config: a workspace has a
-few sections (Finanzen seven, Sponsoring five), and a section with several routes shows them as section
+few sections (Finanzen nine, Sponsoring five), and a section with several routes shows them as section
 tabs. A new route is a tab of an existing section, not a new sidebar entry.
 
 - **Desktop and iPad:** a sidebar with two widths, expanded (240px, icon and label) and a slim rail

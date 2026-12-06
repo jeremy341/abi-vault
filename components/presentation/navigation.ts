@@ -114,7 +114,19 @@ export const workspaceNavigation: Record<WorkspaceKey, WorkspaceNav> = {
         tabs: [
           { label: "Auswertung", href: "/dashboard/reports", icon: BarChart3, permission: "viewTransparency", keywords: "berichte diagramm statistik export csv" },
           { label: "Kassenbericht", href: "/dashboard/reports/kassenbericht", icon: Printer, permission: "exportData", keywords: "drucken pdf abschluss" },
-          { label: "Zeiträume", href: "/dashboard/periods", icon: CalendarClock, permission: "lockPeriods", keywords: "monat abschließen sperren periode" },
+        ],
+      },
+      {
+        key: "closing",
+        label: "Abschluss",
+        icon: CalendarClock,
+        tabs: [{ label: "Monatsabschluss", href: "/dashboard/periods", icon: CalendarClock, permission: "lockPeriods", keywords: "monat abschließen sperren periode zeitraum zeiträume" }],
+      },
+      {
+        key: "audit",
+        label: "Prüfung",
+        icon: SearchCheck,
+        tabs: [
           {
             label: "Prüfung",
             href: "/dashboard/audit",
@@ -122,10 +134,11 @@ export const workspaceNavigation: Record<WorkspaceKey, WorkspaceNav> = {
             permission: "viewAuditArea",
             keywords: "kassenprüfung audit",
             pages: [
+              { label: "Kassenprüfung in 5 Schritten", href: "/dashboard/audit/kassenpruefung", keywords: "zählen vergleichen unterschreiben" },
               { label: "Prüfung: Buchungen", href: "/dashboard/audit/transactions" },
               { label: "Prüfung: Belege", href: "/dashboard/audit/receipts" },
-              { label: "Prüfung: Kassenstürze", href: "/dashboard/audit/cash", keywords: "zählung abweichung" },
-              { label: "Prüfprotokoll", href: "/dashboard/audit/log", keywords: "änderungen verlauf log" },
+              { label: "Prüfung: Kassenzählungen", href: "/dashboard/audit/cash", keywords: "zählung abweichung" },
+              { label: "Änderungsverlauf", href: "/dashboard/audit/log", keywords: "änderungen verlauf log prüfprotokoll" },
             ],
           },
         ],
@@ -136,7 +149,7 @@ export const workspaceNavigation: Record<WorkspaceKey, WorkspaceNav> = {
         icon: SlidersHorizontal,
         tabs: [
           { label: "Personen", href: "/dashboard/people", icon: Users, permission: "viewMembers", keywords: "mitglieder klasse einladen" },
-          { label: "Zugänge", href: "/dashboard/admin", icon: ShieldCheck, permission: "manageMemberships", keywords: "admin rollen sperren kassenprüfer" },
+          { label: "Sperren und Verlauf", href: "/dashboard/admin", icon: ShieldCheck, permission: "manageMemberships", keywords: "admin zugänge zugang rollen sperren kassenprüfer verlauf protokoll" },
           { label: "Einstellungen", href: "/dashboard/settings", icon: Settings, permission: "viewSettings", keywords: "optionen allgemein" },
         ],
       },

@@ -1,6 +1,7 @@
 "use client";
 
 import { ListChecks, LockOpen } from "lucide-react";
+import { HelpHint } from "@/components/help/HelpHint";
 import { useEffect, useState } from "react";
 import { Alert, Button, Card, EmptyState, List, Page, Section, SkeletonRows, Tabs } from "@/components/kit";
 import { LoadingStatus } from "@/components/ui/loading-state";
@@ -14,8 +15,6 @@ import {
 import type { PeriodCloseCheck } from "@/features/finance/schemas/period-close";
 
 type View = "due" | "all" | "locked";
-
-const monthName = new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric" });
 
 export default function PeriodsPage() {
   const [periods, setPeriods] = useState<AccountingPeriodListItem[]>([]);
@@ -108,8 +107,8 @@ export default function PeriodsPage() {
 
   return (
     <Page
-      title="Zeiträume"
-      description="Hier schließt ihr Monat für Monat ab, wenn alles stimmt. Danach kann niemand mehr etwas in einem abgeschlossenen Monat ändern."
+      title="Monatsabschluss"
+      description={<>Prüft und schließt Monat für Monat ab, den ältesten zuerst. <HelpHint topic="monat-abschliessen" /></>}
       width="narrow"
       aria-busy={loading}
       actions={due.length ? (
@@ -130,24 +129,14 @@ export default function PeriodsPage() {
       {notice ? <Alert tone="success">{notice}</Alert> : null}
       {checkError ? <Alert tone="danger">{checkError}</Alert> : null}
       {!checking && checked.length ? (
-        <Alert>{ready} von {checked.length} geprüften Monaten {ready === 1 ? "ist" : "sind"} bereit zum Abschluss.</Alert>
+        <Alert>{ready} von {checked.length} geprüften Monaten bereit zum Abschluss.</Alert>
       ) : null}
 
       {loading && !periods.length ? (
         <Card flush><SkeletonRows rows={6} label="Monate werden geladen" /></Card>
       ) : null}
       {!loading && !error && !periods.length ? (
-        <Card><EmptyState icon={<LockOpen />} title="Noch keine Monate vorhanden" description="Sobald ihr die erste Buchung anlegt, erscheint hier der Monat." /></Card>
-      ) : null}
-
-      {due.length && view === "due" ? (
-        <Card title="So schließt ihr einen Monat ab" description={`Als Nächstes dran: ${monthName.format(new Date(due[0].year, due[0].month - 1, 1))}. Fangt mit dem ältesten Monat an.`}>
-          <ol className="period-guide">
-            <li><b>Prüfen:</b> Öffne den Monat. Die Liste zeigt, was noch fehlt, zum Beispiel Belege oder Bankvorschläge.</li>
-            <li><b>Erledigen:</b> Jede offene Zeile hat eine Taste, die dich zur richtigen Seite bringt. Komm danach hierher zurück.</li>
-            <li><b>Abschließen:</b> Ist alles erledigt, tippst du auf „Monat abschließen“. Danach ist der Monat zu. Nur ein Administrator kann ihn mit Begründung wieder öffnen.</li>
-          </ol>
-        </Card>
+        <Card><EmptyState icon={<LockOpen />} title="Noch keine Monate vorhanden" description="Mit der ersten Buchung erscheint hier der Monat." /></Card>
       ) : null}
 
       {periods.length ? (
@@ -166,7 +155,7 @@ export default function PeriodsPage() {
       {periods.length && !listed.length ? (
         <Card>
           <EmptyState size="sm" title={view === "due" ? "Kein Monat wartet auf den Abschluss" : "Noch kein Monat ist abgeschlossen"}
-            description={view === "due" ? "Ein Monat taucht hier auf, sobald er zu Ende ist." : "Abgeschlossene Monate findest du hier."} />
+            description={view === "due" ? "Ein Monat erscheint hier, sobald er zu Ende ist." : undefined} />
         </Card>
       ) : null}
 

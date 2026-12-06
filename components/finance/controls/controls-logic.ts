@@ -112,24 +112,30 @@ export function reminderExample(days: number) {
   return `Beispiel: Fehlt der Beleg ${days === 1 ? "einen Tag" : `${days} Tage`} nach der Buchung, steht dort „Beleg fehlt seit ${days} ${days === 1 ? "Tag" : "Tagen"}“, in Rot.`;
 }
 
-/* What the rules mean today, in sentences. */
+/* What the rules say today, as short values for the read-only view and the "Empfohlen" marker. */
 
-export function describeRules(form: ControlsForm): string[] {
-  const lines: string[] = [];
-  const receipt = form.receiptEnabled ? parseEuroInput(form.receiptEuro) : null;
-  if (!form.receiptEnabled) lines.push("Kein Beleg ist Pflicht. Auch große Ausgaben brauchen keinen.");
-  else if (receipt !== null) lines.push(receipt === BigInt(0)
-    ? "Jede Ausgabe braucht einen geprüften Beleg."
-    : `Eine Ausgabe über ${formatEuro(receipt)} braucht einen geprüften Beleg.`);
-  lines.push(form.fourEyes
-    ? "Einen Beleg gibt eine zweite Person frei, nicht die Person, die ihn hochgeladen oder gebucht hat."
-    : "Jede Person im Finanzteam darf auch ihre eigenen Belege freigeben.");
-  const cash = form.cashCountEnabled ? parseEuroInput(form.cashCountEuro) : null;
-  if (!form.cashCountEnabled) lines.push("Kein Kassensturz muss bestätigt werden.");
-  else if (cash !== null) lines.push(`Ein Kassensturz mit mehr als ${formatEuro(cash)} oder mit Abweichung bestätigt eine zweite Person.`);
+export type ControlValues = { receipt: string; reminder: string; cashCount: string; fourEyes: string };
+
+function amountValue(enabled: boolean, euro: string, off: string) {
+  if (!enabled) return off;
+  const minor = parseEuroInput(euro);
+  if (minor === null) return off;
+  return minor === BigInt(0) ? "jede Ausgabe" : `über ${formatEuro(minor)}`;
+}
+
+export function describeValues(form: ControlsForm): ControlValues {
   const days = Number(form.reminderDays);
-  if (Number.isInteger(days) && days >= 1 && days <= 90) lines.push(`Nach ${days} ${days === 1 ? "Tag" : "Tagen"} ohne Beleg wird der Hinweis rot.`);
-  return lines;
+  return {
+    receipt: amountValue(form.receiptEnabled, form.receiptEuro, "Kein Beleg nötig"),
+    reminder: Number.isInteger(days) && days >= 1 && days <= 90 ? `Nach ${days} ${days === 1 ? "Tag" : "Tagen"}` : "–",
+    cashCount: form.cashCountEnabled && parseEuroInput(form.cashCountEuro) !== null ? `Ab mehr als ${formatEuro(parseEuroInput(form.cashCountEuro) as bigint)}` : "Nie nötig",
+    fourEyes: form.fourEyes ? "Ja" : "Nein",
+  };
+}
+
+/** What each rule recommends, short enough for a small marker. */
+export function recommendedValues(): ControlValues {
+  return describeValues(RECOMMENDED_CONTROLS);
 }
 
 /* The "this will change" list shown before saving. */
@@ -145,6 +151,11 @@ export type ControlChange = {
   consequence?: string;
 };
 
+/** One change as the save bar shows it: what changes, then what follows from it. */
+export function changeSentence(change: ControlChange) {
+  return change.consequence ? `${change.text} ${change.consequence}` : change.text;
+}
+
 function amountText(enabled: boolean, euro: string) {
   if (!enabled) return "aus";
   const minor = parseEuroInput(euro);
@@ -159,15 +170,15 @@ export function describeChanges(before: ControlsForm, after: ControlsForm): Cont
       ? {
           key: "fourEyes",
           title: "Zweite Person für Belege",
-          text: "Eingeschaltet: Wer einen Beleg hochlädt oder bucht, gibt ihn nicht selbst frei.",
+          text: "Einen Beleg gibt künftig eine zweite Person frei.",
           loosens: false,
         }
       : {
           key: "fourEyes",
           title: "Zweite Person für Belege",
-          text: "Ausgeschaltet: Jede Person im Finanzteam darf ihre eigenen Belege selbst freigeben.",
+          text: "Jede Person darf ihre eigenen Belege selbst freigeben.",
           loosens: true,
-          consequence: "Dann schaut niemand mehr über die Schulter, wenn ein Beleg als geprüft gilt. Fehler und Tricks fallen später auf.",
+          consequence: "Dann schaut niemand mehr gegen, und Fehler fallen später auf.",
         });
   }
 
@@ -179,12 +190,12 @@ export function describeChanges(before: ControlsForm, after: ControlsForm): Cont
       key: "receipt",
       title: "Beleg für Ausgaben",
       text: !after.receiptEnabled
-        ? "Ausgeschaltet: Keine Ausgabe braucht einen Beleg."
-        : `Eine Ausgabe über ${amountText(true, after.receiptEuro)} braucht einen geprüften Beleg (vorher: ${amountText(before.receiptEnabled, before.receiptEuro) === "aus" ? "kein Beleg nötig" : `über ${amountText(true, before.receiptEuro)}`}).`,
+        ? "Keine Ausgabe braucht mehr einen Beleg."
+        : `Beleg bei Ausgaben über ${amountText(true, after.receiptEuro)} (vorher: ${amountText(before.receiptEnabled, before.receiptEuro) === "aus" ? "nie nötig" : `über ${amountText(true, before.receiptEuro)}`}).`,
       loosens,
       consequence: loosens
-        ? "Das gilt sofort auch für Ausgaben, die schon gebucht sind. In Monaten, die noch nicht abgeschlossen sind, fehlt dann bei manchen Buchungen kein Beleg mehr. Abgeschlossene Monate bleiben, wie sie sind."
-        : "Das gilt sofort auch für Ausgaben, die schon gebucht sind. Bei Buchungen, die jetzt einen Beleg brauchen, steht „Beleg fehlt“, und der Monat lässt sich erst abschließen, wenn der Beleg da ist. Abgeschlossene Monate bleiben, wie sie sind.",
+        ? "Das gilt sofort auch für schon gebuchte Ausgaben."
+        : "Das gilt sofort auch für schon gebuchte Ausgaben, dort kann „Beleg fehlt“ erscheinen.",
     });
   }
 
@@ -196,11 +207,11 @@ export function describeChanges(before: ControlsForm, after: ControlsForm): Cont
       key: "cashCount",
       title: "Kassensturz bestätigen",
       text: !after.cashCountEnabled
-        ? "Ausgeschaltet: Kein Kassensturz muss von einer zweiten Person bestätigt werden."
-        : `Ein Kassensturz mit mehr als ${amountText(true, after.cashCountEuro)} oder mit Abweichung bestätigt eine zweite Person.`,
+        ? "Kein Kassensturz braucht mehr eine zweite Person."
+        : `Zweite Person ab mehr als ${amountText(true, after.cashCountEuro)} oder bei Abweichung.`,
       loosens,
       consequence: loosens
-        ? "Dann fällt eine Abweichung in der Kasse später auf, weil sie niemand gegenprüfen muss."
+        ? "Dann prüft niemand eine Abweichung in der Kasse gegen."
         : undefined,
     });
   }
@@ -210,7 +221,7 @@ export function describeChanges(before: ControlsForm, after: ControlsForm): Cont
     changes.push({
       key: "reminder",
       title: "Hinweis bei fehlendem Beleg",
-      text: `Nach ${days} ${days === 1 ? "Tag" : "Tagen"} ohne Beleg wird der Hinweis rot (vorher: ${Number(before.reminderDays)}).`,
+      text: `„Beleg fehlt“ wird nach ${days} ${days === 1 ? "Tag" : "Tagen"} rot (vorher: ${Number(before.reminderDays)}).`,
       loosens: false,
     });
   }

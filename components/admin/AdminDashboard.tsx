@@ -47,7 +47,7 @@ export function AdminDashboard() {
   }
 
   return (
-    <Page title="Zugänge" description="Hier sperrst du Zugänge, zum Beispiel wenn jemand Mist baut oder die Klasse verlässt. Und du siehst, wer was geändert hat." width="narrow" aria-busy={!members && !failed}>
+    <Page title="Sperren und Verlauf" description="Hier sperrst du Zugänge, zum Beispiel wenn jemand Mist baut oder die Klasse verlässt. Und du siehst, wer was geändert hat." width="narrow" aria-busy={!members && !failed}>
       {failed ? <Alert tone="danger">Die Zugänge konnten nicht geladen werden. Lade die Seite neu. Wenn es wieder nicht klappt, sag einem Admin Bescheid.</Alert> : null}
       {notice ? <Alert tone="success">{notice}</Alert> : null}
 

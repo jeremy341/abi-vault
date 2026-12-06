@@ -177,11 +177,11 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       "Du kannst den Monat wieder öffnen, wenn doch etwas fehlt. Dafür musst du einen Grund aufschreiben. Er bleibt gespeichert, damit alle nachvollziehen können, warum.",
     ],
     steps: [
-      "Öffne Zeiträume und wähle den Monat, der fällig ist.",
+      "Öffne den Monatsabschluss und wähle den Monat, der fällig ist.",
       "Sieh dir den Abschluss-Check an: Er zeigt, was noch offen ist.",
       "Schließe den Monat ab. Die Seite fragt dich vorher noch einmal und sagt dir, was dann passiert.",
     ],
-    links: [{ label: "Zeiträume öffnen", href: "/dashboard/periods" }],
+    links: [{ label: "Monatsabschluss öffnen", href: "/dashboard/periods" }],
     keywords: "zeitraum sperren periode abschluss monatsabschluss festschreiben",
   },
   {
@@ -275,7 +275,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     ],
     links: [
       { label: "Personen ansehen", href: "/dashboard/people" },
-      { label: "Zugänge verwalten", href: "/dashboard/admin" },
+      { label: "Sperren und Verlauf öffnen", href: "/dashboard/admin" },
       { label: "Team im Sponsoring", href: "/dashboard/w/sponsoring/team" },
     ],
     keywords: "rollen rechte berechtigung admin administrator supervisor student leitung mitglied lesezugriff zugang",

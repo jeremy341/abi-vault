@@ -23,8 +23,10 @@ shows no bar.
 | Finanzen | Belege | Belege |
 | Finanzen | Kassen | Kassen, Bankverbindungen |
 | Finanzen | Planung | Ziele, Beiträge |
-| Finanzen | Berichte | Auswertung, Kassenbericht, Zeiträume, Prüfung |
-| Finanzen | Verwaltung | Personen, Zugänge (`/dashboard/admin`), Einstellungen |
+| Finanzen | Berichte | Auswertung, Kassenbericht |
+| Finanzen | Abschluss | Monatsabschluss |
+| Finanzen | Prüfung | Prüfung (has its own views inside the page) |
+| Finanzen | Verwaltung | Personen, Sperren und Verlauf (`/dashboard/admin`), Einstellungen |
 | Sponsoring | Übersicht | `/dashboard/w/sponsoring` |
 | Sponsoring | Firmen | Liste, Pipeline, Verlauf |
 | Sponsoring | Aufgaben | Aufgaben |
@@ -32,7 +34,7 @@ shows no bar.
 | Sponsoring | Team | Team |
 
 Students see Übersicht, Buchungen (Transaktionen, plus Erstattungen where on), Planung
-and Berichte (Auswertung; a student auditor also Prüfung). Kassen, Bankverbindungen
+and Berichte (Auswertung; a student auditor also gets Prüfung). Kassen, Bankverbindungen
 and Verwaltung do not appear for them. The phone dock holds a person's first four
 sections; the rest is under "Mehr".
 
